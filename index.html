@@ -429,38 +429,12 @@
       color: #4a4e43;
     }
 
-    #trip-banner .trip-result {
-      border-color: #e5e8dc;
-      background: #f7f8f3;
+    #calendar-section {
+      scroll-margin-top: 7rem;
     }
 
-    #trip-banner .trip-result.trip-result-caution {
-      border-color: #e8d9a5;
-      background: #fbf8eb;
-    }
-
-    #trip-banner .trip-result.trip-result-avoid {
-      border-color: #e8c9bc;
-      background: #fbf2ee;
-    }
-
-    .trip-badge {
-      background: var(--dark);
-      color: var(--lime);
-    }
-
-    .trip-badge-caution {
-      background: #f1dfaa;
-      color: #55471d;
-    }
-
-    .trip-badge-avoid {
-      background: #e7c2b1;
-      color: #623c2b;
-    }
-
-    #calendar-grid {
-      scroll-margin-top: 6rem;
+    #holiday-directory-section {
+      scroll-margin-top: 7rem;
     }
 
     .month-card {
@@ -671,6 +645,14 @@
     }
 
     @media (max-width: 900px) {
+      #calendar-section {
+        scroll-margin-top: 11rem;
+      }
+
+      #holiday-directory-section {
+        scroll-margin-top: 11rem;
+      }
+
       .header-layout {
         flex-wrap: wrap;
       }
@@ -910,7 +892,7 @@
           </div>
 
           <nav class="top-nav" aria-label="Điều hướng chính">
-            <a href="#calendar-grid">Lịch năm</a>
+            <a href="#calendar-section">Lịch năm</a>
             <a href="#trip-planner-section">Lịch trình</a>
             <a href="#holiday-directory-section">Các kỳ nghỉ</a>
           </nav>
@@ -931,7 +913,7 @@
             Lên kế hoạch cho những chuyến đi thảnh thơi hơn. Xem trước ngày lễ, kỳ nghỉ dài và thời điểm dễ đông khách trong năm.
           </p>
           <div class="hero-actions">
-            <a class="hero-cta" href="#calendar-grid">
+            <a class="hero-cta" href="#calendar-section">
               Khám phá lịch năm
               <span aria-hidden="true">↗</span>
             </a>
@@ -996,13 +978,15 @@
       </section>
 
       <!-- Lưới lịch 12 tháng -->
-      <div class="section-heading">
-        <div>
-          <p class="section-eyebrow">LỊCH CHI TIẾT</p>
-          <h2>Lịch nghỉ lễ năm <span id="calendar-year">2027</span></h2>
+      <section id="calendar-section" class="space-y-4" aria-labelledby="calendar-section-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-eyebrow">LỊCH CHI TIẾT</p>
+            <h2 id="calendar-section-title">Lịch nghỉ lễ năm <span id="calendar-year">2027</span></h2>
+          </div>
         </div>
-      </div>
-      <section id="calendar-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></section>
+        <div id="calendar-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+      </section>
 
       <!-- Danh sách chi tiết các đợt nghỉ lễ trong năm -->
       <section
@@ -1033,8 +1017,8 @@
     </main>
 
     <nav class="mobile-nav" aria-label="Điều hướng nhanh">
-      <a href="#calendar-grid">Lịch năm</a>
-      <a href="#trip-planner-section">Lịch trình</a>
+      <a href="#app">Trang chủ</a>
+      <a href="#calendar-section">Lịch năm</a>
       <a href="#holiday-directory-section">Kỳ nghỉ</a>
     </nav>
   </div>
@@ -1611,7 +1595,6 @@
         onlyHolidayMonths: false,
         tripStart: null,
         tripEnd: null,
-        inspectedHoliday: null,
         pulseTimer: null,
       };
 
@@ -2075,24 +2058,6 @@
           return;
         }
 
-        const boxClasses =
-          trip.verdict === 'ideal'
-            ? 'trip-result'
-            : trip.verdict === 'caution'
-            ? 'trip-result trip-result-caution'
-            : 'trip-result trip-result-avoid';
-
-        const badgeClasses =
-          trip.verdict === 'ideal'
-            ? 'trip-badge'
-            : trip.verdict === 'caution'
-            ? 'trip-badge trip-badge-caution'
-            : 'trip-badge trip-badge-avoid';
-
-        const rangeText =
-          trip.startDate !== trip.endDate
-            ? `${formatViDate(trip.startDate)} → ${formatViDate(trip.endDate)}`
-            : formatViDate(trip.startDate);
         const shortDateRange =
           trip.startDate !== trip.endDate
             ? `${formatShortViDate(trip.startDate)}–${formatShortViDate(trip.endDate)}`
@@ -2105,33 +2070,7 @@
             : 'Không trùng ngày lễ';
         const alertIndicator = trip.verdict === 'ideal' ? '✓' : '!';
 
-        const inspectedHtml = state.inspectedHoliday
-          ? `
-            <p class="text-xs text-slate-600 pt-0.5">
-              <span class="font-semibold text-rose-700">Chi tiết ngày ${formatShortViDate(state.inspectedHoliday.date)}:</span>
-              ${escapeHtml(state.inspectedHoliday.name)} — ${escapeHtml(state.inspectedHoliday.note)}
-            </p>
-          `
-          : '';
-
         container.innerHTML = `
-          <div class="rounded-xl p-4 border transition-all ${boxClasses}">
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-              <div class="space-y-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide ${badgeClasses}">
-                    ${escapeHtml(trip.title)}
-                  </span>
-                  <span class="text-sm font-bold text-slate-900">${rangeText}</span>
-                  <span class="text-xs font-medium text-slate-600 bg-white/80 px-2 py-0.5 rounded-lg border border-slate-200/70">
-                    ${trip.totalDays} ngày ${trip.nights} đêm
-                  </span>
-                </div>
-                <p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(trip.summary)}</p>
-                ${inspectedHtml}
-              </div>
-            </div>
-          </div>
           <div class="trip-floating-summary trip-floating-${trip.verdict}" role="status" aria-live="polite">
             <div class="trip-floating-copy">
               <span class="trip-floating-indicator" aria-hidden="true">${alertIndicator}</span>
@@ -2371,14 +2310,10 @@
         state.selectedYear = year;
         state.tripStart = null;
         state.tripEnd = null;
-        state.inspectedHoliday = null;
         renderAll();
       }
 
       function handleDayClick(dateStr) {
-        const holidayMap = getHolidayMap(state.selectedYear);
-        state.inspectedHoliday = holidayMap.get(dateStr) || null;
-
         if (!state.tripStart || (state.tripStart && state.tripEnd)) {
           state.tripStart = dateStr;
           state.tripEnd = null;
@@ -2439,13 +2374,20 @@
         }
       }
 
-      const NAV_TARGETS = ['calendar-grid', 'trip-planner-section', 'holiday-directory-section'];
+      const NAV_TARGETS = ['app', 'calendar-section', 'trip-planner-section', 'holiday-directory-section'];
 
       function setActiveNavigation(activeIndex) {
         document.querySelectorAll('.top-nav, .mobile-nav').forEach((nav) => {
-          nav.style.setProperty('--nav-shift', `${activeIndex * 100}%`);
-          nav.querySelectorAll('a').forEach((link, index) => {
-            if (index === activeIndex) {
+          const links = Array.from(nav.querySelectorAll('a'));
+          let selectedLinkIndex = links.findIndex(
+            (link) => NAV_TARGETS.indexOf(link.getAttribute('href').slice(1)) === activeIndex
+          );
+          if (selectedLinkIndex < 0 && nav.classList.contains('mobile-nav') && activeIndex === 2) {
+            selectedLinkIndex = 1;
+          }
+          nav.style.setProperty('--nav-shift', `${Math.max(selectedLinkIndex, 0) * 100}%`);
+          links.forEach((link, index) => {
+            if (index === selectedLinkIndex) {
               link.classList.add('is-active');
               link.setAttribute('aria-current', 'location');
             } else {
@@ -2461,10 +2403,21 @@
         const marker = window.scrollY + (header ? header.offsetHeight : 0) + 48;
         let activeIndex = 0;
 
-        NAV_TARGETS.forEach((targetId, index) => {
+        const targetsByPosition = NAV_TARGETS.map((targetId, index) => {
           const target = document.getElementById(targetId);
-          if (target && target.getBoundingClientRect().top + window.scrollY <= marker) {
-            activeIndex = index;
+          return target
+            ? {
+                index,
+                top: target.getBoundingClientRect().top + window.scrollY,
+              }
+            : null;
+        })
+          .filter(Boolean)
+          .sort((a, b) => a.top - b.top);
+
+        targetsByPosition.forEach((target) => {
+          if (target.top <= marker) {
+            activeIndex = target.index;
           }
         });
 
@@ -2536,7 +2489,6 @@
           case 'clear-trip': {
             state.tripStart = null;
             state.tripEnd = null;
-            state.inspectedHoliday = null;
             renderAll();
             break;
           }
