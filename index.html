@@ -112,8 +112,7 @@
       background: rgba(255, 255, 255, 0.75);
     }
 
-    .top-nav::before,
-    .mobile-nav::before {
+    .top-nav::before {
       position: absolute;
       top: 0.35rem;
       bottom: 0.35rem;
@@ -127,8 +126,7 @@
       pointer-events: none;
     }
 
-    .top-nav a,
-    .mobile-nav a {
+    .top-nav a {
       position: relative;
       z-index: 1;
       display: flex;
@@ -144,13 +142,11 @@
       transition: color 160ms ease;
     }
 
-    .top-nav a.is-active,
-    .mobile-nav a.is-active {
+    .top-nav a.is-active {
       color: var(--dark);
     }
 
-    .top-nav a:hover,
-    .mobile-nav a:hover {
+    .top-nav a:hover {
       color: var(--dark);
     }
 
@@ -353,6 +349,120 @@
       color: var(--ink);
     }
 
+    #metrics-section.destination-metrics {
+      grid-template-columns: 1fr;
+    }
+
+    #metrics-section.destination-metrics > *:last-child {
+      grid-column: auto;
+    }
+
+    .destination-month-summary {
+      margin-top: 0.55rem;
+      padding-top: 0.6rem;
+      border-top: 1px solid var(--line);
+    }
+
+    .destination-month-summary-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+
+    .destination-month-summary-title {
+      color: #465822;
+      font-size: 0.75rem;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.045em;
+    }
+
+    .destination-month-count {
+      flex: 0 0 auto;
+      padding: 0.2rem 0.5rem;
+      border-radius: 999px;
+      background: #eaf3c9;
+      color: #3c4c16;
+      font-size: 0.66rem;
+      font-weight: 750;
+    }
+
+    .destination-month-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 0.35rem;
+      margin-top: 0.45rem;
+    }
+
+    .destination-month-item {
+      display: flex;
+      min-width: 0;
+      align-items: baseline;
+      gap: 0.4rem;
+      padding: 0.4rem 0.55rem;
+      border: 0;
+      border-radius: 0.65rem;
+      background: #f6f8ef;
+      text-align: left;
+      cursor: pointer;
+      transition: background 160ms ease, box-shadow 160ms ease;
+    }
+
+    .destination-month-item:hover {
+      background: #eef4d8;
+      box-shadow: 0 2px 8px rgba(62, 79, 24, 0.1);
+    }
+
+    .destination-month-item:focus-visible {
+      outline: 2px solid #a9c934;
+      outline-offset: 2px;
+    }
+
+    .destination-month-name {
+      flex: 0 0 3.65rem;
+      color: #20251a;
+      font-size: 0.72rem;
+      font-weight: 750;
+    }
+
+    .destination-month-reason {
+      min-width: 0;
+      color: #53584b;
+      font-size: 0.7rem;
+      line-height: 1.35;
+    }
+
+    .destination-month-grid--all {
+      grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+    }
+
+    .destination-month-item--all {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.25rem;
+    }
+
+    .destination-month-item--all .destination-month-name {
+      flex: 0 0 auto;
+    }
+
+    .all-month-flags {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: space-evenly;
+      gap: 0.12rem;
+    }
+
+    .all-month-flags .country-flag-svg {
+      display: inline-flex;
+      width: 1.15rem;
+      height: 0.77rem;
+    }
+
     .planner-panel,
     #holiday-directory-section {
       border: 1px solid var(--line);
@@ -444,6 +554,47 @@
       box-shadow: 0 5px 18px rgba(26, 29, 20, 0.035);
     }
 
+    .month-card.is-recommended {
+      border-color: #c8d99a;
+      box-shadow: 0 6px 20px rgba(105, 129, 45, 0.1);
+    }
+
+    .month-card.is-recommended .month-card-header {
+      background: #f5f8e9;
+    }
+
+    .month-card.is-international-recommendation {
+      border: 2px solid #a9c934;
+      box-shadow: 0 7px 22px rgba(105, 129, 45, 0.18);
+    }
+
+    .month-card.is-international-recommendation .month-card-header {
+      background: #eaf3c9;
+      border-bottom-color: #cfdda5;
+    }
+
+    .month-card.is-international-recommendation .month-card-header h2 {
+      color: #344716;
+    }
+
+    .calendar-recommendation-badge {
+      padding: 0.18rem 0.4rem;
+      border: 1px solid #a9c934;
+      border-radius: 999px;
+      background: #d9ef74;
+      color: #2f3e13;
+      font-size: 0.62rem;
+      font-weight: 800;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .legend-dot-recommended {
+      border: 1px solid #a2c225;
+      background: #c9ec48;
+      box-shadow: 0 0 0 2px rgba(169, 201, 52, 0.18);
+    }
+
     .month-card:hover {
       box-shadow: 0 12px 26px rgba(26, 29, 20, 0.075);
     }
@@ -487,6 +638,12 @@
       border-color: #d5e79c !important;
       background: #f4f8e6 !important;
       color: #4f5a2c !important;
+    }
+
+    .day-crowd {
+      background: #fce7e7 !important;
+      color: #9f3434 !important;
+      font-weight: 700;
     }
 
     .day-trip {
@@ -553,6 +710,147 @@
       color: #52642b;
     }
 
+    .destination-overview {
+      border: 1px solid var(--line);
+      border-radius: 1.25rem;
+      background: #fff;
+      padding: 1rem 1.2rem;
+    }
+
+    .destination-picker {
+      margin-top: 0.8rem;
+    }
+
+    .destination-selector {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .destination-trigger {
+      display: inline-grid;
+      width: 2.8rem;
+      height: 2.8rem;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      cursor: pointer;
+      transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+    }
+
+    .destination-trigger:hover,
+    .destination-trigger[aria-expanded="true"] {
+      border-color: #c8d99a;
+      background: #f0f5dd;
+      box-shadow: 0 0 0 2px rgba(201, 236, 72, 0.2);
+    }
+
+    .destination-trigger-flag {
+      display: inline-flex;
+      width: 1.35rem;
+      height: 0.9rem;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .destination-options {
+      position: fixed;
+      z-index: 100;
+      width: 16rem;
+      padding: 0.35rem;
+      overflow-y: auto;
+      border: 1px solid #dfe2d9;
+      border-radius: 0.9rem;
+      background: #fff;
+      box-shadow: 0 16px 40px rgba(20, 23, 16, 0.2);
+    }
+
+    .destination-options[hidden] {
+      display: none;
+    }
+
+    .destination-option {
+      display: flex;
+      width: 100%;
+      min-height: 2.65rem;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.55rem 0.7rem;
+      border: 0;
+      border-radius: 0.6rem;
+      background: transparent;
+      color: #111;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .destination-option:hover,
+    .destination-option[aria-checked="true"] {
+      background: #f0f5dd;
+      color: #111;
+    }
+
+    .destination-option-flag {
+      display: inline-flex;
+      width: 1.35rem;
+      height: 0.9rem;
+      flex: 0 0 1.35rem;
+      align-items: center;
+    }
+
+    .mobile-nav .destination-trigger {
+      width: 2.8rem;
+      height: 2.8rem;
+      flex: 0 0 2.8rem;
+      border-color: rgba(255, 255, 255, 0.18);
+      background: #262920;
+    }
+
+    .mobile-nav .destination-trigger .country-flag-svg-all {
+      color: #fff;
+    }
+
+    .mobile-nav .destination-trigger:hover,
+    .mobile-nav .destination-trigger[aria-expanded="true"] {
+      border-color: var(--lime);
+      background: #303329;
+      box-shadow: 0 0 0 2px rgba(201, 236, 72, 0.22);
+    }
+
+    .destination-flag {
+      display: inline-flex;
+      width: 1.15rem;
+      height: 0.8rem;
+      align-items: center;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .country-flag-svg {
+      display: block;
+      width: 1.15rem;
+      height: 0.77rem;
+      border-radius: 2px;
+      box-shadow: 0 0 0 1px rgba(20, 23, 16, 0.12);
+    }
+
+    .month-destination-flags {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.15rem;
+      font-size: 0.95rem;
+      line-height: 1;
+    }
+
+    .month-destination-flags span {
+      cursor: help;
+    }
+
     .trip-floating-summary {
       z-index: 45;
       position: fixed;
@@ -568,6 +866,42 @@
       background: rgba(255, 255, 255, 0.96);
       box-shadow: 0 12px 30px rgba(23, 25, 19, 0.18);
       backdrop-filter: blur(14px);
+    }
+
+    .scroll-top-button {
+      z-index: 50;
+      position: fixed;
+      right: 1.5rem;
+      bottom: 1.5rem;
+      display: grid;
+      width: 2.9rem;
+      height: 2.9rem;
+      place-items: center;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+      background: var(--dark);
+      color: var(--lime);
+      box-shadow: 0 8px 24px rgba(20, 23, 16, 0.24);
+      transition: transform 160ms ease, background 160ms ease;
+    }
+
+    .scroll-top-button:hover {
+      transform: translateY(-2px);
+      background: #303329;
+    }
+
+    .scroll-top-button.is-above-trip-summary {
+      bottom: 5.25rem;
+    }
+
+    .scroll-top-button.is-menu-open {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .scroll-top-button:focus-visible {
+      outline: 3px solid var(--lime);
+      outline-offset: 3px;
     }
 
     .trip-floating-indicator {
@@ -663,6 +997,10 @@
 
       #metrics-section > *:last-child {
         grid-column: span 2;
+      }
+
+      #metrics-section.destination-metrics > *:last-child {
+        grid-column: auto;
       }
 
       .top-nav {
@@ -774,6 +1112,10 @@
         gap: 0.65rem;
       }
 
+      #metrics-section.destination-metrics {
+        grid-template-columns: 1fr;
+      }
+
       #metrics-section > *:last-child {
         grid-column: auto;
       }
@@ -815,29 +1157,64 @@
         right: 1rem;
         bottom: calc(0.75rem + env(safe-area-inset-bottom));
         left: 1rem;
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.3rem;
         padding: 0.42rem;
-        overflow: hidden;
+        overflow-x: auto;
+        overflow-y: hidden;
         border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 999px;
         background: var(--dark);
         box-shadow: 0 12px 34px rgba(20, 23, 16, 0.2);
+        scrollbar-width: none;
       }
 
-      .mobile-nav::before {
-        top: 0.42rem;
-        bottom: 0.42rem;
-        left: 0.42rem;
-        width: calc((100% - 0.84rem) / 3);
+      .scroll-top-button {
+        right: 1.25rem;
+        bottom: calc(5.15rem + env(safe-area-inset-bottom));
       }
 
-      .mobile-nav a {
+      .scroll-top-button.is-above-trip-summary {
+        bottom: calc(8.75rem + env(safe-area-inset-bottom));
+      }
+
+      .mobile-nav::-webkit-scrollbar {
+        display: none;
+      }
+
+      .mobile-nav .mobile-section-link {
+        display: flex;
+        flex: 1 1 0;
         min-width: 0;
         min-height: 2.8rem;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.2rem;
+        padding: 0.35rem 0.25rem;
+        border-radius: 999px;
         color: #d8dbd1;
-        font-size: 0.72rem;
+        font-size: 0.62rem;
+        font-weight: 650;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .mobile-nav .mobile-section-link.is-active {
+        background: var(--lime);
+        color: var(--dark);
+      }
+
+      .mobile-nav .destination-divider {
+        width: 1px;
+        height: 1.8rem;
+        flex: 0 0 1px;
+        background: rgba(255, 255, 255, 0.2);
+      }
+
+      .destination-picker {
+        display: none;
       }
 
       .trip-floating-summary {
@@ -900,7 +1277,7 @@
               <h1 class="brand-name text-xl sm:text-2xl font-bold tracking-tight">
                     Lịch Né Đông <span id="header-year" class="header-year">2027</span>
               </h1>
-              <p class="brand-description text-xs sm:text-sm">
+              <p id="header-description" class="brand-description text-xs sm:text-sm">
                 Lịch 12 tháng đánh dấu ngày lễ quốc gia hưởng nguyên lương tại Việt Nam
               </p>
             </div>
@@ -947,10 +1324,12 @@
         </div>
       </section>
 
+      <section id="destination-overview" class="destination-overview" aria-live="polite"></section>
+
       <div class="section-heading">
         <div>
           <p class="section-eyebrow">TỔNG QUAN NĂM <span id="overview-year">2027</span></p>
-          <h2>Một năm, chủ động mọi kỳ nghỉ</h2>
+          <h2 id="overview-title">Một năm, chủ động mọi kỳ nghỉ</h2>
         </div>
       </div>
 
@@ -961,28 +1340,7 @@
       <section id="trip-planner-section" class="planner-panel space-y-4">
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <!-- Chú giải màu sắc -->
-          <div class="legend-row flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm">
-            <div class="flex items-center gap-2">
-              <span class="legend-dot-official w-3.5 h-3.5 rounded-full inline-block"></span>
-              <span class="font-medium text-slate-700">Chính lễ (Hưởng nguyên lương)</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="legend-dot-compensatory w-3.5 h-3.5 rounded-full inline-block"></span>
-              <span class="font-medium text-slate-700">Nghỉ bù (Hưởng nguyên lương)</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="legend-dot-bridge w-3.5 h-3.5 rounded-full border inline-block"></span>
-              <span class="font-medium text-slate-700">Liền kề đến cuối tuần trước/sau (Đông đúc)</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="legend-dot-weekend w-3.5 h-3.5 rounded-full border inline-block"></span>
-              <span class="text-slate-600">Cuối tuần (T7, CN)</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="legend-dot-trip w-3.5 h-3.5 rounded-full inline-block"></span>
-              <span class="text-slate-600">Lịch trình bạn chọn</span>
-            </div>
-          </div>
+          <div id="calendar-legend" class="legend-row flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm"></div>
 
           <!-- Các nút bật/tắt hiển thị -->
           <div id="filter-controls" class="flex flex-wrap items-center gap-2.5"></div>
@@ -1011,14 +1369,14 @@
         <div class="directory-header px-5 py-4 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <p class="section-eyebrow">LƯU Ý NGÀY CAO ĐIỂM</p>
-            <h2 class="mt-1 text-lg font-bold text-slate-900">
+            <h2 id="directory-title" class="mt-1 text-lg font-bold text-slate-900">
               Các đợt nghỉ lễ quốc gia cần né trong năm <span id="directory-year">2027</span>
             </h2>
-            <p class="text-xs sm:text-sm text-slate-500">
+            <p id="directory-subtitle" class="text-xs sm:text-sm text-slate-500">
               Nhấn vào từng đợt lễ để cuộn nhanh tới tháng tương ứng trên lịch 12 tháng
             </p>
           </div>
-          <span class="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1 rounded-full self-start sm:self-auto">
+          <span id="directory-source" class="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1 rounded-full self-start sm:self-auto">
             Theo Bộ luật Lao động Việt Nam
           </span>
         </div>
@@ -1026,16 +1384,30 @@
       </section>
 
       <!-- Ghi chú cuối trang -->
-      <footer class="text-center text-xs text-slate-400 pt-2">
+      <footer id="app-disclaimer" class="text-center text-xs text-slate-400 pt-2">
         Dữ liệu đã cập nhật đủ 13 ngày nghỉ lễ hưởng nguyên lương áp dụng từ năm 2027 (bao gồm Ngày Tổ quốc tri ân 27/7 và Ngày Văn hóa Việt Nam 24/11). Lịch nghỉ bù/hoán đổi giai đoạn 2028–2030 mang tính dự kiến theo quy tắc Bộ luật Lao động.
       </footer>
     </main>
 
-    <nav class="mobile-nav" aria-label="Điều hướng nhanh">
-      <a href="#app">Trang chủ</a>
-      <a href="#calendar-section">Lịch năm</a>
-      <a href="#holiday-directory-section">Kỳ nghỉ</a>
+    <nav class="mobile-nav" aria-label="Điều hướng trang và chọn quốc gia">
+      <a class="mobile-section-link" href="#app" data-section-link>Trang chủ</a>
+      <a class="mobile-section-link" href="#calendar-section" data-section-link>Lịch năm</a>
+      <a class="mobile-section-link" href="#holiday-directory-section" data-section-link>Kỳ nghỉ</a>
+      <span class="destination-divider" aria-hidden="true"></span>
+      <div id="mobile-destination-picker" class="flex items-center gap-1"></div>
     </nav>
+    <button
+      id="scroll-top-button"
+      type="button"
+      data-action="scroll-top"
+      class="scroll-top-button cursor-pointer"
+      aria-label="Quay về đầu trang"
+      title="Quay về đầu trang"
+    >
+      <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m-7 7 7-7 7 7" />
+      </svg>
+    </button>
   </div>
 
   <!-- Toàn bộ logic ứng dụng JavaScript thuần -->
@@ -1053,7 +1425,138 @@
         'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8',
         'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12',
       ];
-
+      const INTERNATIONAL_DESTINATION_IDS = ['kr', 'jp', 'tw', 'th', 'bali', 'cn', 'eu'];
+      const DESTINATION_MENU_ORDER = ['all', 'vn', 'tw', 'kr', 'bali', 'th', 'cn', 'eu', 'jp'];
+      const GLOBAL_CALENDAR_COUNTRIES = new Map([
+        ['Hàn Quốc', 'kr'],
+        ['Nhật Bản', 'jp'],
+        ['Đài Loan', 'tw'],
+        ['Thái Lan', 'th'],
+        ['Indonesia', 'bali'],
+        ['Trung Quốc', 'cn'],
+        ['Đức', 'eu'],
+        ['Pháp', 'eu'],
+        ['Ý', 'eu'],
+        ['Thụy Sỹ', 'eu'],
+        ['Hà Lan', 'eu'],
+        ['Bỉ', 'eu'],
+        ['Tây Ban Nha', 'eu'],
+      ]);
+      const GLOBAL_CALENDAR_COUNTRY_FLAGS = new Map([
+        ['Đức', 'de'],
+        ['Pháp', 'fr'],
+        ['Ý', 'it'],
+        ['Thụy Sỹ', 'ch'],
+        ['Hà Lan', 'nl'],
+        ['Bỉ', 'be'],
+        ['Tây Ban Nha', 'es'],
+      ]);
+      let globalCalendarRows = [];
+      const DESTINATIONS = [
+        {
+          id: 'all',
+          name: 'Tất cả các quốc gia',
+          shortName: 'Tất cả',
+          bestMonths: [],
+          season: 'Xem các tháng phù hợp cho từng điểm đến; cờ nhỏ trong mỗi tháng cho biết quốc gia hoặc khu vực.',
+        },
+        {
+          id: 'vn',
+          name: 'Việt Nam',
+          shortName: 'Việt Nam',
+          bestMonths: [2, 3, 4, 10, 11, 12],
+          season: 'Thời tiết khác nhau theo vùng: miền Bắc thường đẹp vào tháng 3–4 và 10–11; miền Trung tháng 2–4; miền Nam tháng 12–4.',
+        },
+        {
+          id: 'kr',
+          name: 'Hàn Quốc',
+          shortName: 'Hàn Quốc',
+          bestMonths: [4, 5, 10, 11],
+          monthReasons: {
+            4: 'Hoa anh đào nở; trời xuân mát mẻ.',
+            5: 'Cuối xuân, công viên xanh và dễ dạo phố.',
+            10: 'Trời thu khô mát; lá bắt đầu đổi màu.',
+            11: 'Lá đỏ rực rỡ ở miền Nam và vùng núi.',
+          },
+          season: 'Mùa xuân ngắm hoa, mùa thu ngắm lá đỏ; thời điểm thay đổi theo vùng.',
+        },
+        {
+          id: 'jp',
+          name: 'Nhật Bản',
+          shortName: 'Nhật Bản',
+          bestMonths: [3, 4, 10, 11],
+          monthReasons: {
+            3: 'Hoa anh đào bắt đầu nở ở miền Nam.',
+            4: 'Hoa anh đào nở rộng khắp Honshu.',
+            10: 'Lá thu bắt đầu ở Hokkaido và vùng núi.',
+            11: 'Mùa lá đỏ ở miền Trung và miền Nam.',
+          },
+          season: 'Hoa anh đào mùa xuân, lá đỏ mùa thu; thời điểm thay đổi theo vùng.',
+        },
+        {
+          id: 'tw',
+          name: 'Đài Loan',
+          shortName: 'Đài Loan',
+          bestMonths: [2, 3, 10, 11],
+          monthReasons: {
+            2: 'Hoa anh đào vùng núi, thời tiết mát mẻ.',
+            3: 'Cuối mùa hoa, trời xuân thuận lợi tham quan.',
+            10: 'Trời dịu, hợp khám phá thành phố và biển.',
+            11: 'Thời tiết mát, thuận lợi đi bộ đường dài.',
+          },
+          season: 'Mùa hoa vùng núi vào xuân; mùa thu mát, hợp khám phá.',
+        },
+        {
+          id: 'th',
+          name: 'Thái Lan',
+          shortName: 'Thái Lan',
+          bestMonths: [11, 12, 1],
+          monthReasons: {
+            11: 'Mùa khô bắt đầu; miền Bắc mát, biển đẹp.',
+            12: 'Trời khô, dễ chịu để đi miền Bắc và biển.',
+            1: 'Mát, khô; hợp hoạt động ngoài trời.',
+          },
+          season: 'Tháng 11–1 mát, khô; miền Bắc có thể khói bụi tháng 2–4.',
+        },
+        {
+          id: 'bali',
+          name: 'Bali, Indonesia',
+          shortName: 'Bali',
+          bestMonths: [5, 6, 9],
+          monthReasons: {
+            5: 'Mùa khô bắt đầu, đảo còn xanh và ít đông.',
+            6: 'Trời nắng, hợp đi biển và khám phá đảo.',
+            9: 'Cuối mùa khô, thời tiết đẹp và bớt đông.',
+          },
+          season: 'Tháng 5–6 và 9 thường khô, xanh và ít đông hơn cao điểm.',
+        },
+        {
+          id: 'cn',
+          name: 'Trung Quốc',
+          shortName: 'Trung Quốc',
+          bestMonths: [4, 5, 9, 10],
+          monthReasons: {
+            4: 'Mùa xuân dễ chịu, nhiều vùng có hoa nở.',
+            5: 'Cảnh quan xanh; tránh tuần nghỉ lễ đầu tháng.',
+            9: 'Trời mát, hợp khám phá vùng núi phía Bắc.',
+            10: 'Mùa lá thu; tránh tuần Quốc khánh đông đúc.',
+          },
+          season: 'Tháng 4–5 có hoa và thời tiết xuân; tháng 9–10 có sắc thu. Khí hậu khác biệt lớn giữa các vùng.',
+        },
+        {
+          id: 'eu',
+          name: 'Châu Âu',
+          shortName: 'Châu Âu',
+          bestMonths: [5, 6, 9, 10],
+          monthReasons: {
+            5: 'Xuân ấm, nhiều hoa; chưa vào cao điểm.',
+            6: 'Ngày dài, trời dễ chịu cho thành phố và miền quê.',
+            9: 'Đầu thu còn ấm, lượng khách thường giảm.',
+            10: 'Lá thu ở Trung Âu, trời mát mẻ.',
+          },
+          season: 'Cuối xuân, đầu hè và đầu thu dễ chịu; lịch lễ tùy từng nước.',
+        },
+      ];
       // Danh sách các đợt nghỉ lễ theo từng năm kèm tư vấn né đông
       const HOLIDAY_PERIODS_BY_YEAR = {
         2027: [
@@ -1593,6 +2096,118 @@
           .replace(/'/g, '&#39;');
       }
 
+      function parseGlobalCalendarCsv(csvText) {
+        const rows = [];
+        let fields = [];
+        let field = '';
+        let quoted = false;
+
+        for (let index = 0; index < csvText.length; index++) {
+          const character = csvText[index];
+          if (quoted) {
+            if (character === '"' && csvText[index + 1] === '"') {
+              field += '"';
+              index++;
+            } else if (character === '"') {
+              quoted = false;
+            } else {
+              field += character;
+            }
+          } else if (character === '"' && field.length === 0) {
+            quoted = true;
+          } else if (character === ',') {
+            fields.push(field.trim());
+            field = '';
+          } else if (character === '\n' || character === '\r') {
+            if (character === '\r' && csvText[index + 1] === '\n') {
+              index++;
+            }
+            fields.push(field.trim());
+            if (fields.some((value) => value !== '')) {
+              rows.push(fields);
+            }
+            fields = [];
+            field = '';
+          } else {
+            field += character;
+          }
+        }
+
+        if (quoted) {
+          throw new Error('global_calendar.csv có dấu ngoặc kép chưa đóng.');
+        }
+        fields.push(field.trim());
+        if (fields.some((value) => value !== '')) {
+          rows.push(fields);
+        }
+        if (rows.length < 2) {
+          throw new Error('global_calendar.csv không có dữ liệu ngày lễ.');
+        }
+
+        const headers = rows[0].map((header) => header.replace(/^\uFEFF/, ''));
+        const requiredHeaders = ['Quốc gia', 'Tên ngày lễ', '2027', '2028', '2029', '2030', 'Lưu ý du lịch'];
+        const indexes = requiredHeaders.map((header) => headers.indexOf(header));
+        if (indexes.some((index) => index < 0)) {
+          throw new Error('global_calendar.csv thiếu cột dữ liệu bắt buộc.');
+        }
+
+        return rows.slice(1).map((row, rowIndex) => ({
+          country: row[indexes[0]],
+          name: row[indexes[1]],
+          dates: {
+            2027: row[indexes[2]],
+            2028: row[indexes[3]],
+            2029: row[indexes[4]],
+            2030: row[indexes[5]],
+          },
+          advice: row[indexes[6]],
+          rowIndex,
+        }));
+      }
+
+      function parseGlobalCalendarDate(value, year) {
+        const numericDate = /^(\d{1,2})\/(\d{1,2})$/.exec(value);
+        const namedDate = /^(\d{1,2})-([A-Za-z]{3})$/.exec(value);
+        let day;
+        let month;
+
+        if (numericDate) {
+          day = Number(numericDate[1]);
+          month = Number(numericDate[2]);
+        } else if (namedDate) {
+          const monthNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+          month = monthNames.indexOf(namedDate[2].toLowerCase()) + 1;
+          day = Number(namedDate[1]);
+        } else {
+          throw new Error(`Ngày "${value}" trong global_calendar.csv không đúng định dạng.`);
+        }
+
+        const date = new Date(year, month - 1, day);
+        if (month < 1 || month > 12 || date.getMonth() !== month - 1 || date.getDate() !== day) {
+          throw new Error(`Ngày "${value}" trong global_calendar.csv không hợp lệ cho năm ${year}.`);
+        }
+        return { day, month };
+      }
+
+      function parseGlobalCalendarDateSpans(value, year) {
+        const range = /^(.+?)\s+-\s+(.+)$/.exec(value);
+        if (range) {
+          const start = parseGlobalCalendarDate(range[1], year);
+          const end = parseGlobalCalendarDate(range[2], year);
+          const startYear = start.month * 100 + start.day > end.month * 100 + end.day ? year - 1 : year;
+          return [{
+            startDate: toDateStr(startYear, start.month - 1, start.day),
+            endDate: toDateStr(year, end.month - 1, end.day),
+          }];
+        }
+
+        return value.split(/\s*[&;]\s*/).filter(Boolean).map((dateValue) => {
+          const date = parseGlobalCalendarDate(dateValue, year);
+          const dateStr = toDateStr(year, date.month - 1, date.day);
+          return { startDate: dateStr, endDate: dateStr };
+        });
+      }
+
       function getTodayStr() {
         const now = new Date();
         return toDateStr(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1605,6 +2220,7 @@
       // =========================================================================
       const state = {
         selectedYear: 2027,
+        destinationId: 'vn',
         showBridgeDays: true,
         highlightWeekends: true,
         onlyHolidayMonths: false,
@@ -1616,11 +2232,169 @@
       // =========================================================================
       // 4. LOGIC TÍNH TOÁN LỊCH & PHÂN TÍCH LỊCH TRÌNH DU LỊCH
       // =========================================================================
-      function getHolidayMap(year) {
-        const entries = HOLIDAY_ENTRIES_BY_YEAR[year] || [];
+      function createTravelPeriod(destinationId, year, id, name, startDate, endDate, advice, options = {}) {
+        const startYear = Number(startDate.slice(0, 4));
+        const startMonth = Number(startDate.slice(5, 7)) - 1;
+        const endDateObj = parseDateStr(endDate);
+        const startDateObj = parseDateStr(startDate);
+        const days = Math.round((endDateObj - startDateObj) / 86400000) + 1;
+        return {
+          id: `${year}-${destinationId}-${id}`,
+          year,
+          name,
+          startDate,
+          endDate,
+          dateRangeLabel: `${formatShortViDate(startDate)} – ${formatShortViDate(endDate)}`,
+          monthIndex: startYear < year ? 0 : startMonth,
+          totalBreakDays: days,
+          officialDays: 0,
+          crowdLevel: options.crowdLevel || 'high',
+          advice,
+          countryId: destinationId,
+          kind: options.kind || 'holiday',
+          isEstimated: options.isEstimated !== false,
+        };
+      }
+
+      function getDestinationPeriods(destinationId, year) {
+        if (destinationId === 'vn') {
+          return (HOLIDAY_PERIODS_BY_YEAR[year] || []).map((period) => ({
+            ...period,
+            countryId: 'vn',
+            kind: 'holiday',
+            isEstimated: false,
+          }));
+        }
+
+        const periods = [];
+        globalCalendarRows.forEach((row) => {
+          if (GLOBAL_CALENDAR_COUNTRIES.get(row.country) !== destinationId) {
+            return;
+          }
+
+          const dateCell = row.dates[year];
+          if (!dateCell) {
+            return;
+          }
+
+          const name = row.name;
+          parseGlobalCalendarDateSpans(dateCell, year).forEach((span, spanIndex) => {
+            const advice = row.advice || 'Ngày lễ có thể làm tăng lượng khách và giá dịch vụ.';
+            const crowdLevel = /quá tải|cực kỳ đông|rất đông|cao điểm|đông đúc|tăng mạnh|hết rất sớm|kẹt xe/i.test(advice)
+              ? 'extreme'
+              : 'high';
+            const period = createTravelPeriod(
+              destinationId,
+              year,
+              `global-${row.rowIndex}-${spanIndex}`,
+              name,
+              span.startDate,
+              span.endDate,
+              advice,
+              { crowdLevel }
+            );
+            periods.push(destinationId === 'eu'
+              ? {
+                  ...period,
+                  countryName: row.country,
+                  flagId: GLOBAL_CALENDAR_COUNTRY_FLAGS.get(row.country) || 'eu',
+                }
+              : period);
+          });
+        });
+
+        const addSeasonalRange = (id, name, start, end, advice) => {
+          periods.push(createTravelPeriod(destinationId, year, id, name, start, end, advice, {
+            kind: 'peak-season',
+            crowdLevel: 'extreme',
+            isEstimated: false,
+          }));
+        };
+        if (destinationId === 'bali') {
+          addSeasonalRange('high-season', 'Cao điểm du lịch mùa hè', `${year}-07-01`, `${year}-08-31`,
+            'Mùa khô và cũng là cao điểm khách quốc tế; giá lưu trú thường cao.');
+        } else if (destinationId === 'eu') {
+          addSeasonalRange('summer-holidays', 'Cao điểm nghỉ hè châu Âu', `${year}-07-01`, `${year}-08-31`,
+            'Mùa nghỉ hè và cao điểm du lịch ở nhiều nước; các điểm nổi tiếng thường đông và giá cao.');
+        }
+
+        const sortedPeriods = periods.sort((a, b) => a.startDate.localeCompare(b.startDate));
+        return destinationId === 'eu' ? collapseEuropeanPeriods(sortedPeriods) : sortedPeriods;
+      }
+
+      function collapseEuropeanPeriods(periods) {
+        const groups = new Map();
+        const otherPeriods = [];
+
+        periods.forEach((period) => {
+          if (period.countryId !== 'eu' || !period.countryName || period.kind === 'peak-season') {
+            otherPeriods.push(period);
+            return;
+          }
+
+          const key = `${period.startDate}|${period.endDate}`;
+          const group = groups.get(key) || [];
+          group.push(period);
+          groups.set(key, group);
+        });
+
+        const europeanPeriods = [...groups.values()].map((group) => {
+          if (group.length === 1) {
+            return group[0];
+          }
+
+          const names = [...new Set(group.map((period) => period.name))];
+          return {
+            ...group[0],
+            name: names.join(' · '),
+            countryName: null,
+            flagId: 'eu',
+            advice: 'Ngày lễ diễn ra cùng ngày tại nhiều quốc gia châu Âu; hoạt động và lượng khách có thể khác nhau theo điểm đến.',
+            crowdLevel: group.some((period) => period.crowdLevel === 'extreme') ? 'extreme' : 'high',
+          };
+        });
+
+        return [...otherPeriods, ...europeanPeriods]
+          .sort((a, b) => a.startDate.localeCompare(b.startDate));
+      }
+
+      function getActivePeriods(year) {
+        if (state.destinationId === 'all') {
+          return INTERNATIONAL_DESTINATION_IDS.flatMap((id) => getDestinationPeriods(id, year))
+            .sort((a, b) => a.startDate.localeCompare(b.startDate));
+        }
+        return getDestinationPeriods(state.destinationId, year);
+      }
+
+      function getHolidayMap(year, periods = getActivePeriods(year)) {
+        if (state.destinationId === 'vn') {
+          const entries = HOLIDAY_ENTRIES_BY_YEAR[year] || [];
+          return new Map(entries.map((entry) => [entry.date, entry]));
+        }
+
         const map = new Map();
-        for (const entry of entries) {
-          map.set(entry.date, entry);
+        for (const period of periods) {
+          const cursor = parseDateStr(period.startDate);
+          const end = parseDateStr(period.endDate);
+          while (cursor <= end) {
+            if (cursor.getFullYear() === year) {
+              const date = toDateStr(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
+              const existing = map.get(date);
+              const eventName = period.countryId === 'eu' && period.countryName
+                ? state.destinationId === 'eu'
+                  ? `${period.countryName}: ${period.name}`
+                  : `Châu Âu: ${period.countryName} — ${period.name}`
+                : `${getDestination(period.countryId).name}: ${period.name}`;
+              map.set(date, {
+                date,
+                name: existing ? `${existing.name}; ${eventName}` : eventName,
+                category: 'crowd',
+                note: period.advice,
+                periodId: period.id,
+              });
+            }
+            cursor.setDate(cursor.getDate() + 1);
+          }
         }
         return map;
       }
@@ -1637,6 +2411,7 @@
           let officialCount = 0;
           let compensatoryCount = 0;
           let bridgeCount = 0;
+          let crowdCount = 0;
 
           // Ô đệm đầu tháng
           for (let i = 0; i < startOffset; i++) {
@@ -1664,6 +2439,8 @@
               compensatoryCount++;
             } else if (holiday && holiday.category === 'bridge') {
               bridgeCount++;
+            } else if (holiday && holiday.category === 'crowd') {
+              crowdCount++;
             }
 
             days.push({
@@ -1683,13 +2460,21 @@
             officialCount,
             compensatoryCount,
             bridgeCount,
-            isQuietMonth: officialCount === 0 && compensatoryCount === 0 && bridgeCount === 0,
+            crowdCount,
+            isQuietMonth: officialCount === 0 && compensatoryCount === 0 && bridgeCount === 0 && crowdCount === 0,
           });
         }
         return result;
       }
 
       function getMonthPaidHolidays(year, monthIndex) {
+        if (state.destinationId !== 'vn') {
+          const monthStart = toDateStr(year, monthIndex, 1);
+          const monthEnd = toDateStr(year, monthIndex, new Date(year, monthIndex + 1, 0).getDate());
+          return getActivePeriods(year).filter(
+            (period) => period.startDate <= monthEnd && period.endDate >= monthStart
+          );
+        }
         const entries = HOLIDAY_ENTRIES_BY_YEAR[year] || [];
         const prefix = `${year}-${padTwo(monthIndex + 1)}-`;
         return entries.filter(
@@ -1709,6 +2494,7 @@
         const officialDays = [];
         const compensatoryDays = [];
         const bridgeDays = [];
+        const crowdedDays = [];
         let totalDays = 0;
         let weekendCount = 0;
 
@@ -1726,8 +2512,10 @@
               officialDays.push(entry);
             } else if (entry.category === 'compensatory') {
               compensatoryDays.push(entry);
-            } else {
+            } else if (entry.category === 'bridge') {
               bridgeDays.push(entry);
+            } else {
+              crowdedDays.push(entry);
             }
           }
           cursor.setDate(cursor.getDate() + 1);
@@ -1757,16 +2545,19 @@
         let title = 'Rất lý tưởng — Né đông thành công';
         let summary = '';
 
-        if (officialDays.length > 0 || compensatoryDays.length > 0 || bridgeDays.length > 0) {
+        if (officialDays.length > 0 || compensatoryDays.length > 0 || bridgeDays.length > 0 || crowdedDays.length > 0) {
           verdict = 'avoid';
-          title = 'Cảnh báo: Trùng kỳ nghỉ lễ đông đúc';
+          title = crowdedDays.length > 0 && state.destinationId !== 'vn'
+            ? 'Cảnh báo: Trùng ngày lễ hoặc mùa cao điểm'
+            : 'Cảnh báo: Trùng kỳ nghỉ lễ đông đúc';
           const names = Array.from(
-            new Set([...officialDays, ...compensatoryDays, ...bridgeDays].map((item) => item.name))
+            new Set([...officialDays, ...compensatoryDays, ...bridgeDays, ...crowdedDays].map((item) => item.name))
           ).slice(0, 3);
           const parts = [];
           if (officialDays.length > 0) parts.push(`${officialDays.length} ngày chính lễ`);
           if (compensatoryDays.length > 0) parts.push(`${compensatoryDays.length} ngày nghỉ bù`);
           if (bridgeDays.length > 0) parts.push(`${bridgeDays.length} ngày liền kề/cuối tuần kề lễ`);
+          if (crowdedDays.length > 0) parts.push(`${crowdedDays.length} ngày cao điểm`);
           summary = `Lịch trình của bạn chạm ${parts.join(', ')} (${names.join(', ')}). Các điểm du lịch, vé máy bay và khách sạn có thể quá tải và tăng giá mạnh.`;
         } else if (nearHolidayNames.length > 0) {
           verdict = 'caution';
@@ -1790,6 +2581,7 @@
           officialDays,
           compensatoryDays,
           bridgeDays,
+          crowdedDays,
           weekendCount,
           nearHolidayNames,
           verdict,
@@ -1816,6 +2608,9 @@
 
       function getDayTooltip(cell) {
         const dateLabel = formatViDate(cell.dateStr);
+        if (cell.holiday && cell.holiday.category === 'crowd') {
+          return `${dateLabel} — ${cell.holiday.name} (ngày lễ hoặc cao điểm đông khách). ${cell.holiday.note}`;
+        }
         if (cell.holiday) {
           if (cell.holiday.category === 'official') {
             return `${dateLabel} — ${cell.holiday.name} (Chính lễ — Hưởng nguyên lương). ${cell.holiday.note}`;
@@ -1843,6 +2638,7 @@
         const isOfficial = cell.holiday && cell.holiday.category === 'official';
         const isCompensatory = cell.holiday && cell.holiday.category === 'compensatory';
         const isBridge = state.showBridgeDays && cell.holiday && cell.holiday.category === 'bridge';
+        const isCrowded = cell.holiday && cell.holiday.category === 'crowd';
 
         if (isEndpoint) {
           classes.push('day-trip font-bold shadow-sm');
@@ -1854,6 +2650,8 @@
           classes.push('day-compensatory font-bold shadow-sm');
         } else if (isBridge) {
           classes.push('day-bridge font-bold border');
+        } else if (isCrowded) {
+          classes.push('day-crowd font-bold');
         } else if (state.highlightWeekends && cell.isWeekend) {
           classes.push('bg-slate-100 text-slate-600 font-medium hover:bg-slate-200/70');
         } else {
@@ -1870,6 +2668,133 @@
       // =========================================================================
       // 5. CÁC HÀM RENDER GIAO DIỆN
       // =========================================================================
+      function getDestination(destinationId) {
+        return DESTINATIONS.find((destination) => destination.id === destinationId) || DESTINATIONS[1];
+      }
+
+      function getFlagMarkup(destinationId) {
+        const flags = {
+          all: '<svg class="country-flag-svg country-flag-svg-all" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3a15 15 0 010 18M12 3a15 15 0 000 18" stroke="currentColor" stroke-width="1.5"/></svg>',
+          de: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="6.67" fill="#000"/><rect y="6.67" width="30" height="6.66" fill="#dd0000"/><rect y="13.33" width="30" height="6.67" fill="#ffce00"/></svg>',
+          fr: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="10" height="20" fill="#0055a4"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ef4135"/></svg>',
+          it: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="10" height="20" fill="#009246"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ce2b37"/></svg>',
+          ch: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#d52b1e"/><path d="M12 4h6v4h4v5h-4v4h-6v-4H8V8h4z" fill="#fff"/></svg>',
+          nl: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="6.67" fill="#ae1c28"/><rect y="6.67" width="30" height="6.66" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#21468b"/></svg>',
+          be: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="10" height="20" fill="#000"/><rect x="10" width="10" height="20" fill="#fae042"/><rect x="20" width="10" height="20" fill="#ed2939"/></svg>',
+          es: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="5" fill="#aa151b"/><rect y="5" width="30" height="10" fill="#f1bf00"/><rect y="15" width="30" height="5" fill="#aa151b"/></svg>',
+          vn: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#da251d"/><path d="m15 3 1.7 5.2h5.5l-4.45 3.2 1.7 5.2-4.45-3.2-4.45 3.2 1.7-5.2-4.45-3.2h5.5z" fill="#ffdf00"/></svg>',
+          kr: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><path d="M15 5a5 5 0 0 1 0 10 2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5" fill="#cd2e3a"/><path d="M15 15a5 5 0 0 1 0-10 2.5 2.5 0 0 0 0 5 2.5 2.5 0 0 1 0 5" fill="#0047a0"/></svg>',
+          jp: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="5.5" fill="#bc002d"/></svg>',
+          tw: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fe0000"/><rect width="13" height="10" fill="#000095"/><circle cx="6.5" cy="5" r="2.6" fill="#fff"/><circle cx="6.5" cy="5" r="1.35" fill="#000095"/></svg>',
+          th: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#a51931"/><rect y="4" width="30" height="12" fill="#fff"/><rect y="7" width="30" height="6" fill="#2d2a4a"/></svg>',
+          bali: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="10" fill="#ce1126"/><rect y="10" width="30" height="10" fill="#fff"/></svg>',
+          cn: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#de2910"/><path d="m7 3 .9 2.7h2.9L8.5 7.4l.9 2.7L7 8.4l-2.4 1.7.9-2.7-2.3-1.7h2.9z" fill="#ffde00"/></svg>',
+          eu: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#003399"/><g fill="#ffcc00"><circle cx="15" cy="4" r="1"/><circle cx="19.2" cy="5.5" r="1"/><circle cx="21" cy="10" r="1"/><circle cx="19.2" cy="14.5" r="1"/><circle cx="15" cy="16" r="1"/><circle cx="10.8" cy="14.5" r="1"/><circle cx="9" cy="10" r="1"/><circle cx="10.8" cy="5.5" r="1"/></g></svg>',
+        };
+        return flags[destinationId] || flags.all;
+      }
+
+      function getRecommendedDestinationsForMonth(monthIndex) {
+        const destinationIds = state.destinationId === 'all'
+          ? INTERNATIONAL_DESTINATION_IDS
+          : [state.destinationId];
+        return destinationIds
+          .map(getDestination)
+          .filter((destination) => destination.bestMonths.includes(monthIndex + 1));
+      }
+
+      function renderDestinationSelector(containerId) {
+        const container = document.getElementById(containerId);
+        const selectedDestination = getDestination(state.destinationId);
+        const menuDestinations = DESTINATION_MENU_ORDER
+          .map((id) => DESTINATIONS.find((destination) => destination.id === id))
+          .filter(Boolean);
+        container.innerHTML = `
+          <div class="destination-selector" data-destination-selector>
+            <button
+              type="button"
+              class="destination-trigger"
+              data-action="toggle-destination-menu"
+              aria-label="Chọn quốc gia hoặc khu vực, hiện tại: ${escapeHtml(selectedDestination.name)}"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="${containerId}-options"
+              title="${escapeHtml(selectedDestination.name)}"
+            >
+              <span class="destination-trigger-flag" aria-hidden="true">${getFlagMarkup(selectedDestination.id)}</span>
+            </button>
+            <div id="${containerId}-options" class="destination-options" role="menu" aria-label="Chọn quốc gia hoặc khu vực" hidden>
+              ${menuDestinations.map((destination) => `
+                <button
+                  type="button"
+                  class="destination-option"
+                  data-action="select-destination"
+                  data-destination="${destination.id}"
+                  role="menuitemradio"
+                  aria-checked="${state.destinationId === destination.id}"
+                >
+                  <span class="destination-option-flag" aria-hidden="true">${getFlagMarkup(destination.id)}</span>
+                  <span>${escapeHtml(destination.name)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderDestinationOverview() {
+        const container = document.getElementById('destination-overview');
+        const destination = getDestination(state.destinationId);
+        const activeDestinations = state.destinationId === 'all'
+          ? INTERNATIONAL_DESTINATION_IDS.map(getDestination)
+          : [destination];
+        const bestMonths = destination.bestMonths.map((month) => MONTH_NAMES[month - 1]).join(', ');
+        const summary = state.destinationId === 'all'
+          ? 'So sánh mùa đẹp của 7 điểm đến. Các lá cờ trong tiêu đề tháng cho biết nơi nào đang vào mùa phù hợp.'
+          : destination.season;
+        const bestTime = state.destinationId === 'all'
+          ? 'Chọn một quốc gia hoặc khu vực để xem lý do theo từng tháng'
+          : state.destinationId === 'vn'
+          ? `Thời điểm nên đi: ${bestMonths}`
+          : '';
+
+        container.innerHTML = `
+          <div class="flex flex-col gap-1">
+            <p class="section-eyebrow">${state.destinationId === 'vn' ? 'GỢI Ý ĐI CHƠI' : 'GỢI Ý DU LỊCH THEO MÙA'} · ${state.selectedYear}</p>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">
+              <span class="destination-flag" aria-hidden="true">${getFlagMarkup(destination.id)}</span> ${escapeHtml(destination.name)}
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(summary)}</p>
+            ${bestTime ? `<p class="text-xs sm:text-sm font-semibold text-slate-800">${escapeHtml(bestTime)}</p>` : ''}
+            <p class="text-[11px] text-slate-500">${state.destinationId === 'vn' ? 'Mùa hoa, lá và lịch nghỉ có thể thay đổi theo vùng và thông báo từng năm.' : 'Mùa và lịch lễ có thể khác theo vùng, từng năm.'}</p>
+            ${state.destinationId === 'vn' ? '' : renderRecommendedMonthsSummary(activeDestinations)}
+          </div>
+          <div id="destination-picker" class="destination-picker" aria-label="Chọn điểm đến"></div>
+        `;
+        renderDestinationSelector('destination-picker');
+        renderDestinationSelector('mobile-destination-picker');
+      }
+
+      function renderCalendarLegend() {
+        const container = document.getElementById('calendar-legend');
+        if (state.destinationId === 'vn') {
+          container.innerHTML = `
+            <div class="flex items-center gap-2"><span class="legend-dot-official w-3.5 h-3.5 rounded-full inline-block"></span><span class="font-medium text-slate-700">Chính lễ</span></div>
+            <div class="flex items-center gap-2"><span class="legend-dot-compensatory w-3.5 h-3.5 rounded-full inline-block"></span><span class="font-medium text-slate-700">Nghỉ bù</span></div>
+            <div class="flex items-center gap-2"><span class="legend-dot-bridge w-3.5 h-3.5 rounded-full border inline-block"></span><span class="font-medium text-slate-700">Ngày liền kề dễ đông</span></div>
+          `;
+        } else {
+          container.innerHTML = `
+            <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full inline-block bg-rose-100 border border-rose-200"></span><span class="font-medium text-slate-700">Ngày lễ / cao điểm nên tránh</span></div>
+            <div class="flex items-center gap-2"><span class="legend-dot-recommended w-3.5 h-3.5 rounded-full inline-block"></span><span class="font-bold text-lime-900">Tháng gợi ý du lịch</span></div>
+          `;
+        }
+        container.insertAdjacentHTML('beforeend', `
+          <div class="flex items-center gap-2"><span class="legend-dot-weekend w-3.5 h-3.5 rounded-full border inline-block"></span><span class="text-slate-600">Cuối tuần</span></div>
+          <div class="flex items-center gap-2"><span class="legend-dot-trip w-3.5 h-3.5 rounded-full inline-block"></span><span class="text-slate-600">Lịch trình đã chọn</span></div>
+        `);
+      }
+
       function renderYearSwitcher() {
         const container = document.getElementById('year-switcher');
         const minYear = SUPPORTED_YEARS[0];
@@ -1912,8 +2837,77 @@
         `;
       }
 
+      function renderRecommendedMonthsSummary(activeDestinations) {
+        const isAllDestinations = state.destinationId === 'all';
+        const recommendedMonths = Array.from(new Set(
+          activeDestinations.flatMap((destination) => destination.bestMonths)
+        )).sort((a, b) => a - b);
+        const recommendationItems = recommendedMonths.map((month) => {
+          if (isAllDestinations) {
+            const destinationsForMonth = activeDestinations.filter((destination) => (
+              destination.bestMonths.includes(month)
+            ));
+            const flagsHtml = destinationsForMonth.map((destination) => `
+              <span title="${escapeHtml(destination.name)}">
+                ${getFlagMarkup(destination.id)}
+              </span>
+            `).join('');
+            return `
+              <button type="button" class="destination-month-item destination-month-item--all" data-action="scroll-month" data-month="${month - 1}" aria-label="Đi tới ${MONTH_NAMES[month - 1]}">
+                <span class="destination-month-name">${MONTH_NAMES[month - 1]}</span>
+                <div class="all-month-flags" aria-label="${escapeHtml(destinationsForMonth.map((destination) => destination.name).join(', '))}">
+                  ${flagsHtml}
+                </div>
+              </button>
+            `;
+          }
+
+          const destination = activeDestinations[0];
+          return `
+            <button type="button" class="destination-month-item" data-action="scroll-month" data-month="${month - 1}" aria-label="Đi tới ${MONTH_NAMES[month - 1]}">
+              <span class="destination-month-name">${MONTH_NAMES[month - 1]}</span>
+              <span class="destination-month-reason">${escapeHtml(destination.monthReasons[month])}</span>
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="destination-month-summary" aria-label="Gợi ý tháng du lịch">
+            <div class="destination-month-summary-header">
+              <p class="destination-month-summary-title">Tháng nên đi</p>
+              <span class="destination-month-count">${recommendedMonths.length} tháng</span>
+            </div>
+            <div class="destination-month-grid${isAllDestinations ? ' destination-month-grid--all' : ''}">${recommendationItems}</div>
+            ${isAllDestinations ? '<p class="mt-2 text-[11px] text-slate-500">Cờ cho biết điểm đến phù hợp.</p>' : ''}
+          </div>
+        `;
+      }
+
       function renderMetrics(months, periods) {
         const container = document.getElementById('metrics-section');
+        container.classList.toggle('destination-metrics', state.destinationId !== 'vn');
+        if (state.destinationId !== 'vn') {
+          const crowdedDays = new Set();
+          periods.forEach((period) => {
+            const cursor = parseDateStr(period.startDate);
+            const end = parseDateStr(period.endDate);
+            while (cursor <= end) {
+              if (cursor.getFullYear() === state.selectedYear) {
+                crowdedDays.add(toDateStr(cursor.getFullYear(), cursor.getMonth(), cursor.getDate()));
+              }
+              cursor.setDate(cursor.getDate() + 1);
+            }
+          });
+          container.innerHTML = `
+            <div class="metric-card p-4 sm:p-5">
+              <div class="text-xs font-medium uppercase tracking-wider text-slate-500">Ngày lễ / cao điểm cần lưu ý</div>
+              <div class="metric-value mt-1 text-2xl font-bold text-slate-900">${crowdedDays.size} ngày</div>
+              <div class="text-xs text-slate-600">${periods.length} đợt tham khảo</div>
+            </div>
+          `;
+          return;
+        }
+
         const entries = HOLIDAY_ENTRIES_BY_YEAR[state.selectedYear] || [];
         const officialTotal = entries.filter((e) => e.category === 'official').length;
         const compensatoryTotal = entries.filter((e) => e.category === 'compensatory').length;
@@ -2015,7 +3009,7 @@
       function renderFilterControls() {
         const container = document.getElementById('filter-controls');
         container.innerHTML = `
-          <button
+          ${state.destinationId === 'vn' ? `<button
             type="button"
             data-action="toggle-bridge"
             class="filter-button inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border transition cursor-pointer ${
@@ -2026,7 +3020,7 @@
               ${state.showBridgeDays ? '✓' : ''}
             </span>
             Hiện ngày liền kề cuối tuần
-          </button>
+          </button>` : ''}
 
           <button
             type="button"
@@ -2048,7 +3042,11 @@
               state.onlyHolidayMonths ? 'is-active' : ''
             }"
           >
-            ${state.onlyHolidayMonths ? 'Đang lọc: Chỉ tháng có lễ' : 'Hiển thị: Cả 12 tháng'}
+            ${
+              state.destinationId === 'vn'
+                ? state.onlyHolidayMonths ? 'Đang lọc: Chỉ tháng có lễ' : 'Hiển thị: Cả 12 tháng'
+                : state.onlyHolidayMonths ? 'Đang lọc: Tháng có cao điểm' : 'Hiển thị: Cả 12 tháng'
+            }
           </button>
         `;
       }
@@ -2056,6 +3054,8 @@
       function renderTripBanner(holidayMap) {
         const container = document.getElementById('trip-banner');
         const trip = analyzeTrip(holidayMap);
+        document.getElementById('scroll-top-button')
+          .classList.toggle('is-above-trip-summary', Boolean(trip));
 
         if (!trip) {
           container.innerHTML = `
@@ -2079,10 +3079,10 @@
             : formatShortViDate(trip.startDate);
         const conciseAlert =
           trip.verdict === 'avoid'
-            ? 'Trùng kỳ nghỉ lễ'
+            ? state.destinationId === 'vn' ? 'Trùng kỳ nghỉ lễ' : 'Trùng ngày lễ / cao điểm'
             : trip.verdict === 'caution'
-            ? 'Gần ngày lễ'
-            : 'Không trùng ngày lễ';
+            ? state.destinationId === 'vn' ? 'Gần ngày lễ' : 'Gần ngày cao điểm'
+            : state.destinationId === 'vn' ? 'Không trùng ngày lễ' : 'Không trùng ngày cao điểm';
         const alertIndicator = trip.verdict === 'ideal' ? '✓' : '!';
 
         container.innerHTML = `
@@ -2110,7 +3110,8 @@
               (m) =>
                 m.officialCount > 0 ||
                 m.compensatoryCount > 0 ||
-                (state.showBridgeDays && m.bridgeCount > 0)
+                (state.showBridgeDays && m.bridgeCount > 0) ||
+                m.crowdCount > 0
             )
           : months;
 
@@ -2135,9 +3136,21 @@
               statusBadgeHtml = `<span class="holiday-status holiday-status-compensatory px-2.5 py-0.5 text-[11px] font-semibold">${month.compensatoryCount} ngày bù</span>`;
             } else if (month.bridgeCount > 0 && state.showBridgeDays) {
               statusBadgeHtml = `<span class="holiday-status holiday-status-bridge px-2.5 py-0.5 text-[11px] font-semibold">Liền kề lễ</span>`;
+            } else if (month.crowdCount > 0) {
+              statusBadgeHtml = `<span class="crowd-badge crowd-high">${month.crowdCount} ngày cao điểm</span>`;
             } else {
               statusBadgeHtml = `<span class="holiday-status holiday-status-quiet px-2.5 py-0.5 text-[11px] font-semibold">Vắng lễ</span>`;
             }
+
+            const monthDestinations = getRecommendedDestinationsForMonth(month.monthIndex);
+            const monthFlagsHtml = monthDestinations.length > 0
+              ? `<span class="month-destination-flags" aria-label="Tháng phù hợp cho ${escapeHtml(monthDestinations.map((destination) => destination.name).join(', '))}">${monthDestinations
+                  .map((destination) => `<span title="${escapeHtml(destination.name)}">${getFlagMarkup(destination.id)}</span>`)
+                  .join('')}</span>`
+              : '';
+            const recommendationBadgeHtml = state.destinationId !== 'vn' && monthDestinations.length > 0
+              ? '<span class="calendar-recommendation-badge">Gợi ý</span>'
+              : '';
 
             const daysHtml = month.days
               .map((cell) => {
@@ -2149,6 +3162,7 @@
                 const isOfficial = cell.holiday && cell.holiday.category === 'official';
                 const isCompensatory = cell.holiday && cell.holiday.category === 'compensatory';
                 const isBridge = state.showBridgeDays && cell.holiday && cell.holiday.category === 'bridge';
+                const isCrowded = cell.holiday && cell.holiday.category === 'crowd';
 
                 let dotHtml = '';
                 if (inRange && isOfficial) {
@@ -2157,6 +3171,8 @@
                   dotHtml = '<span class="w-1.5 h-1.5 rounded-full bg-orange-400 absolute bottom-0.5 pointer-events-none"></span>';
                 } else if (inRange && isBridge) {
                   dotHtml = '<span class="w-1.5 h-1.5 rounded-full bg-yellow-400 absolute bottom-0.5 pointer-events-none"></span>';
+                } else if (inRange && isCrowded) {
+                  dotHtml = '<span class="w-1.5 h-1.5 rounded-full bg-rose-500 absolute bottom-0.5 pointer-events-none"></span>';
                 }
 
                 return `
@@ -2182,10 +3198,14 @@
                     ${monthHolidays
                       .map((h) => {
                         const dateColor = h.category === 'compensatory' ? 'text-slate-600' : 'text-slate-900';
+                        const dateLabel = h.date ? formatShortViDate(h.date) : h.dateRangeLabel;
                         return `
-                          <div class="flex items-start gap-1.5 text-[11px] leading-snug">
-                            <span class="font-bold ${dateColor} shrink-0">${formatShortViDate(h.date)}</span>
-                            <span class="text-slate-700 truncate" title="${escapeHtml(h.name)}">${escapeHtml(h.name)}</span>
+                          <div class="flex min-w-0 items-center gap-1.5 text-[11px] leading-snug">
+                            <span class="font-bold ${dateColor} shrink-0">${escapeHtml(dateLabel)}</span>
+                            <span class="flex min-w-0 flex-1 items-center gap-1 text-slate-700">
+                              ${h.countryId ? `<span class="inline-flex shrink-0">${getFlagMarkup(h.flagId || h.countryId)}</span>` : ''}
+                              <span class="min-w-0 truncate" title="${escapeHtml(h.name)}">${escapeHtml(h.name)}</span>
+                            </span>
                           </div>
                         `;
                       })
@@ -2197,11 +3217,17 @@
             return `
               <article
                 id="month-card-${month.monthIndex}"
-                class="month-card transition-all duration-300 flex flex-col overflow-hidden"
+                class="month-card transition-all duration-300 flex flex-col overflow-hidden ${monthDestinations.length > 0 ? 'is-recommended' : ''} ${state.destinationId !== 'vn' && monthDestinations.length > 0 ? 'is-international-recommendation' : ''}"
               >
-                <div class="month-card-header px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                  <h2 class="text-base font-bold text-slate-900">${month.name}</h2>
-                  ${statusBadgeHtml}
+                <div class="month-card-header px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-x-2 gap-y-1 flex-wrap">
+                  <div class="flex items-center gap-1.5">
+                    <h2 class="text-base font-bold text-slate-900">${month.name}</h2>
+                    ${recommendationBadgeHtml}
+                  </div>
+                  <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                    ${monthFlagsHtml}
+                    ${statusBadgeHtml}
+                  </div>
                 </div>
                 <div class="px-3 pt-3 pb-1 grid grid-cols-7 gap-1 text-center">
                   ${weekdayHeaderHtml}
@@ -2218,6 +3244,43 @@
 
       function renderHolidayDirectory(periods) {
         const container = document.getElementById('holiday-directory');
+        if (state.destinationId !== 'vn') {
+          container.innerHTML = periods.map((period) => {
+            const displayName = state.destinationId === 'all' && period.countryId === 'eu' && period.countryName
+              ? `${period.countryName} — ${period.name}`
+              : period.name;
+            return `
+              <button
+                type="button"
+                data-action="scroll-month"
+                data-month="${period.monthIndex}"
+                class="directory-item w-full text-left px-5 py-4 transition flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6 cursor-pointer"
+                title="Cuộn tới ${MONTH_NAMES[period.monthIndex]}"
+              >
+                <div class="lg:w-72 shrink-0">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span class="flex min-w-0 flex-1 items-center gap-1">
+                      <span class="inline-flex shrink-0">${getFlagMarkup(period.flagId || period.countryId)}</span>
+                      <span class="min-w-0 truncate text-sm font-bold text-slate-900" title="${escapeHtml(displayName)}">${escapeHtml(displayName)}</span>
+                    </span>
+                    ${period.isEstimated ? '<span class="shrink-0 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[10px] font-bold">ƯỚC TÍNH</span>' : ''}
+                    <span class="crowd-badge shrink-0 ${period.crowdLevel === 'extreme' ? 'crowd-extreme' : 'crowd-high'}">
+                      ${period.crowdLevel === 'extreme' ? 'Rất đông' : 'Đông đúc'}
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500">
+                    <span class="font-semibold text-slate-800">${escapeHtml(period.dateRangeLabel)}/${period.year}</span>
+                    <span>•</span>
+                    <span>${period.kind === 'peak-season' ? 'Mùa cao điểm du lịch' : 'Ngày lễ / dịp đi lại đông'}</span>
+                  </div>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600 flex-1 leading-relaxed">${escapeHtml(period.advice)}</p>
+              </button>
+            `;
+          }).join('');
+          return;
+        }
+
         container.innerHTML = periods
           .map((period) => {
             const newLawHtml = period.newLawBadge
@@ -2293,18 +3356,50 @@
       function renderAll() {
         try {
           const year = state.selectedYear;
-          const holidayMap = getHolidayMap(year);
+          const periods = getActivePeriods(year);
+          const holidayMap = getHolidayMap(year, periods);
           const months = buildYearMonths(year, holidayMap);
-          const periods = HOLIDAY_PERIODS_BY_YEAR[year] || [];
+          const destination = getDestination(state.destinationId);
 
           document.getElementById('header-year').textContent = String(year);
+          document.getElementById('header-description').textContent = state.destinationId === 'vn'
+            ? 'Lịch 12 tháng đánh dấu ngày lễ quốc gia tại Việt Nam'
+            : state.destinationId === 'all'
+            ? 'Mùa đẹp và ngày cao điểm tại 7 điểm đến'
+            : `Mùa đẹp và ngày cao điểm tại ${destination.name}`;
           document.getElementById('hero-year').textContent = String(year);
           document.getElementById('overview-year').textContent = String(year);
           document.getElementById('calendar-year').textContent = String(year);
           document.getElementById('directory-year').textContent = String(year);
-          document.title = `Lịch Né Đông ${year} — Lịch Nghỉ Lễ Quốc Gia Việt Nam`;
+          document.getElementById('overview-title').textContent = state.destinationId === 'vn'
+            ? 'Một năm, chủ động mọi kỳ nghỉ'
+            : 'Chọn mùa đẹp, tránh ngày đông';
+          document.getElementById('calendar-section-title').innerHTML = state.destinationId === 'vn'
+            ? `Lịch nghỉ lễ năm <span id="calendar-year">${year}</span>`
+            : `Lịch gợi ý đi chơi năm <span id="calendar-year">${year}</span>`;
+          document.getElementById('directory-title').innerHTML = state.destinationId === 'vn'
+            ? `Các đợt nghỉ lễ quốc gia cần né trong năm <span id="directory-year">${year}</span>`
+            : `Ngày lễ và đợt cao điểm cần lưu ý năm <span id="directory-year">${year}</span>`;
+          document.getElementById('directory-subtitle').textContent = state.destinationId === 'vn'
+            ? 'Nhấn vào từng đợt lễ để cuộn nhanh tới tháng tương ứng trên lịch 12 tháng'
+            : state.destinationId === 'all'
+            ? 'Chọn một đợt để cuộn tới tháng; cờ cho biết quốc gia hoặc khu vực.'
+            : `Các dịp lễ và mùa cao điểm tại ${destination.name}; lịch nghỉ có thể thay đổi theo thông báo chính thức.`;
+          document.getElementById('directory-source').innerHTML = state.destinationId === 'vn'
+            ? 'Theo Bộ luật Lao động Việt Nam'
+            : state.destinationId === 'all'
+            ? '7 điểm đến · dữ liệu tham khảo'
+            : `${getFlagMarkup(destination.id)} ${escapeHtml(destination.name)} · lịch tham khảo`;
+          document.getElementById('app-disclaimer').textContent = state.destinationId === 'vn'
+            ? 'Dữ liệu đã cập nhật đủ 13 ngày nghỉ lễ hưởng nguyên lương áp dụng từ năm 2027 (bao gồm Ngày Tổ quốc tri ân 27/7 và Ngày Văn hóa Việt Nam 24/11). Lịch nghỉ bù/hoán đổi giai đoạn 2028–2030 mang tính dự kiến theo quy tắc Bộ luật Lao động.'
+            : 'Gợi ý mùa đẹp dựa trên khí hậu và cảnh sắc thường niên; ngày lễ, ngày nghỉ bù và thời điểm hoa nở/lá đổi màu có thể thay đổi theo vùng và từng năm. Hãy xác nhận lịch chính thức trước khi đặt vé.';
+          document.title = state.destinationId === 'vn'
+            ? `Lịch Né Đông ${year} — Lịch Nghỉ Lễ Quốc Gia Việt Nam`
+            : `Gợi ý du lịch ${destination.name} ${year} — Lịch Né Đông`;
 
           renderYearSwitcher();
+          renderDestinationOverview();
+          renderCalendarLegend();
           renderMetrics(months, periods);
           renderFilterControls();
           renderTripBanner(holidayMap);
@@ -2323,6 +3418,17 @@
           return;
         }
         state.selectedYear = year;
+        state.tripStart = null;
+        state.tripEnd = null;
+        renderAll();
+      }
+
+      function selectDestination(destinationId) {
+        if (!DESTINATIONS.some((destination) => destination.id === destinationId)) {
+          return;
+        }
+        closeDestinationMenus();
+        state.destinationId = destinationId;
         state.tripStart = null;
         state.tripEnd = null;
         renderAll();
@@ -2392,14 +3498,11 @@
       const NAV_TARGETS = ['app', 'calendar-section', 'trip-planner-section', 'holiday-directory-section'];
 
       function setActiveNavigation(activeIndex) {
-        document.querySelectorAll('.top-nav, .mobile-nav').forEach((nav) => {
+        document.querySelectorAll('.top-nav').forEach((nav) => {
           const links = Array.from(nav.querySelectorAll('a'));
           let selectedLinkIndex = links.findIndex(
             (link) => NAV_TARGETS.indexOf(link.getAttribute('href').slice(1)) === activeIndex
           );
-          if (selectedLinkIndex < 0 && nav.classList.contains('mobile-nav') && activeIndex === 2) {
-            selectedLinkIndex = 1;
-          }
           nav.style.setProperty('--nav-shift', `${Math.max(selectedLinkIndex, 0) * 100}%`);
           links.forEach((link, index) => {
             if (index === selectedLinkIndex) {
@@ -2410,6 +3513,19 @@
               link.removeAttribute('aria-current');
             }
           });
+        });
+
+        const activeTarget = NAV_TARGETS[activeIndex] === 'trip-planner-section'
+          ? 'calendar-section'
+          : NAV_TARGETS[activeIndex];
+        document.querySelectorAll('.mobile-nav [data-section-link]').forEach((link) => {
+          if (link.getAttribute('href') === `#${activeTarget}`) {
+            link.classList.add('is-active');
+            link.setAttribute('aria-current', 'location');
+          } else {
+            link.classList.remove('is-active');
+            link.removeAttribute('aria-current');
+          }
         });
       }
 
@@ -2456,8 +3572,63 @@
       window.addEventListener('hashchange', updateActiveNavigationFromScroll);
       updateActiveNavigationFromScroll();
 
+      function closeDestinationMenus() {
+        document.querySelectorAll('.destination-options:not([hidden])').forEach((menu) => {
+          menu.hidden = true;
+          const trigger = document.querySelector(`[aria-controls="${menu.id}"]`);
+          if (trigger) {
+            trigger.setAttribute('aria-expanded', 'false');
+          }
+          menu.style.removeProperty('left');
+          menu.style.removeProperty('top');
+          menu.style.removeProperty('width');
+          menu.style.removeProperty('max-height');
+        });
+        document.getElementById('scroll-top-button').classList.remove('is-menu-open');
+      }
+
+      function toggleDestinationMenu(trigger) {
+        const menu = document.getElementById(trigger.getAttribute('aria-controls'));
+        if (!menu) {
+          return;
+        }
+
+        const shouldOpen = menu.hidden;
+        closeDestinationMenus();
+        if (!shouldOpen) {
+          return;
+        }
+
+        menu.hidden = false;
+        trigger.setAttribute('aria-expanded', 'true');
+        document.getElementById('scroll-top-button').classList.add('is-menu-open');
+        const triggerRect = trigger.getBoundingClientRect();
+        const edgePadding = 8;
+        const gap = 8;
+        const menuWidth = Math.min(256, window.innerWidth - edgePadding * 2);
+        const desiredHeight = Math.min(menu.scrollHeight, window.innerHeight * 0.68, 420);
+        const spaceAbove = triggerRect.top - edgePadding * 2;
+        const spaceBelow = window.innerHeight - triggerRect.bottom - edgePadding * 2;
+        const opensAbove = spaceBelow < desiredHeight && spaceAbove > spaceBelow;
+        const availableSpace = opensAbove ? spaceAbove : spaceBelow;
+        const menuHeight = Math.max(120, Math.min(desiredHeight, availableSpace));
+        const left = Math.max(
+          edgePadding,
+          Math.min(triggerRect.left, window.innerWidth - menuWidth - edgePadding)
+        );
+        const top = opensAbove
+          ? Math.max(edgePadding, triggerRect.top - menuHeight - gap)
+          : Math.min(window.innerHeight - menuHeight - edgePadding, triggerRect.bottom + gap);
+
+        menu.style.left = `${left}px`;
+        menu.style.top = `${top}px`;
+        menu.style.width = `${menuWidth}px`;
+        menu.style.maxHeight = `${menuHeight}px`;
+      }
+
       // Ủy quyền sự kiện (Event Delegation) trên toàn ứng dụng để tối ưu hiệu năng
-      document.getElementById('app').addEventListener('click', (event) => {
+      const appElement = document.getElementById('app');
+      appElement.addEventListener('click', (event) => {
         const target = event.target.closest('[data-action]');
         if (!target || target.disabled) {
           return;
@@ -2465,6 +3636,17 @@
 
         const action = target.getAttribute('data-action');
         switch (action) {
+          case 'toggle-destination-menu': {
+            toggleDestinationMenu(target);
+            break;
+          }
+          case 'select-destination': {
+            const destinationId = target.getAttribute('data-destination');
+            if (destinationId) {
+              selectDestination(destinationId);
+            }
+            break;
+          }
           case 'select-year': {
             const year = Number(target.getAttribute('data-year'));
             selectYear(year);
@@ -2518,11 +3700,68 @@
             scrollToDirectory();
             break;
           }
+          case 'scroll-top': {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            break;
+          }
         }
       });
 
+      document.addEventListener('click', (event) => {
+        if (!event.target.closest('[data-destination-selector]')) {
+          closeDestinationMenus();
+        }
+      });
+
+      document.addEventListener('keydown', (event) => {
+        const openMenu = document.querySelector('.destination-options:not([hidden])');
+        if (!openMenu) {
+          return;
+        }
+
+        const options = Array.from(openMenu.querySelectorAll('.destination-option'));
+        const currentIndex = options.indexOf(document.activeElement);
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          const direction = event.key === 'ArrowDown' ? 1 : -1;
+          const nextIndex = currentIndex < 0
+            ? (direction > 0 ? 0 : options.length - 1)
+            : (currentIndex + direction + options.length) % options.length;
+          options[nextIndex]?.focus();
+        } else if (event.key === 'Home' || event.key === 'End') {
+          event.preventDefault();
+          options[event.key === 'Home' ? 0 : options.length - 1]?.focus();
+        } else if (event.key === 'Escape') {
+          const trigger = document.querySelector(`[aria-controls="${openMenu.id}"]`);
+          closeDestinationMenus();
+          trigger?.focus();
+        }
+      });
+
+      window.addEventListener('resize', closeDestinationMenus);
+      window.addEventListener('scroll', closeDestinationMenus, true);
+
       // Khởi chạy ứng dụng ngay khi trang tải xong
       renderAll();
+      fetch(new URL('global_calendar.csv', document.baseURI))
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error(`Không tải được global_calendar.csv (HTTP ${response.status}).`);
+          }
+          return response.text();
+        })
+        .then((csvText) => {
+          globalCalendarRows = parseGlobalCalendarCsv(csvText);
+          renderAll();
+        })
+        .catch((error) => {
+          console.error('Không thể tải dữ liệu ngày lễ quốc tế.', error);
+          const warning = document.createElement('div');
+          warning.className = 'mx-auto my-3 max-w-5xl rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900';
+          warning.setAttribute('role', 'alert');
+          warning.textContent = 'Không tải được dữ liệu ngày lễ quốc tế từ global_calendar.csv. Hãy mở ứng dụng qua máy chủ web và kiểm tra file dữ liệu.';
+          document.getElementById('app').prepend(warning);
+        });
     })();
   </script>
 </body>
