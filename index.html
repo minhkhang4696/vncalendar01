@@ -3496,6 +3496,17 @@
       }
 
       const NAV_TARGETS = ['app', 'calendar-section', 'trip-planner-section', 'holiday-directory-section'];
+      let navigationScrollPending = false;
+      let navigationScrollTimeout = null;
+
+      function finishNavigationScroll() {
+        if (!navigationScrollPending) {
+          return;
+        }
+        navigationScrollPending = false;
+        clearTimeout(navigationScrollTimeout);
+        navigationScrollTimeout = null;
+      }
 
       function setActiveNavigation(activeIndex) {
         document.querySelectorAll('.top-nav').forEach((nav) => {
@@ -3530,6 +3541,10 @@
       }
 
       function updateActiveNavigationFromScroll() {
+        if (navigationScrollPending) {
+          return;
+        }
+
         const header = document.querySelector('.app-header');
         const marker = window.scrollY + (header ? header.offsetHeight : 0) + 48;
         let activeIndex = 0;
@@ -3563,12 +3578,16 @@
           }
           const activeIndex = NAV_TARGETS.indexOf(link.getAttribute('href').slice(1));
           if (activeIndex >= 0) {
+            navigationScrollPending = true;
+            clearTimeout(navigationScrollTimeout);
+            navigationScrollTimeout = setTimeout(finishNavigationScroll, 2000);
             setActiveNavigation(activeIndex);
           }
         });
       });
 
       window.addEventListener('scroll', updateActiveNavigationFromScroll, { passive: true });
+      window.addEventListener('scrollend', finishNavigationScroll);
       window.addEventListener('hashchange', updateActiveNavigationFromScroll);
       updateActiveNavigationFromScroll();
 
