@@ -1273,75 +1273,6 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .flight-combo-card {
-      margin-top: 0.8rem;
-      padding: 0.72rem 0.82rem;
-      border: 1px solid var(--line);
-      border-radius: 0.8rem;
-      background: #fbfcf8;
-      transition: background 150ms ease, border-color 150ms ease;
-    }
-
-    .flight-combo-card.is-active {
-      border-color: #c5d78c;
-      background: #f6fae6;
-    }
-
-    .flight-combo-label {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.6rem;
-      cursor: pointer;
-    }
-
-    .flight-combo-checkbox {
-      width: 1.05rem;
-      height: 1.05rem;
-      margin-top: 0.14rem;
-      accent-color: var(--dark);
-      flex: 0 0 auto;
-      cursor: pointer;
-    }
-
-    .flight-combo-text {
-      display: flex;
-      flex-direction: column;
-      gap: 0.12rem;
-      min-width: 0;
-    }
-
-    .flight-combo-title {
-      color: var(--ink);
-      font-size: 0.8rem;
-      font-weight: 750;
-      line-height: 1.3;
-    }
-
-    .flight-combo-sub {
-      color: var(--muted);
-      font-size: 0.71rem;
-      line-height: 1.4;
-    }
-
-    .flight-combo-rooms {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.6rem;
-      margin-top: 0.65rem;
-      padding-top: 0.65rem;
-      border-top: 1px dashed #d3df9d;
-    }
-
-    .flight-combo-stay-meta {
-      color: #425418;
-      font-size: 0.72rem;
-      font-weight: 650;
-      font-variant-numeric: tabular-nums;
-      line-height: 1.35;
-    }
-
     .flight-controls-row {
       display: flex;
       flex-wrap: wrap;
@@ -3794,8 +3725,6 @@
           adults: 1,
           children: 0,
           infants: 0,
-          includeHotel: false,
-          rooms: 1,
           lastSyncedDestinationId: null,
           userCustomizedDestination: false,
           holidayVerdictLabel: '',
@@ -4810,44 +4739,8 @@
         all: 'BKK',
       };
 
-      const AIRPORT_CITY_MAP = Object.fromEntries(
-        AIRPORT_GROUPS.flatMap((group) => group.airports.map((item) => [item.code, item.city]))
-      );
-
       const IATA_CODE_PATTERN = /^[A-Z]{3}$/;
       const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-      function getAirportCityName(code) {
-        return AIRPORT_CITY_MAP[String(code || '').toUpperCase()] || String(code || '').toUpperCase();
-      }
-
-      function addDaysToIsoDate(isoDate, daysToAdd) {
-        if (!ISO_DATE_PATTERN.test(isoDate)) {
-          return '';
-        }
-        const [y, m, d] = isoDate.split('-').map(Number);
-        const dt = new Date(Date.UTC(y, m - 1, d + daysToAdd));
-        const yy = dt.getUTCFullYear();
-        const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
-        const dd = String(dt.getUTCDate()).padStart(2, '0');
-        return `${yy}-${mm}-${dd}`;
-      }
-
-      function computeHotelStayWindow(departureAt, returnAt, oneWay) {
-        if (!ISO_DATE_PATTERN.test(departureAt)) {
-          return { checkIn: '', checkOut: '', nights: 0 };
-        }
-        let checkOut = '';
-        if (!oneWay && ISO_DATE_PATTERN.test(returnAt) && returnAt > departureAt) {
-          checkOut = returnAt;
-        } else {
-          checkOut = addDaysToIsoDate(departureAt, oneWay ? 2 : 1);
-        }
-        const startMs = Date.parse(`${departureAt}T00:00:00Z`);
-        const endMs = Date.parse(`${checkOut}T00:00:00Z`);
-        const nights = Math.max(1, Math.round((endMs - startMs) / 86400000));
-        return { checkIn: departureAt, checkOut, nights };
-      }
 
       function sanitizeHttpsUrl(rawUrl) {
         if (typeof rawUrl !== 'string' || !rawUrl) {
@@ -4932,29 +4825,12 @@
         return 'Nhóm 5+ người';
       }
 
-      function normalizeHotelRooms(rooms, adults = 1) {
-        const maxRooms = Math.max(1, Math.min(8, Number(adults) || 1));
-        return Math.min(maxRooms, Math.max(1, Math.floor(Number(rooms) || 1)));
-      }
-
-      function buildComparisonLinks({
-        origin,
-        destination,
-        departureAt,
-        returnAt,
-        oneWay,
-        adults = 1,
-        children = 0,
-        infants = 0,
-        includeHotel = false,
-        rooms = 1,
-      }) {
+      function buildComparisonLinks({ origin, destination, departureAt, returnAt, oneWay, adults = 1, children = 0, infants = 0 }) {
         if (getFlightValidationError({ origin, destination, departureAt, returnAt, oneWay })) {
           return [];
         }
 
         const pax = normalizeFlightPassengers({ adults, children, infants });
-        const safeRooms = normalizeHotelRooms(rooms, pax.adults);
         const effectiveReturn = !oneWay && ISO_DATE_PATTERN.test(returnAt) && returnAt >= departureAt ? returnAt : '';
         const isRoundTrip = Boolean(effectiveReturn);
         const departYyMmDd = `${departureAt.slice(2, 4)}${departureAt.slice(5, 7)}${departureAt.slice(8, 10)}`;
@@ -4966,112 +4842,6 @@
           ? `${effectiveReturn.slice(8, 10)}-${effectiveReturn.slice(5, 7)}-${effectiveReturn.slice(0, 4)}`
           : 'NA';
         const paxLabel = `${pax.total} khách`;
-
-        if (includeHotel) {
-          const stay = computeHotelStayWindow(departureAt, returnAt, oneWay);
-          const checkOutDdMmYyyy = `${stay.checkOut.slice(8, 10)}-${stay.checkOut.slice(5, 7)}-${stay.checkOut.slice(0, 4)}`;
-          const destCity = getAirportCityName(destination);
-          const roomLabel = `${safeRooms} phòng`;
-          const nightLabel = `${stay.nights} đêm`;
-
-          const agodaComboParams = new URLSearchParams({
-            departureFrom: origin,
-            departureFromType: '1',
-            arrivalTo: destination,
-            arrivalToType: '1',
-            departDate: stay.checkIn,
-            returnDate: stay.checkOut,
-            checkIn: stay.checkIn,
-            checkOut: stay.checkOut,
-            searchType: isRoundTrip ? '2' : '1',
-            cabinType: 'Economy',
-            adults: String(pax.adults),
-            rooms: String(safeRooms),
-            currency: 'VND',
-          });
-          if (pax.children > 0) {
-            agodaComboParams.set('children', String(pax.children));
-            agodaComboParams.set('childAges', Array(pax.children).fill('8').join(','));
-          }
-          if (pax.infants > 0) {
-            agodaComboParams.set('infants', String(pax.infants));
-          }
-          const agodaComboUrl = `https://www.agoda.com/vi-vn/packages?${agodaComboParams.toString()}`;
-
-          const travelokaComboParams = new URLSearchParams({
-            ap: `${origin}.${destination}`,
-            dt: `${departDdMmYyyy}.${checkOutDdMmYyyy}`,
-            ps: `${pax.adults}.${pax.children}.${pax.infants}`,
-            rooms: String(safeRooms),
-            sc: 'ECONOMY',
-          });
-          const travelokaComboUrl = `https://www.traveloka.com/vi-vn/flight-hotel?${travelokaComboParams.toString()}`;
-
-          const tripComboParams = new URLSearchParams({
-            dcity: origin.toLowerCase(),
-            acity: destination.toLowerCase(),
-            ddate: stay.checkIn,
-            rdate: stay.checkOut,
-            adult: String(pax.adults),
-            room: String(safeRooms),
-            curr: 'VND',
-          });
-          if (pax.children > 0) {
-            tripComboParams.set('child', String(pax.children));
-          }
-          if (pax.infants > 0) {
-            tripComboParams.set('infant', String(pax.infants));
-          }
-          const tripComboUrl = `https://vn.trip.com/packages/?${tripComboParams.toString()}`;
-
-          const expediaPaxParts = [`adults:${pax.adults}`];
-          const expediaChildAges = [
-            ...Array(pax.children).fill('8'),
-            ...Array(pax.infants).fill('1'),
-          ];
-          if (expediaChildAges.length > 0) {
-            expediaPaxParts.push(`children:${expediaChildAges.join(';')}`);
-          }
-          const expediaComboParams = new URLSearchParams({
-            packageType: 'fh',
-            trip: isRoundTrip ? 'roundtrip' : 'oneway',
-            leg1: `from:${origin},to:${destination},departure:${stay.checkIn}TANYT`,
-            fromDate: stay.checkIn,
-            toDate: stay.checkOut,
-            d1: stay.checkIn,
-            d2: stay.checkOut,
-            passengers: expediaPaxParts.join(','),
-            rooms: String(safeRooms),
-            currency: 'VND',
-          });
-          if (isRoundTrip) {
-            expediaComboParams.set('leg2', `from:${destination},to:${origin},departure:${stay.checkOut}TANYT`);
-          }
-          const expediaComboUrl = `https://www.expedia.com/Package-Search?${expediaComboParams.toString()}`;
-
-          const bookingHotelParams = new URLSearchParams({
-            ss: destCity,
-            checkin: stay.checkIn,
-            checkout: stay.checkOut,
-            group_adults: String(pax.adults),
-            group_children: String(pax.children + pax.infants),
-            no_rooms: String(safeRooms),
-            selected_currency: 'VND',
-          });
-          const bookingHotelUrl = `https://www.booking.com/searchresults.vi.html?${bookingHotelParams.toString()}`;
-
-          const googleHotelQuery = `Hotels in ${destCity} from ${stay.checkIn} to ${stay.checkOut} for ${pax.adults} ${pax.adults === 1 ? 'adult' : 'adults'}${pax.children > 0 ? `, ${pax.children} ${pax.children === 1 ? 'child' : 'children'}` : ''}`;
-          const googleTravelHotelUrl = `https://www.google.com/travel/search?q=${encodeURIComponent(googleHotelQuery)}&hl=vi&curr=VND`;
-
-          return [
-            { name: 'Agoda Combo', url: agodaComboUrl, note: `Combo Vé + KS · ${nightLabel} · ${paxLabel} · ${roomLabel}` },
-            { name: 'Traveloka Combo', url: travelokaComboUrl, note: `Combo Tiết Kiệm · ${nightLabel} · ${paxLabel} · ${roomLabel}` },
-            { name: 'Trip.com Combo', url: tripComboUrl, note: `Combo Vé + KS · ${nightLabel} · ${paxLabel} · ${roomLabel}` },
-            { name: 'Expedia Combo', url: expediaComboUrl, note: `Gói Vé + KS · ${nightLabel} · ${paxLabel} · ${roomLabel}` },
-            { name: 'Booking.com (KS)', url: bookingHotelUrl, note: `So giá phòng lẻ · ${nightLabel} · ${paxLabel} · ${roomLabel}` },
-            { name: 'Google Travel (KS)', url: googleTravelHotelUrl, note: `So giá phòng lẻ · ${nightLabel} · ${paxLabel} · VND` },
-          ];
-        }
 
         const googlePaxParts = [];
         if (pax.adults > 1 || pax.children > 0 || pax.infants > 0) {
@@ -5268,8 +5038,6 @@
           adults: fs.adults,
           children: fs.children,
           infants: fs.infants,
-          includeHotel: fs.includeHotel,
-          rooms: fs.rooms,
         });
 
         return `
@@ -5298,27 +5066,18 @@
 
       function updateFlightCompareSection() {
         const fs = state.flightSearch;
-        const pax = normalizeFlightPassengers(fs);
-        const safeRooms = normalizeHotelRooms(fs.rooms, pax.adults);
-        const paxText = formatPassengerSummary(pax);
-        const comboTag = fs.includeHotel ? `Combo Vé + KS (${safeRooms} phòng)` : '';
+        const paxText = formatPassengerSummary(fs);
         const compareBody = document.getElementById('flight-compare-body');
         if (compareBody) {
           compareBody.innerHTML = renderComparePanelContentHtml();
         }
-        const compareTitle = document.getElementById('flight-compare-title');
-        if (compareTitle) {
-          compareTitle.textContent = fs.includeHotel ? 'Đối chiếu Combo Vé + Khách sạn' : 'Đối chiếu nhanh đa sàn';
-        }
         const compareRoute = document.getElementById('flight-compare-route');
         if (compareRoute) {
-          compareRoute.textContent = [`${fs.origin || '---'} → ${fs.destination || '---'}`, paxText, fs.includeHotel ? `${safeRooms} phòng` : '']
-            .filter(Boolean)
-            .join(' · ');
+          compareRoute.textContent = `${fs.origin || '---'} → ${fs.destination || '---'} · ${paxText}`;
         }
         const drawerMeta = document.getElementById('flight-drawer-meta');
         if (drawerMeta) {
-          drawerMeta.textContent = [`${fs.origin || '---'} → ${fs.destination || '---'}`, paxText, comboTag, fs.holidayVerdictLabel]
+          drawerMeta.textContent = [`${fs.origin || '---'} → ${fs.destination || '---'}`, paxText, fs.holidayVerdictLabel]
             .filter(Boolean)
             .join(' · ');
         }
@@ -5344,16 +5103,11 @@
         fs.adults = pax.adults;
         fs.children = pax.children;
         fs.infants = pax.infants;
-        const safeRooms = normalizeHotelRooms(fs.rooms, pax.adults);
-        fs.rooms = safeRooms;
         const paxText = formatPassengerSummary(pax);
-        const stayWindow = computeHotelStayWindow(fs.departureAt, fs.returnAt, fs.oneWay);
-        const comboTag = fs.includeHotel ? `Combo Vé + KS (${safeRooms} phòng)` : '';
 
         const routeMetaText = [
           `${fs.origin || '---'} → ${fs.destination || '---'}`,
           paxText,
-          comboTag,
           fs.holidayVerdictLabel,
         ]
           .filter(Boolean)
@@ -5554,59 +5308,6 @@
                     </div>
                   </div>
 
-                  <div class="flight-combo-card ${fs.includeHotel ? 'is-active' : ''}">
-                    <label class="flight-combo-label" for="flight-include-hotel">
-                      <input
-                        id="flight-include-hotel"
-                        type="checkbox"
-                        data-flight-field="includeHotel"
-                        class="flight-combo-checkbox"
-                        ${fs.includeHotel ? 'checked' : ''}
-                      />
-                      <span class="flight-combo-text">
-                        <span class="flight-combo-title">Đặt kèm khách sạn (Combo Vé + Khách sạn)</span>
-                        <span class="flight-combo-sub">
-                          Chuyển liên kết sang gói Combo trên các sàn để tối ưu chi phí hơn so với đặt lẻ.
-                        </span>
-                      </span>
-                    </label>
-                    ${
-                      fs.includeHotel
-                        ? `
-                          <div class="flight-combo-rooms">
-                            <span class="flight-combo-stay-meta">
-                              ${
-                                stayWindow.nights > 0
-                                  ? `Lưu trú ${stayWindow.nights} đêm (${formatShortViDate(stayWindow.checkIn)} – ${formatShortViDate(stayWindow.checkOut)})${fs.oneWay ? ' · mặc định 2 đêm cho vé một chiều' : ''}`
-                                  : 'Chọn ngày đi và ngày về để tính số đêm lưu trú'
-                              }
-                            </span>
-                            <div class="flight-stepper" role="group" aria-label="Chọn số phòng khách sạn">
-                              <span class="flight-pax-age mr-0.5">Phòng</span>
-                              <button
-                                type="button"
-                                data-action="adjust-flight-rooms"
-                                data-delta="-1"
-                                class="flight-step-btn"
-                                aria-label="Giảm số phòng"
-                                ${safeRooms <= 1 ? 'disabled' : ''}
-                              >−</button>
-                              <span class="flight-step-value" aria-live="polite">${safeRooms}</span>
-                              <button
-                                type="button"
-                                data-action="adjust-flight-rooms"
-                                data-delta="1"
-                                class="flight-step-btn"
-                                aria-label="Tăng số phòng"
-                                ${safeRooms >= Math.max(1, Math.min(8, pax.adults)) ? 'disabled' : ''}
-                              >+</button>
-                            </div>
-                          </div>
-                        `
-                        : ''
-                    }
-                  </div>
-
                   <div class="flight-controls-row">
                     <div class="flight-segmented" role="group" aria-label="Loại hành trình">
                       <button
@@ -5626,14 +5327,14 @@
                         Một chiều
                       </button>
                     </div>
-                    <span class="flight-compare-sub">${fs.includeHotel ? 'Đang hiển thị liên kết gói Combo' : 'Tự động cập nhật liên kết bên dưới'}</span>
+                    <span class="flight-compare-sub">Tự động cập nhật liên kết bên dưới</span>
                   </div>
                 </section>
 
                 <section class="flight-panel" aria-label="Đối chiếu giá trên nhiều sàn đặt vé">
                   <div class="flight-compare-header">
-                    <span id="flight-compare-title" class="flight-compare-title">${fs.includeHotel ? 'Đối chiếu Combo Vé + Khách sạn' : 'Đối chiếu nhanh đa sàn'}</span>
-                    <span id="flight-compare-route" class="flight-compare-sub">${escapeHtml([`${fs.origin || '---'} → ${fs.destination || '---'}`, paxText, fs.includeHotel ? `${safeRooms} phòng` : ''].filter(Boolean).join(' · '))}</span>
+                    <span class="flight-compare-title">Đối chiếu nhanh đa sàn</span>
+                    <span id="flight-compare-route" class="flight-compare-sub">${escapeHtml(fs.origin || '---')} → ${escapeHtml(fs.destination || '---')} · ${escapeHtml(paxText)}</span>
                   </div>
                   <div id="flight-compare-body">
                     ${renderComparePanelContentHtml()}
@@ -6344,17 +6045,6 @@
             fs.adults = normalized.adults;
             fs.children = normalized.children;
             fs.infants = normalized.infants;
-            fs.rooms = normalizeHotelRooms(fs.rooms, fs.adults);
-            renderFlightDrawer();
-            break;
-          }
-          case 'adjust-flight-rooms': {
-            const fs = state.flightSearch;
-            const delta = Number(target.getAttribute('data-delta')) || 0;
-            if (!delta) {
-              break;
-            }
-            fs.rooms = normalizeHotelRooms((Number(fs.rooms) || 1) + delta, fs.adults);
             renderFlightDrawer();
             break;
           }
@@ -6416,10 +6106,6 @@
           renderFlightDrawer();
         } else if (field === 'returnAt') {
           fs.returnAt = value;
-          renderFlightDrawer();
-        } else if (field === 'includeHotel') {
-          fs.includeHotel = Boolean(event.target.checked);
-          fs.rooms = normalizeHotelRooms(fs.rooms, fs.adults);
           renderFlightDrawer();
         }
       });
