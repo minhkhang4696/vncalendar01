@@ -1,5 +1,8 @@
 {
   "name": "Lịch Né Đông",
   "description": "Lịch 12 tháng đánh dấu ngày lễ quốc gia Việt Nam và ngày cao điểm du lịch quốc tế (2027–2030).",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
