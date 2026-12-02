@@ -946,17 +946,363 @@
       white-space: nowrap;
     }
 
+    .trip-floating-actions {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .search-flights-button {
+      display: inline-flex;
+      flex: 0 0 auto;
+      min-height: 2.5rem;
+      align-items: center;
+      gap: 0.42rem;
+      border: 1px solid rgba(23, 25, 19, 0.14);
+      border-radius: 999px;
+      background: var(--dark);
+      color: var(--lime);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 0.55rem 0.95rem;
+      white-space: nowrap;
+      box-shadow: 0 5px 14px rgba(23, 25, 19, 0.16);
+      transition: background 160ms ease, transform 160ms ease;
+    }
+
+    .search-flights-button:hover {
+      background: #292d21;
+      transform: translateY(-1px);
+    }
+
+    .search-flights-button:focus-visible,
+    .clear-trip-button:focus-visible,
+    .flight-close-btn:focus-visible,
+    .flight-swap-btn:focus-visible,
+    .flight-submit-btn:focus-visible,
+    .flight-filter-toggle:focus-visible,
+    .flight-sort-btn:focus-visible,
+    .flight-compare-link:focus-visible,
+    .flight-book-btn:focus-visible {
+      outline: 2px solid #8ea828;
+      outline-offset: 2px;
+    }
+
     .clear-trip-button {
       flex: 0 0 auto;
-      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      min-height: 2.5rem;
+      border: 1px solid var(--line) !important;
       border-radius: 999px !important;
-      background: var(--dark) !important;
-      color: var(--lime) !important;
-      box-shadow: 0 5px 14px rgba(23, 25, 19, 0.16) !important;
+      background: #f4f5f1 !important;
+      color: #4a4e43 !important;
+      box-shadow: none !important;
+      white-space: nowrap;
     }
 
     .clear-trip-button:hover {
-      background: #292d21 !important;
+      background: #e9ece2 !important;
+      color: var(--ink) !important;
+    }
+
+    .flight-drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(23, 25, 19, 0.44);
+      backdrop-filter: blur(4px);
+      display: flex;
+      justify-content: flex-end;
+      animation: flightFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .flight-drawer {
+      width: min(620px, 100vw);
+      height: 100%;
+      background: var(--canvas);
+      border-left: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: -16px 0 42px rgba(23, 25, 19, 0.18);
+      animation: flightSlideIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes flightFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes flightSlideIn {
+      from { transform: translateX(24px); opacity: 0.92; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    .flight-drawer-header {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.25rem 1.35rem 1rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .flight-drawer-title {
+      margin: 0;
+      color: var(--ink);
+      font-size: 1.18rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.25;
+    }
+
+    .flight-drawer-meta {
+      margin-top: 0.3rem;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .flight-close-btn {
+      flex: 0 0 auto;
+      display: inline-grid;
+      place-items: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #f6f7f2;
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 160ms ease, border-color 160ms ease;
+    }
+
+    .flight-close-btn:hover {
+      background: #ebeee3;
+      border-color: #cfd4c6;
+    }
+
+    .flight-drawer-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 1.1rem 1.35rem calc(1.75rem + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .flight-panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 1.15rem;
+      padding: 1rem;
+    }
+
+    .flight-panel-label {
+      display: block;
+      margin-bottom: 0.35rem;
+      color: #5c6055;
+      font-size: 0.72rem;
+      font-weight: 650;
+    }
+
+    .flight-airport-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: 0.6rem;
+      align-items: end;
+    }
+
+    .flight-field {
+      min-width: 0;
+    }
+
+    .flight-select,
+    .flight-input {
+      width: 100%;
+      min-height: 2.55rem;
+      padding: 0.5rem 0.72rem;
+      border: 1px solid var(--line);
+      border-radius: 0.7rem;
+      background: #fbfcf8;
+      color: var(--ink);
+      font-size: 0.83rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 150ms ease, background 150ms ease;
+    }
+
+    .flight-select:focus,
+    .flight-input:focus {
+      outline: none;
+      border-color: #8ea828;
+      background: #ffffff;
+    }
+
+    .flight-iata-input {
+      margin-top: 0.45rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .flight-swap-btn {
+      display: inline-grid;
+      place-items: center;
+      width: 2.55rem;
+      height: 2.55rem;
+      border: 1px solid var(--line);
+      border-radius: 0.7rem;
+      background: #f4f6ee;
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 150ms ease, border-color 150ms ease;
+    }
+
+    .flight-swap-btn:hover {
+      background: #eaf1d1;
+      border-color: #c5d78c;
+    }
+
+    .flight-date-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+      margin-top: 0.8rem;
+    }
+
+    .flight-controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      margin-top: 0.85rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid #edf0e7;
+    }
+
+    .flight-segmented {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem;
+      border: 1px solid var(--line);
+      border-radius: 0.7rem;
+      background: #f5f6f1;
+      gap: 0.2rem;
+    }
+
+    .flight-sort-btn {
+      min-height: 2.15rem;
+      padding: 0.35rem 0.72rem;
+      border: 0;
+      border-radius: 0.52rem;
+      background: transparent;
+      color: #5c6055;
+      font-size: 0.75rem;
+      font-weight: 650;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 150ms ease, color 150ms ease;
+    }
+
+    .flight-sort-btn.is-active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 3px rgba(23, 25, 19, 0.08);
+    }
+
+    .flight-compare-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .flight-compare-title {
+      color: var(--ink);
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    .flight-compare-sub {
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .flight-compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+
+    .flight-compare-link {
+      display: flex;
+      min-height: 3.1rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid var(--line);
+      border-radius: 0.8rem;
+      background: #fbfcf8;
+      color: var(--ink);
+      text-decoration: none;
+      transition: border-color 150ms ease, background 150ms ease;
+    }
+
+    .flight-compare-link:hover {
+      border-color: #b7cb6e;
+      background: #f2f7df;
+    }
+
+    .flight-compare-name {
+      display: block;
+      color: var(--ink);
+      font-size: 0.82rem;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .flight-compare-meta {
+      display: block;
+      margin-top: 0.14rem;
+      color: var(--muted);
+      font-size: 0.7rem;
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .flight-compare-arrow {
+      flex: 0 0 auto;
+      display: inline-grid;
+      place-items: center;
+      width: 1.85rem;
+      height: 1.85rem;
+      border-radius: 999px;
+      background: var(--lime);
+      color: var(--dark);
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+
+    .flight-notice {
+      padding: 0.8rem 0.95rem;
+      border: 1px solid #efcaca;
+      border-radius: 0.85rem;
+      background: #fef2f2;
+      color: #8b2b2b;
+      font-size: 0.78rem;
+      line-height: 1.5;
+    }
+
+    body.flight-drawer-open {
+      overflow: hidden;
     }
 
     .is-highlighted {
@@ -1243,8 +1589,52 @@
       }
 
       .clear-trip-button {
-        padding: 0.6rem 0.75rem !important;
+        padding: 0.5rem 0.7rem !important;
         font-size: 0.68rem !important;
+      }
+
+      .search-flights-button {
+        padding: 0.5rem 0.78rem;
+        font-size: 0.7rem;
+      }
+
+      .flight-drawer-backdrop {
+        align-items: flex-end;
+      }
+
+      .flight-drawer {
+        width: 100vw;
+        height: 92dvh;
+        border-left: 0;
+        border-top: 1px solid var(--line);
+        border-radius: 1.35rem 1.35rem 0 0;
+        animation-name: flightSlideUp;
+      }
+
+      @keyframes flightSlideUp {
+        from { transform: translateY(24px); opacity: 0.94; }
+        to { transform: translateY(0); opacity: 1; }
+      }
+
+      .flight-drawer-header {
+        padding: 1rem 1rem 0.85rem;
+      }
+
+      .flight-drawer-body {
+        padding: 0.9rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
+      }
+
+      .flight-airport-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .flight-swap-btn {
+        width: 100%;
+        height: 2.35rem;
+      }
+
+      .flight-compare-grid {
+        grid-template-columns: 1fr;
       }
     }
 
@@ -1408,6 +1798,7 @@
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m-7 7 7-7 7 7" />
       </svg>
     </button>
+    <div id="flight-drawer-root" aria-live="polite"></div>
   </div>
 
   <!-- Toàn bộ logic ứng dụng JavaScript thuần -->
@@ -2227,6 +2618,19 @@
         tripStart: null,
         tripEnd: null,
         pulseTimer: null,
+        flightSearch: {
+          isOpen: false,
+          origin: 'SGN',
+          destination: 'DAD',
+          customOrigin: false,
+          customDestination: false,
+          departureAt: '',
+          returnAt: '',
+          oneWay: false,
+          lastSyncedDestinationId: null,
+          userCustomizedDestination: false,
+          holidayVerdictLabel: '',
+        },
       };
 
       // =========================================================================
@@ -3091,14 +3495,549 @@
               <span class="trip-floating-indicator" aria-hidden="true">${alertIndicator}</span>
               <span class="trip-floating-message">${escapeHtml(`${conciseAlert} · ${shortDateRange}`)}</span>
             </div>
-            <button
-              type="button"
-              data-action="clear-trip"
-              class="clear-trip-button px-4 py-2.5 text-xs font-semibold transition cursor-pointer"
-              aria-label="Xóa lựa chọn ngày du lịch"
+            <div class="trip-floating-actions">
+              <button
+                type="button"
+                data-action="open-flight-drawer"
+                class="search-flights-button cursor-pointer"
+                aria-label="Tìm vé máy bay cho khoảng ngày đã chọn"
+              >
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5L21 16z" />
+                </svg>
+                <span>Tìm vé</span>
+              </button>
+              <button
+                type="button"
+                data-action="clear-trip"
+                class="clear-trip-button px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
+                aria-label="Xóa lựa chọn ngày du lịch"
+              >
+                Xóa
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      // =========================================================================
+      // 5B. TRA CỨU VÉ MÁY BAY TRỰC TUYẾN (TRAVELPAYOUTS API + ĐỐI CHIẾU ĐA SÀN)
+      // =========================================================================
+      const AIRPORT_GROUPS = [
+        {
+          label: 'Việt Nam',
+          airports: [
+            { code: 'SGN', city: 'TP. Hồ Chí Minh', airport: 'Tân Sơn Nhất' },
+            { code: 'HAN', city: 'Hà Nội', airport: 'Nội Bài' },
+            { code: 'DAD', city: 'Đà Nẵng', airport: 'Đà Nẵng' },
+            { code: 'PQC', city: 'Phú Quốc', airport: 'Phú Quốc' },
+            { code: 'CXR', city: 'Nha Trang', airport: 'Cam Ranh' },
+            { code: 'DLI', city: 'Đà Lạt', airport: 'Liên Khương' },
+            { code: 'HUI', city: 'Huế', airport: 'Phú Bài' },
+            { code: 'HPH', city: 'Hải Phòng', airport: 'Cát Bi' },
+            { code: 'VCA', city: 'Cần Thơ', airport: 'Cần Thơ' },
+          ],
+        },
+        {
+          label: 'Hàn Quốc',
+          airports: [
+            { code: 'ICN', city: 'Seoul', airport: 'Incheon' },
+            { code: 'PUS', city: 'Busan', airport: 'Gimhae' },
+            { code: 'CJU', city: 'Jeju', airport: 'Jeju' },
+          ],
+        },
+        {
+          label: 'Nhật Bản',
+          airports: [
+            { code: 'NRT', city: 'Tokyo', airport: 'Narita' },
+            { code: 'HND', city: 'Tokyo', airport: 'Haneda' },
+            { code: 'KIX', city: 'Osaka', airport: 'Kansai' },
+            { code: 'FUK', city: 'Fukuoka', airport: 'Fukuoka' },
+            { code: 'CTS', city: 'Sapporo', airport: 'New Chitose' },
+          ],
+        },
+        {
+          label: 'Đài Loan',
+          airports: [
+            { code: 'TPE', city: 'Đài Bắc', airport: 'Taoyuan' },
+            { code: 'KHH', city: 'Cao Hùng', airport: 'Kaohsiung' },
+            { code: 'RMQ', city: 'Đài Trung', airport: 'Taichung' },
+          ],
+        },
+        {
+          label: 'Thái Lan',
+          airports: [
+            { code: 'BKK', city: 'Bangkok', airport: 'Suvarnabhumi' },
+            { code: 'DMK', city: 'Bangkok', airport: 'Don Mueang' },
+            { code: 'CNX', city: 'Chiang Mai', airport: 'Chiang Mai' },
+            { code: 'HKT', city: 'Phuket', airport: 'Phuket' },
+          ],
+        },
+        {
+          label: 'Indonesia',
+          airports: [
+            { code: 'DPS', city: 'Bali', airport: 'Ngurah Rai' },
+            { code: 'CGK', city: 'Jakarta', airport: 'Soekarno-Hatta' },
+          ],
+        },
+        {
+          label: 'Trung Quốc & Hồng Kông',
+          airports: [
+            { code: 'PVG', city: 'Thượng Hải', airport: 'Pudong' },
+            { code: 'PEK', city: 'Bắc Kinh', airport: 'Capital' },
+            { code: 'CAN', city: 'Quảng Châu', airport: 'Baiyun' },
+            { code: 'CTU', city: 'Thành Đô', airport: 'Tianfu' },
+            { code: 'HKG', city: 'Hồng Kông', airport: 'Chek Lap Kok' },
+          ],
+        },
+        {
+          label: 'Châu Âu',
+          airports: [
+            { code: 'CDG', city: 'Paris', airport: 'Charles de Gaulle' },
+            { code: 'FRA', city: 'Frankfurt', airport: 'Frankfurt' },
+            { code: 'FCO', city: 'Rome', airport: 'Fiumicino' },
+            { code: 'AMS', city: 'Amsterdam', airport: 'Schiphol' },
+            { code: 'ZRH', city: 'Zurich', airport: 'Zurich' },
+            { code: 'MAD', city: 'Madrid', airport: 'Barajas' },
+            { code: 'BRU', city: 'Brussels', airport: 'Brussels' },
+            { code: 'LHR', city: 'London', airport: 'Heathrow' },
+          ],
+        },
+        {
+          label: 'Khu vực khác',
+          airports: [
+            { code: 'SIN', city: 'Singapore', airport: 'Changi' },
+            { code: 'KUL', city: 'Kuala Lumpur', airport: 'KLIA' },
+            { code: 'SYD', city: 'Sydney', airport: 'Kingsford Smith' },
+            { code: 'MEL', city: 'Melbourne', airport: 'Tullamarine' },
+          ],
+        },
+      ];
+
+      const KNOWN_AIRPORT_CODES = new Set(
+        AIRPORT_GROUPS.flatMap((group) => group.airports.map((item) => item.code))
+      );
+
+      const DEFAULT_DESTINATION_AIRPORT = {
+        vn: 'DAD',
+        kr: 'ICN',
+        jp: 'NRT',
+        tw: 'TPE',
+        th: 'BKK',
+        bali: 'DPS',
+        cn: 'PVG',
+        eu: 'CDG',
+        all: 'BKK',
+      };
+
+      const IATA_CODE_PATTERN = /^[A-Z]{3}$/;
+      const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+      function sanitizeHttpsUrl(rawUrl) {
+        if (typeof rawUrl !== 'string' || !rawUrl) {
+          return '#';
+        }
+        try {
+          const parsed = new URL(rawUrl);
+          if (parsed.protocol === 'https:') {
+            return parsed.toString();
+          }
+        } catch {
+          return '#';
+        }
+        return '#';
+      }
+
+      function getSuggestedDestinationAirport(destinationId, originCode) {
+        const mapped = DEFAULT_DESTINATION_AIRPORT[destinationId] || 'BKK';
+        if (mapped === originCode) {
+          return originCode === 'HAN' ? 'DAD' : 'HAN';
+        }
+        return mapped;
+      }
+
+      function getFlightValidationError({ origin, destination, departureAt, returnAt, oneWay }) {
+        if (!IATA_CODE_PATTERN.test(origin) || !IATA_CODE_PATTERN.test(destination)) {
+          return 'Vui lòng chọn hoặc nhập mã sân bay hợp lệ gồm 3 chữ cái (ví dụ: SGN, HAN, ICN).';
+        }
+        if (origin === destination) {
+          return 'Sân bay khởi hành và sân bay đến đang trùng nhau. Hãy chọn hai sân bay khác nhau.';
+        }
+        if (!ISO_DATE_PATTERN.test(departureAt)) {
+          return 'Vui lòng chọn ngày khởi hành hợp lệ.';
+        }
+        if (!oneWay && (!ISO_DATE_PATTERN.test(returnAt) || returnAt < departureAt)) {
+          return 'Ngày về cần bằng hoặc sau ngày khởi hành.';
+        }
+        return '';
+      }
+
+      function buildComparisonLinks({ origin, destination, departureAt, returnAt, oneWay }) {
+        if (getFlightValidationError({ origin, destination, departureAt, returnAt, oneWay })) {
+          return [];
+        }
+
+        const effectiveReturn = !oneWay && ISO_DATE_PATTERN.test(returnAt) && returnAt >= departureAt ? returnAt : '';
+        const isRoundTrip = Boolean(effectiveReturn);
+        const departYyMmDd = `${departureAt.slice(2, 4)}${departureAt.slice(5, 7)}${departureAt.slice(8, 10)}`;
+        const returnYyMmDd = isRoundTrip
+          ? `${effectiveReturn.slice(2, 4)}${effectiveReturn.slice(5, 7)}${effectiveReturn.slice(8, 10)}`
+          : '';
+        const departDdMmYyyy = `${departureAt.slice(8, 10)}-${departureAt.slice(5, 7)}-${departureAt.slice(0, 4)}`;
+        const returnDdMmYyyy = isRoundTrip
+          ? `${effectiveReturn.slice(8, 10)}-${effectiveReturn.slice(5, 7)}-${effectiveReturn.slice(0, 4)}`
+          : 'NA';
+
+        const googleQuery = isRoundTrip
+          ? `Flights to ${destination} from ${origin} on ${departureAt} through ${effectiveReturn}`
+          : `One way flights to ${destination} from ${origin} on ${departureAt}`;
+        const googleFlightsUrl = `https://www.google.com/travel/flights?q=${encodeURIComponent(googleQuery)}&curr=VND&hl=vi`;
+
+        const skyscannerPath = isRoundTrip
+          ? `${origin.toLowerCase()}/${destination.toLowerCase()}/${departYyMmDd}/${returnYyMmDd}/`
+          : `${origin.toLowerCase()}/${destination.toLowerCase()}/${departYyMmDd}/`;
+        const skyscannerUrl = `https://www.skyscanner.com.vn/transport/flights/${skyscannerPath}?currency=VND&rtn=${isRoundTrip ? '1' : '0'}`;
+
+        const travelokaPath = isRoundTrip ? 'fulltwosearch' : 'fullsearch';
+        const travelokaUrl = `https://www.traveloka.com/vi-vn/flight/${travelokaPath}?ap=${origin}.${destination}&dt=${departDdMmYyyy}.${returnDdMmYyyy}&ps=1.0.0&sc=ECONOMY`;
+
+        const bookingParams = new URLSearchParams({
+          type: isRoundTrip ? 'ROUNDTRIP' : 'ONEWAY',
+          adults: '1',
+          cabinClass: 'ECONOMY',
+          from: `${origin}.AIRPORT`,
+          to: `${destination}.AIRPORT`,
+          depart: departureAt,
+          currency: 'VND',
+        });
+        if (isRoundTrip) {
+          bookingParams.set('return', effectiveReturn);
+        }
+        const bookingUrl = `https://flights.booking.com/flights/${origin}.AIRPORT-${destination}.AIRPORT/?${bookingParams.toString()}`;
+
+        const tripParams = new URLSearchParams({
+          dcity: origin.toLowerCase(),
+          acity: destination.toLowerCase(),
+          ddate: departureAt,
+          triptype: isRoundTrip ? 'rt' : 'ow',
+          class: 'y',
+          quantity: '1',
+          curr: 'VND',
+        });
+        if (isRoundTrip) {
+          tripParams.set('rdate', effectiveReturn);
+        }
+        const tripComUrl = `https://vn.trip.com/flights/showfarefirst?${tripParams.toString()}`;
+
+        const agodaParams = new URLSearchParams({
+          departureFrom: origin,
+          departureFromType: '1',
+          arrivalTo: destination,
+          arrivalToType: '1',
+          departDate: departureAt,
+          searchType: isRoundTrip ? '2' : '1',
+          cabinType: 'Economy',
+          adults: '1',
+          currency: 'VND',
+        });
+        if (isRoundTrip) {
+          agodaParams.set('returnDate', effectiveReturn);
+        }
+        const agodaUrl = `https://www.agoda.com/vi-vn/flights/results?${agodaParams.toString()}`;
+
+        const tripLabel = isRoundTrip ? 'Khứ hồi' : 'Một chiều';
+        return [
+          { name: 'Google Flights', url: googleFlightsUrl, note: `${tripLabel} · VND` },
+          { name: 'Skyscanner', url: skyscannerUrl, note: `${tripLabel} · VND` },
+          { name: 'Traveloka', url: travelokaUrl, note: `${tripLabel} · VND` },
+          { name: 'Booking.com', url: bookingUrl, note: `${tripLabel} · VND` },
+          { name: 'Trip.com', url: tripComUrl, note: `${tripLabel} · VND` },
+          { name: 'Agoda.com', url: agodaUrl, note: `${tripLabel} · VND` },
+        ];
+      }
+
+      function renderAirportOptionsHtml(selectedCode, isCustomMode) {
+        const groupsHtml = AIRPORT_GROUPS.map((group) => {
+          const opts = group.airports
+            .map((item) => {
+              const isSelected = !isCustomMode && item.code === selectedCode ? 'selected' : '';
+              return `<option value="${item.code}" ${isSelected}>${item.code} · ${escapeHtml(item.city)} (${escapeHtml(item.airport)})</option>`;
+            })
+            .join('');
+          return `<optgroup label="${escapeHtml(group.label)}">${opts}</optgroup>`;
+        }).join('');
+
+        const customSelected = isCustomMode || !KNOWN_AIRPORT_CODES.has(selectedCode) ? 'selected' : '';
+        return `${groupsHtml}<option value="__CUSTOM__" ${customSelected}>Nhập mã IATA khác...</option>`;
+      }
+
+      function openFlightDrawer() {
+        const fs = state.flightSearch;
+        const holidayMap = getHolidayMap(state.selectedYear);
+        const trip = analyzeTrip(holidayMap);
+
+        if (trip) {
+          fs.departureAt = trip.startDate;
+          if (trip.endDate && trip.endDate !== trip.startDate) {
+            fs.returnAt = trip.endDate;
+            fs.oneWay = false;
+          } else {
+            fs.returnAt = '';
+            fs.oneWay = true;
+          }
+          const verdictText =
+            trip.verdict === 'avoid'
+              ? state.destinationId === 'vn' ? 'Trùng kỳ nghỉ lễ' : 'Trùng ngày lễ / cao điểm'
+              : trip.verdict === 'caution'
+              ? state.destinationId === 'vn' ? 'Gần ngày lễ' : 'Gần ngày cao điểm'
+              : state.destinationId === 'vn' ? 'Không trùng ngày lễ' : 'Không trùng ngày cao điểm';
+          const rangeText =
+            trip.endDate && trip.endDate !== trip.startDate
+              ? `${formatShortViDate(trip.startDate)} – ${formatShortViDate(trip.endDate)}/${state.selectedYear}`
+              : `${formatShortViDate(trip.startDate)}/${state.selectedYear}`;
+          fs.holidayVerdictLabel = `${verdictText} · ${rangeText}`;
+        }
+
+        if (fs.lastSyncedDestinationId !== state.destinationId || !fs.userCustomizedDestination) {
+          fs.destination = getSuggestedDestinationAirport(state.destinationId, fs.origin);
+          fs.customDestination = !KNOWN_AIRPORT_CODES.has(fs.destination);
+          fs.lastSyncedDestinationId = state.destinationId;
+        }
+
+        fs.isOpen = true;
+        document.body.classList.add('flight-drawer-open');
+        renderFlightDrawer();
+      }
+
+      function closeFlightDrawer() {
+        state.flightSearch.isOpen = false;
+        document.body.classList.remove('flight-drawer-open');
+        renderFlightDrawer();
+      }
+
+      function renderComparePanelContentHtml() {
+        const fs = state.flightSearch;
+        const validationError = getFlightValidationError({
+          origin: fs.origin,
+          destination: fs.destination,
+          departureAt: fs.departureAt,
+          returnAt: fs.returnAt,
+          oneWay: fs.oneWay,
+        });
+
+        if (validationError) {
+          return `<div class="flight-notice">${escapeHtml(validationError)}</div>`;
+        }
+
+        const comparisonLinks = buildComparisonLinks({
+          origin: fs.origin,
+          destination: fs.destination,
+          departureAt: fs.departureAt,
+          returnAt: fs.returnAt,
+          oneWay: fs.oneWay,
+        });
+
+        return `
+          <div class="flight-compare-grid">
+            ${comparisonLinks
+              .map(
+                (source) => `
+                  <a
+                    href="${escapeHtml(sanitizeHttpsUrl(source.url))}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="flight-compare-link"
+                  >
+                    <span class="min-w-0">
+                      <span class="flight-compare-name">${escapeHtml(source.name)}</span>
+                      <span class="flight-compare-meta">${escapeHtml(source.note)}</span>
+                    </span>
+                    <span class="flight-compare-arrow" aria-hidden="true">↗</span>
+                  </a>
+                `
+              )
+              .join('')}
+          </div>
+        `;
+      }
+
+      function updateFlightCompareSection() {
+        const fs = state.flightSearch;
+        const compareBody = document.getElementById('flight-compare-body');
+        if (compareBody) {
+          compareBody.innerHTML = renderComparePanelContentHtml();
+        }
+        const compareRoute = document.getElementById('flight-compare-route');
+        if (compareRoute) {
+          compareRoute.textContent = `${fs.origin || '---'} → ${fs.destination || '---'}`;
+        }
+        const drawerMeta = document.getElementById('flight-drawer-meta');
+        if (drawerMeta) {
+          drawerMeta.textContent = [`${fs.origin || '---'} → ${fs.destination || '---'}`, fs.holidayVerdictLabel]
+            .filter(Boolean)
+            .join(' · ');
+        }
+      }
+
+      function renderFlightDrawer() {
+        const root = document.getElementById('flight-drawer-root');
+        if (!root) {
+          return;
+        }
+
+        const fs = state.flightSearch;
+        if (!fs.isOpen) {
+          root.innerHTML = '';
+          return;
+        }
+
+        const routeMetaText = [
+          `${fs.origin || '---'} → ${fs.destination || '---'}`,
+          fs.holidayVerdictLabel,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+
+        root.innerHTML = `
+          <div class="flight-drawer-backdrop" data-backdrop="true" data-action="close-flight-drawer" role="presentation">
+            <aside
+              class="flight-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="flight-drawer-heading"
             >
-              Xóa lựa chọn
-            </button>
+              <header class="flight-drawer-header">
+                <div class="min-w-0">
+                  <h2 id="flight-drawer-heading" class="flight-drawer-title">Tra cứu vé máy bay</h2>
+                  <p id="flight-drawer-meta" class="flight-drawer-meta">${escapeHtml(routeMetaText)}</p>
+                </div>
+                <button
+                  type="button"
+                  data-action="close-flight-drawer"
+                  class="flight-close-btn"
+                  aria-label="Đóng khung tra cứu vé"
+                >
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </header>
+
+              <div class="flight-drawer-body">
+                <section class="flight-panel" aria-label="Tùy chỉnh chặng bay và ngày bay">
+                  <div class="flight-airport-grid">
+                    <div class="flight-field">
+                      <label for="flight-origin-select" class="flight-panel-label">Điểm khởi hành</label>
+                      <select id="flight-origin-select" data-flight-field="origin-select" class="flight-select">
+                        ${renderAirportOptionsHtml(fs.origin, fs.customOrigin)}
+                      </select>
+                      ${
+                        fs.customOrigin || !KNOWN_AIRPORT_CODES.has(fs.origin)
+                          ? `<input
+                              type="text"
+                              maxlength="3"
+                              value="${escapeHtml(fs.origin)}"
+                              data-flight-field="origin-custom"
+                              placeholder="Mã IATA (VD: SGN)"
+                              aria-label="Nhập mã IATA sân bay đi"
+                              class="flight-input flight-iata-input"
+                            />`
+                          : ''
+                      }
+                    </div>
+
+                    <button
+                      type="button"
+                      data-action="swap-flight-airports"
+                      class="flight-swap-btn"
+                      aria-label="Đảo chiều sân bay đi và đến"
+                      title="Đảo chiều sân bay"
+                    >
+                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+                      </svg>
+                    </button>
+
+                    <div class="flight-field">
+                      <label for="flight-destination-select" class="flight-panel-label">Điểm đến</label>
+                      <select id="flight-destination-select" data-flight-field="destination-select" class="flight-select">
+                        ${renderAirportOptionsHtml(fs.destination, fs.customDestination)}
+                      </select>
+                      ${
+                        fs.customDestination || !KNOWN_AIRPORT_CODES.has(fs.destination)
+                          ? `<input
+                              type="text"
+                              maxlength="3"
+                              value="${escapeHtml(fs.destination)}"
+                              data-flight-field="destination-custom"
+                              placeholder="Mã IATA (VD: ICN)"
+                              aria-label="Nhập mã IATA sân bay đến"
+                              class="flight-input flight-iata-input"
+                            />`
+                          : ''
+                      }
+                    </div>
+                  </div>
+
+                  <div class="flight-date-grid">
+                    <div class="flight-field">
+                      <label for="flight-departure-input" class="flight-panel-label">Ngày đi</label>
+                      <input
+                        id="flight-departure-input"
+                        type="date"
+                        value="${escapeHtml(fs.departureAt)}"
+                        data-flight-field="departureAt"
+                        class="flight-input"
+                      />
+                    </div>
+                    <div class="flight-field">
+                      <label for="flight-return-input" class="flight-panel-label">Ngày về</label>
+                      <input
+                        id="flight-return-input"
+                        type="date"
+                        value="${escapeHtml(fs.oneWay ? '' : fs.returnAt)}"
+                        min="${escapeHtml(fs.departureAt)}"
+                        data-flight-field="returnAt"
+                        class="flight-input"
+                        ${fs.oneWay ? 'disabled' : ''}
+                      />
+                    </div>
+                  </div>
+
+                  <div class="flight-controls-row">
+                    <div class="flight-segmented" role="group" aria-label="Loại hành trình">
+                      <button
+                        type="button"
+                        data-action="set-flight-trip-type"
+                        data-trip-type="roundtrip"
+                        class="flight-sort-btn ${!fs.oneWay ? 'is-active' : ''}"
+                      >
+                        Khứ hồi
+                      </button>
+                      <button
+                        type="button"
+                        data-action="set-flight-trip-type"
+                        data-trip-type="oneway"
+                        class="flight-sort-btn ${fs.oneWay ? 'is-active' : ''}"
+                      >
+                        Một chiều
+                      </button>
+                    </div>
+                    <span class="flight-compare-sub">Tự động cập nhật liên kết bên dưới</span>
+                  </div>
+                </section>
+
+                <section class="flight-panel" aria-label="Đối chiếu giá trên nhiều sàn đặt vé">
+                  <div class="flight-compare-header">
+                    <span class="flight-compare-title">Đối chiếu nhanh đa sàn</span>
+                    <span id="flight-compare-route" class="flight-compare-sub">${escapeHtml(fs.origin || '---')} → ${escapeHtml(fs.destination || '---')}</span>
+                  </div>
+                  <div id="flight-compare-body">
+                    ${renderComparePanelContentHtml()}
+                  </div>
+                </section>
+              </div>
+            </aside>
           </div>
         `;
       }
@@ -3431,6 +4370,7 @@
         state.destinationId = destinationId;
         state.tripStart = null;
         state.tripEnd = null;
+        state.flightSearch.userCustomizedDestination = false;
         renderAll();
       }
 
@@ -3705,7 +4645,48 @@
           case 'clear-trip': {
             state.tripStart = null;
             state.tripEnd = null;
+            if (state.flightSearch.isOpen) {
+              closeFlightDrawer();
+            }
             renderAll();
+            break;
+          }
+          case 'open-flight-drawer': {
+            openFlightDrawer();
+            break;
+          }
+          case 'close-flight-drawer': {
+            if (target.hasAttribute('data-backdrop') && event.target !== target) {
+              break;
+            }
+            closeFlightDrawer();
+            break;
+          }
+          case 'swap-flight-airports': {
+            const fs = state.flightSearch;
+            const prevOrigin = fs.origin;
+            const prevCustomOrigin = fs.customOrigin;
+            fs.origin = fs.destination;
+            fs.customOrigin = fs.customDestination;
+            fs.destination = prevOrigin;
+            fs.customDestination = prevCustomOrigin;
+            fs.userCustomizedDestination = true;
+            renderFlightDrawer();
+            break;
+          }
+          case 'set-flight-trip-type': {
+            const fs = state.flightSearch;
+            const tripType = target.getAttribute('data-trip-type');
+            const nextOneWay = tripType === 'oneway';
+            if (fs.oneWay !== nextOneWay) {
+              fs.oneWay = nextOneWay;
+              if (!nextOneWay && !fs.returnAt && fs.departureAt) {
+                const base = parseDateStr(fs.departureAt);
+                base.setDate(base.getDate() + 4);
+                fs.returnAt = toDateStr(base.getFullYear(), base.getMonth(), base.getDate());
+              }
+              renderFlightDrawer();
+            }
             break;
           }
           case 'scroll-month': {
@@ -3726,6 +4707,66 @@
         }
       });
 
+      const flightDrawerRoot = document.getElementById('flight-drawer-root');
+      flightDrawerRoot.addEventListener('change', (event) => {
+        const field = event.target.getAttribute('data-flight-field');
+        if (!field) {
+          return;
+        }
+        const fs = state.flightSearch;
+        const value = event.target.value;
+
+        if (field === 'origin-select') {
+          if (value === '__CUSTOM__') {
+            fs.customOrigin = true;
+            renderFlightDrawer();
+            const input = flightDrawerRoot.querySelector('[data-flight-field="origin-custom"]');
+            input?.focus();
+          } else {
+            fs.customOrigin = false;
+            fs.origin = value.toUpperCase();
+            renderFlightDrawer();
+          }
+        } else if (field === 'destination-select') {
+          fs.userCustomizedDestination = true;
+          if (value === '__CUSTOM__') {
+            fs.customDestination = true;
+            renderFlightDrawer();
+            const input = flightDrawerRoot.querySelector('[data-flight-field="destination-custom"]');
+            input?.focus();
+          } else {
+            fs.customDestination = false;
+            fs.destination = value.toUpperCase();
+            renderFlightDrawer();
+          }
+        } else if (field === 'departureAt') {
+          fs.departureAt = value;
+          if (!fs.oneWay && fs.returnAt && fs.returnAt < value) {
+            fs.returnAt = value;
+          }
+          renderFlightDrawer();
+        } else if (field === 'returnAt') {
+          fs.returnAt = value;
+          renderFlightDrawer();
+        }
+      });
+
+      flightDrawerRoot.addEventListener('input', (event) => {
+        const field = event.target.getAttribute('data-flight-field');
+        if (field !== 'origin-custom' && field !== 'destination-custom') {
+          return;
+        }
+        const cleaned = event.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+        event.target.value = cleaned;
+        if (field === 'origin-custom') {
+          state.flightSearch.origin = cleaned;
+        } else {
+          state.flightSearch.destination = cleaned;
+          state.flightSearch.userCustomizedDestination = true;
+        }
+        updateFlightCompareSection();
+      });
+
       document.addEventListener('click', (event) => {
         if (!event.target.closest('[data-destination-selector]')) {
           closeDestinationMenus();
@@ -3733,6 +4774,12 @@
       });
 
       document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && state.flightSearch.isOpen) {
+          event.preventDefault();
+          closeFlightDrawer();
+          return;
+        }
+
         const openMenu = document.querySelector('.destination-options:not([hidden])');
         if (!openMenu) {
           return;
