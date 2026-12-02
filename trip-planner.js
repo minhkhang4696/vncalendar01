@@ -1449,6 +1449,10 @@ function handleImportPlanJson() {
       'success',
       `Đã nạp ${rawItinerary.length} mốc lịch trình, ${rawPlaces.length} địa điểm và ${rawHandbook.length} mục cẩm nang từ Gemini (Ví giấy tờ được giữ nguyên). Nhấn "Lưu lên Sheet" để đồng bộ.`
     );
+    const bodyEl = document.querySelector('#trip-planner-root .tp-body');
+    if (bodyEl) {
+      bodyEl.scrollTop = 0;
+    }
   } catch (err) {
     setNotice('error', err.message || 'Không thể đọc kết quả JSON từ Gemini.');
   }
@@ -2662,6 +2666,10 @@ function renderPlanner() {
     return;
   }
 
+  const existingBody = root.querySelector('.tp-body');
+  const wasAlreadyOpen = Boolean(existingBody);
+  const prevScrollTop = existingBody ? existingBody.scrollTop : 0;
+
   const trip = plannerState.trip;
   const dateRange = trip.startDate
     ? `${formatViDate(trip.startDate)}${trip.endDate && trip.endDate !== trip.startDate ? ` – ${formatViDate(trip.endDate)}` : ''}`
@@ -2687,7 +2695,7 @@ function renderPlanner() {
 
   root.innerHTML = `
     <div class="tp-backdrop" data-backdrop="true" data-planner-action="close-planner" role="presentation">
-      <aside class="tp-drawer" role="dialog" aria-modal="true" aria-labelledby="tp-drawer-heading">
+      <aside class="tp-drawer ${wasAlreadyOpen ? '' : 'is-entering'}" role="dialog" aria-modal="true" aria-labelledby="tp-drawer-heading">
         <header class="tp-header">
           <div class="min-w-0">
             <h2 id="tp-drawer-heading" class="tp-title">${escapeHtml(trip.title || 'Lập kế hoạch chuyến đi')}</h2>
@@ -2754,6 +2762,13 @@ function renderPlanner() {
       </aside>
     </div>
   `;
+
+  if (wasAlreadyOpen) {
+    const nextBody = root.querySelector('.tp-body');
+    if (nextBody) {
+      nextBody.scrollTop = prevScrollTop;
+    }
+  }
 }
 
 // --- Open / Close Public API ---
