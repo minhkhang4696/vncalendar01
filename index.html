@@ -1656,8 +1656,67 @@
       border-top: 1px solid #edf0e7;
     }
 
+    .tp-gemini-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+      margin-top: 0.95rem;
+      padding-top: 0.9rem;
+      border-top: 1px solid #edf0e7;
+    }
+
+    .tp-step-block {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 0.85rem;
+      border: 1px solid #e6eadf;
+      border-radius: 0.85rem;
+      background: #fafbf7;
+    }
+
+    .tp-step-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .tp-step-title {
+      color: var(--ink);
+      font-size: 0.8rem;
+      font-weight: 750;
+      line-height: 1.35;
+    }
+
+    .tp-step-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .tp-prompt-preview {
+      min-height: 7rem;
+      background: #f2f4ec;
+      color: #30352b;
+      font-size: 0.74rem;
+      line-height: 1.48;
+    }
+
+    .tp-wallet-import-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-top: 0.4rem;
+      padding-top: 0.7rem;
+      border-top: 1px dashed #d7decb;
+    }
+
     .tp-btn-primary,
     .tp-btn-secondary,
+    .tp-btn-dark,
     .tp-btn-danger,
     .tp-btn-danger-ghost {
       display: inline-flex;
@@ -1669,6 +1728,7 @@
       border-radius: 0.7rem;
       font-size: 0.77rem;
       font-weight: 700;
+      text-decoration: none;
       white-space: nowrap;
       cursor: pointer;
       transition: background 150ms ease, border-color 150ms ease, opacity 150ms ease;
@@ -1682,6 +1742,16 @@
 
     .tp-btn-primary:hover:not(:disabled) {
       background: var(--lime-deep);
+    }
+
+    .tp-btn-dark {
+      border: 0;
+      background: var(--dark);
+      color: var(--lime);
+    }
+
+    .tp-btn-dark:hover:not(:disabled) {
+      opacity: 0.92;
     }
 
     .tp-btn-secondary {
@@ -1716,6 +1786,7 @@
 
     .tp-btn-primary:disabled,
     .tp-btn-secondary:disabled,
+    .tp-btn-dark:disabled,
     .tp-btn-danger:disabled,
     .tp-btn-danger-ghost:disabled {
       opacity: 0.55;

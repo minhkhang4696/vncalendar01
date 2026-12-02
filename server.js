@@ -48,7 +48,7 @@ app.use((req, res, next) => {
 });
 
 function getGeminiClient() {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
   if (!apiKey || !apiKey.trim()) {
     return null;
   }

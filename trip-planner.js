@@ -9,11 +9,11 @@ import {
 
 const SCOPES = [
   'https://www.googleapis.com/auth/spreadsheets',
-  'https://www.googleapis.com/auth/drive.file',
 ];
 
 const DEFAULT_SHEET_TITLE = 'Lịch Né Đông - Kế Hoạch Chuyến Đi';
-const LAST_SHEET_ID_KEY = 'lnd_last_spreadsheet_id';
+const LAST_SHEET_ID_PREFIX = 'lnd_sheet_id_';
+const LEGACY_SHEET_ID_KEY = 'lnd_last_spreadsheet_id';
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const SHEET_TABS = {
@@ -300,6 +300,11 @@ const plannerState = {
   isGeneratingPlan: false,
   isExtractingDoc: false,
   extractInputText: '',
+  walletJsonInput: '',
+  walletPromptCopied: false,
+  planJsonInput: '',
+  planPromptCopied: false,
+  showPlanPromptPreview: false,
   copiedCodeId: '',
 
   // Active trip being viewed/edited
@@ -341,6 +346,11 @@ const plannerState = {
 function setNotice(type, message) {
   plannerState.notice = message ? { type, message } : null;
   renderPlanner();
+  if (message && type === 'error') {
+    requestAnimationFrame(() => {
+      document.getElementById('tp-notice-banner')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
 }
 
 async function initFirebaseAuth() {
@@ -539,55 +549,57 @@ async function fetchSpreadsheetMetadata(spreadsheetId) {
   };
 }
 
-async function discoverAppSpreadsheet() {
-  plannerState.sheet.isBusy = true;
-  plannerState.sheet.busyLabel = 'Đang kiểm tra file Google Sheet trong tài khoản...';
-  renderPlanner();
-
-  try {
-    const q = encodeURIComponent("mimeType='application/vnd.google-apps.spreadsheet' and trashed=false");
-    const driveRes = await googleApiFetch(
-      `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime,webViewLink)&orderBy=modifiedTime%20desc&pageSize=15`
-    );
-    const files = Array.isArray(driveRes.files) ? driveRes.files : [];
-    plannerState.sheet.discoveredFiles = files;
-
-    const rememberedId = localStorage.getItem(LAST_SHEET_ID_KEY) || '';
-    const preferred =
-      files.find((f) => f.id === rememberedId) ||
-      files.find((f) => f.name === DEFAULT_SHEET_TITLE) ||
-      files[0];
-
-    if (preferred) {
-      await connectAndLoadSpreadsheet(preferred.id, { silentIfEmpty: true });
-      return;
-    }
-
-    if (rememberedId) {
-      try {
-        await connectAndLoadSpreadsheet(rememberedId, { silentIfEmpty: true });
-        return;
-      } catch {
-        localStorage.removeItem(LAST_SHEET_ID_KEY);
-      }
-    }
-
-    // No existing app spreadsheet found — ASK before creating!
-    plannerState.sheet.id = '';
-    plannerState.sheet.title = '';
-    plannerState.sheet.url = '';
-    plannerState.sheet.existingTabNames = [];
-    plannerState.sheet.needsCreationPrompt = true;
-    plannerState.sheet.isBusy = false;
-    plannerState.sheet.busyLabel = '';
-    renderPlanner();
-  } catch (err) {
-    console.error('Discover spreadsheet failed:', err);
-    plannerState.sheet.isBusy = false;
-    plannerState.sheet.busyLabel = '';
-    plannerState.sheet.needsCreationPrompt = true;
-    setNotice('error', err.message || 'Không thể kiểm tra Google Sheet hiện có.');
+function getRememberedSheetId() {
+  const uid = plannerState.user?.uid;
+  if (uid) {
+    const scoped = localStorage.getItem(`${LAST_SHEET_ID_PREFIX}${uid}`);
+    if (scoped) return scoped;
   }
+  return localStorage.getItem(LEGACY_SHEET_ID_KEY) || '';
+}
+
+function saveRememberedSheetId(spreadsheetId) {
+  const uid = plannerState.user?.uid;
+  if (uid) {
+    localStorage.setItem(`${LAST_SHEET_ID_PREFIX}${uid}`, spreadsheetId);
+  }
+  localStorage.setItem(LEGACY_SHEET_ID_KEY, spreadsheetId);
+}
+
+function clearRememberedSheetId() {
+  const uid = plannerState.user?.uid;
+  if (uid) {
+    localStorage.removeItem(`${LAST_SHEET_ID_PREFIX}${uid}`);
+  }
+  localStorage.removeItem(LEGACY_SHEET_ID_KEY);
+}
+
+async function discoverAppSpreadsheet() {
+  const rememberedId = getRememberedSheetId();
+  if (rememberedId) {
+    plannerState.sheet.isBusy = true;
+    plannerState.sheet.busyLabel = 'Đang kết nối lại Google Sheet đã lưu...';
+    renderPlanner();
+    try {
+      const meta = await fetchSpreadsheetMetadata(rememberedId);
+      if (meta?.id) {
+        await connectAndLoadSpreadsheet(meta.id, { silentIfEmpty: true });
+        return;
+      }
+    } catch {
+      clearRememberedSheetId();
+    }
+  }
+
+  // No linked spreadsheet yet — ask the user before creating a new one!
+  plannerState.sheet.id = '';
+  plannerState.sheet.title = '';
+  plannerState.sheet.url = '';
+  plannerState.sheet.existingTabNames = [];
+  plannerState.sheet.needsCreationPrompt = true;
+  plannerState.sheet.isBusy = false;
+  plannerState.sheet.busyLabel = '';
+  renderPlanner();
 }
 
 function buildCreateSheetPayload() {
@@ -664,7 +676,7 @@ async function createAppSpreadsheetConfirmed() {
       ).catch(() => {});
     }
 
-    localStorage.setItem(LAST_SHEET_ID_KEY, spreadsheetId);
+    saveRememberedSheetId(spreadsheetId);
     plannerState.sheet.id = spreadsheetId;
     plannerState.sheet.title = created.properties?.title || DEFAULT_SHEET_TITLE;
     plannerState.sheet.url =
@@ -880,7 +892,7 @@ async function connectAndLoadSpreadsheet(spreadsheetId, options = {}) {
     plannerState.sheet.url = meta.url;
     plannerState.sheet.existingTabNames = meta.existingTabNames;
     plannerState.sheet.needsCreationPrompt = false;
-    localStorage.setItem(LAST_SHEET_ID_KEY, meta.id);
+    saveRememberedSheetId(meta.id);
 
     const valuesByTab = await readAllTabsFromSheet(meta.id, meta.existingTabNames);
     const loadedTrips = parseSavedTripsFromBatch(valuesByTab);
@@ -1145,142 +1157,370 @@ async function deleteTripFromSheetConfirmed(tripIdToDelete, tripTitle) {
   }
 }
 
-// --- Gemini API Calls (server-side proxy) ---
-async function handleGeneratePlanWithGemini() {
-  const trip = plannerState.trip;
-  if (!ISO_DATE_PATTERN.test(trip.startDate)) {
-    setNotice('error', 'Vui lòng chọn ngày khởi hành hợp lệ trước khi tạo kế hoạch.');
-    return;
-  }
-
-  plannerState.isGeneratingPlan = true;
-  plannerState.notice = null;
-  renderPlanner();
-
-  try {
-    const response = await fetch('/api/gemini/plan', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        destinationName: trip.destinationName,
-        city: trip.city,
-        startDate: trip.startDate,
-        endDate: trip.endDate || trip.startDate,
-        travelers: trip.travelers,
-        budgetLevel: trip.budgetLevel,
-        travelStyle: trip.travelStyle,
-        notes: trip.notes,
-        originAirport: trip.originAirport,
-        destinationAirport: trip.destinationAirport,
-        holidayContext: trip.holidayContext,
-      }),
-    });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(data.error || `Không thể tạo kế hoạch (HTTP ${response.status}).`);
+// --- Gemini Web Bridge (Prompt Copy + Forgiving JSON Import, no API key needed) ---
+async function copyTextWithFallback(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback for restricted iframe contexts
     }
-
-    trip.title = data.tripTitle || trip.title;
-    trip.summary = data.summary || '';
-    trip.itinerary = (data.itinerary || []).map((item) => ({
-      id: createId('itn'),
-      dayNumber: Math.max(1, Number(item.dayNumber) || 1),
-      date: item.date || trip.startDate,
-      timeSlot: item.timeSlot || '',
-      activity: item.activity || '',
-      location: item.location || '',
-      estimatedCost: item.estimatedCost || '',
-      notes: item.notes || '',
-    }));
-    trip.places = (data.places || []).map((item) => ({
-      id: createId('plc'),
-      name: item.name || '',
-      category: item.category || 'Tham quan',
-      area: item.area || '',
-      bestTime: item.bestTime || '',
-      description: item.description || '',
-    }));
-    trip.handbook = (data.handbook || []).map((item) => ({
-      id: createId('hbk'),
-      section: item.section || 'Lưu ý & Khẩn cấp',
-      title: item.title || '',
-      content: item.content || '',
-    }));
-
-    plannerState.isDirty = true;
-    plannerState.showSetupForm = false;
-    plannerState.activeTab = 'itinerary';
-    plannerState.placeFilter = 'all';
-    setNotice(
-      'success',
-      'Gemini đã tạo xong Lịch trình, Địa điểm nên đến và Cẩm nang (Ví giấy tờ hiện có vẫn được giữ nguyên).'
-    );
-  } catch (err) {
-    console.error('Generate plan error:', err);
-    setNotice('error', err.message || 'Không thể tạo kế hoạch với Gemini.');
-  } finally {
-    plannerState.isGeneratingPlan = false;
-    renderPlanner();
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
+    const copied = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return Boolean(copied);
+  } catch {
+    return false;
   }
 }
 
-async function handleExtractBookingWithGemini() {
-  const rawText = plannerState.extractInputText.trim();
-  if (rawText.length < 10) {
-    setNotice('error', 'Vui lòng dán nội dung xác nhận vé máy bay hoặc đặt phòng khách sạn (ít nhất 10 ký tự).');
+function parseGeminiJsonResponse(rawText) {
+  const trimmed = String(rawText || '').trim();
+  if (!trimmed) {
+    throw new Error('Vui lòng dán kết quả JSON từ Gemini vào ô trước khi nạp.');
+  }
+
+  const candidates = [];
+
+  // 1. Extract from fenced code blocks first (```json ... ``` or ``` ... ```)
+  const fenceRegex = /```(?:json)?\s*([\s\S]*?)```/gi;
+  let match;
+  while ((match = fenceRegex.exec(trimmed)) !== null) {
+    if (match[1] && match[1].trim()) {
+      candidates.push(match[1].trim());
+    }
+  }
+
+  // 2. Try raw string directly
+  candidates.push(trimmed);
+
+  // 3. Try outermost { ... } or [ ... ] substring in case Gemini added prose around JSON
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    candidates.push(trimmed.slice(firstBrace, lastBrace + 1));
+  }
+  const firstBracket = trimmed.indexOf('[');
+  const lastBracket = trimmed.lastIndexOf(']');
+  if (firstBracket >= 0 && lastBracket > firstBracket) {
+    candidates.push(trimmed.slice(firstBracket, lastBracket + 1));
+  }
+
+  for (const candidate of candidates) {
+    const cleaned = candidate
+      .replace(/^\uFEFF/, '')
+      .replace(/,\s*([}\]])/g, '$1');
+    try {
+      return JSON.parse(cleaned);
+    } catch {
+      // Try next candidate
+    }
+  }
+
+  throw new Error(
+    'Chưa nhận diện được khối JSON hợp lệ. Hãy sao chép nguyên khung mã JSON mà Gemini trả về (kể cả trong khung ```json```) rồi dán lại.'
+  );
+}
+
+function buildTripPlanPrompt(trip) {
+  const startDate = trip.startDate || '';
+  const endDate = trip.endDate || startDate;
+  const totalDays = startDate ? countDays(startDate, endDate) : 4;
+  const dayCap = Math.min(totalDays, 10);
+  const monthNum = ISO_DATE_PATTERN.test(startDate) ? startDate.slice(5, 7) : '';
+
+  const schemaExample = JSON.stringify(
+    {
+      tripTitle: `${trip.city || trip.destinationName} ${totalDays} ngày né đông`,
+      summary: 'Tóm tắt ngắn gọn 1–2 câu về nhịp độ chuyến đi và cách tránh khung giờ đông.',
+      itinerary: [
+        {
+          dayNumber: 1,
+          date: startDate || '2027-05-10',
+          timeSlot: '08:30 – 11:00',
+          activity: 'Tên hoạt động cụ thể',
+          location: 'Khu vực / Địa danh / Ga tàu',
+          estimatedCost: '350.000đ',
+          notes: 'Mẹo né đông hoặc lưu ý thực tế',
+        },
+      ],
+      places: [
+        {
+          name: 'Tên địa điểm hoặc quán ăn',
+          category: 'Tham quan | Ẩm thực | Mua sắm | Trải nghiệm | Nghỉ dưỡng',
+          area: 'Quận / Khu vực',
+          bestTime: '07:30 – 09:30 (ít đông)',
+          description: 'Lý do nên ghé ngắn gọn 1–2 câu.',
+        },
+      ],
+      handbook: [
+        {
+          section: 'Nhập cảnh & Visa',
+          title: 'Tiêu đề ngắn gọn',
+          content: 'Hướng dẫn thực tế 2–3 câu cho du khách Việt Nam.',
+        },
+      ],
+    },
+    null,
+    2
+  );
+
+  return [
+    'Bạn là chuyên gia lập kế hoạch du lịch thực chiến cho du khách Việt Nam.',
+    'Hãy lập kế hoạch chi tiết bằng tiếng Việt cho chuyến đi sau:',
+    `- Điểm đến: ${trip.destinationName}`,
+    `- Thành phố / Khu vực trọng tâm: ${trip.city || trip.destinationName}`,
+    startDate ? `- Thời gian: từ ${startDate} đến ${endDate} (${totalDays} ngày)` : '- Thời gian: 4 ngày',
+    trip.originAirport && trip.destinationAirport
+      ? `- Chặng bay dự kiến: ${trip.originAirport} → ${trip.destinationAirport}`
+      : '',
+    `- Số người: ${trip.travelers || '2 người'}`,
+    `- Mức ngân sách: ${trip.budgetLevel || 'Cân bằng'}`,
+    `- Phong cách chuyến đi: ${trip.travelStyle || 'Khám phá & Văn hóa'}`,
+    trip.holidayContext ? `- Cảnh báo lễ / cao điểm từ Lịch Né Đông: ${trip.holidayContext}` : '',
+    trip.notes ? `- Ghi chú riêng của tôi: ${trip.notes}` : '',
+    '',
+    'Yêu cầu nội dung:',
+    `1. itinerary: Lập lịch chi tiết đủ ${dayCap} ngày${totalDays > dayCap ? ` (tóm lược hợp lý cho tổng ${totalDays} ngày)` : ''}, mỗi ngày 3–4 mốc giờ thực tế sắp xếp gần nhau theo cụm địa lý, kèm chi phí ước tính bằng VND và mẹo né đông.`,
+    '2. places: 7–9 địa điểm nổi bật (kết hợp tham quan, ẩm thực địa phương, trải nghiệm), ghi rõ khu vực và khung giờ đẹp ít đông.',
+    `3. handbook: Đủ 6 mục thiết yếu cho du khách Việt Nam (Nhập cảnh & Visa, Tiền tệ & Thanh toán, SIM & Kết nối, Di chuyển nội địa, Thời tiết & Hành lý${monthNum ? ` tháng ${monthNum}` : ''}, Lưu ý & Khẩn cấp).`,
+    '',
+    'QUAN TRỌNG: Chỉ trả về DUY NHẤT 1 khối mã JSON hợp lệ theo đúng cấu trúc dưới đây (không giải thích thêm ngoài khối JSON):',
+    '```json',
+    schemaExample,
+    '```',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function buildWalletExtractPrompt(rawText, trip) {
+  const schemaExample = JSON.stringify(
+    {
+      documents: [
+        {
+          docType: 'Vé máy bay',
+          title: 'VN300 · SGN → NRT',
+          bookingCode: 'ABC123',
+          provider: 'Vietnam Airlines',
+          dateTime: '10/05/2027 00:05 – 08:00',
+          locationOrRoute: 'Tân Sơn Nhất T2 → Narita T1',
+          notes: 'Hành lý ký gửi 23kg',
+        },
+      ],
+    },
+    null,
+    2
+  );
+
+  return [
+    'Hãy trích xuất thông tin vé máy bay, đặt phòng khách sạn, bảo hiểm hoặc đặt chỗ từ văn bản dưới đây bằng tiếng Việt.',
+    trip?.destinationName
+      ? `Bối cảnh chuyến đi: ${trip.destinationName}${trip.startDate ? ` (${trip.startDate} – ${trip.endDate || trip.startDate})` : ''}.`
+      : '',
+    'Chỉ trích xuất thông tin thực sự có trong văn bản (không tự bịa mã đặt chỗ hay giờ bay). Nếu có nhiều chặng bay hoặc nhiều phòng khách sạn, tách thành từng mục riêng trong mảng documents.',
+    'Giá trị docType chỉ dùng một trong 4 loại: "Vé máy bay", "Khách sạn", "Bảo hiểm", "Khác".',
+    '',
+    'QUAN TRỌNG: Chỉ trả về DUY NHẤT 1 khối mã JSON hợp lệ theo đúng cấu trúc sau:',
+    '```json',
+    schemaExample,
+    '```',
+    '',
+    '--- NỘI DUNG VÉ / BOOKING ---',
+    rawText,
+    '--- HẾT NỘI DUNG ---',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+async function handleCopyPlanPrompt() {
+  const trip = plannerState.trip;
+  if (!ISO_DATE_PATTERN.test(trip.startDate)) {
+    setNotice('error', 'Vui lòng chọn ngày khởi hành hợp lệ trước khi tạo prompt cho Gemini.');
     return;
   }
 
-  plannerState.isExtractingDoc = true;
-  plannerState.notice = null;
-  renderPlanner();
+  const promptText = buildTripPlanPrompt(trip);
+  const copied = await copyTextWithFallback(promptText);
+  if (copied) {
+    plannerState.planPromptCopied = true;
+    setNotice(
+      'success',
+      'Đã sao chép prompt chuẩn! Hãy mở Gemini, dán và gửi, sau đó sao chép khối JSON Gemini trả về dán vào Bước 2 bên dưới.'
+    );
+    setTimeout(() => {
+      if (plannerState.planPromptCopied) {
+        plannerState.planPromptCopied = false;
+        renderPlanner();
+      }
+    }, 2500);
+  } else {
+    plannerState.showPlanPromptPreview = true;
+    setNotice(
+      'info',
+      'Trình duyệt không cho sao chép tự động. Khung prompt đã được mở bên dưới — hãy bôi đen sao chép rồi dán vào Gemini.'
+    );
+  }
+}
 
+function handleImportPlanJson() {
   try {
-    const response = await fetch('/api/gemini/extract-document', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        rawText,
-        destinationName: plannerState.trip.destinationName,
-        startDate: plannerState.trip.startDate,
-        endDate: plannerState.trip.endDate,
-      }),
-    });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(data.error || `Không thể trích xuất thông tin đặt chỗ (HTTP ${response.status}).`);
+    const data = parseGeminiJsonResponse(plannerState.planJsonInput);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Kết quả kế hoạch cần là đối tượng JSON chứa itinerary, places hoặc handbook.');
     }
 
-    const extracted = Array.isArray(data.documents) ? data.documents : [];
-    if (extracted.length === 0) {
-      setNotice('info', 'Gemini chưa tìm thấy thông tin vé hay khách sạn rõ ràng trong đoạn văn bản bạn dán.');
-      return;
+    const rawItinerary = Array.isArray(data.itinerary) ? data.itinerary : [];
+    const rawPlaces = Array.isArray(data.places) ? data.places : [];
+    const rawHandbook = Array.isArray(data.handbook) ? data.handbook : [];
+
+    if (rawItinerary.length === 0 && rawPlaces.length === 0 && rawHandbook.length === 0) {
+      throw new Error(
+        'Khối JSON không chứa dữ liệu itinerary, places hoặc handbook. Hãy dùng prompt ở Bước 1 để Gemini trả về đúng định dạng.'
+      );
     }
 
-    extracted.forEach((doc) => {
+    const trip = plannerState.trip;
+    const nextTitle = String(data.tripTitle ?? data.trip_title ?? data.title ?? '').trim();
+    if (nextTitle) {
+      trip.title = nextTitle;
+    }
+    const nextSummary = String(data.summary ?? '').trim();
+    if (nextSummary) {
+      trip.summary = nextSummary;
+    }
+
+    if (rawItinerary.length > 0) {
+      trip.itinerary = rawItinerary.map((item, idx) => ({
+        id: createId('itn'),
+        dayNumber: Math.max(1, Number(item.dayNumber ?? item.day_number ?? item.day ?? 1) || 1),
+        date: String(item.date ?? trip.startDate ?? '').trim(),
+        timeSlot: String(item.timeSlot ?? item.time_slot ?? item.time ?? '').trim(),
+        activity: String(item.activity ?? item.title ?? `Hoạt động ${idx + 1}`).trim(),
+        location: String(item.location ?? '').trim(),
+        estimatedCost: String(item.estimatedCost ?? item.estimated_cost ?? item.cost ?? '').trim(),
+        notes: String(item.notes ?? item.note ?? '').trim(),
+      }));
+      trip.itinerary.sort(
+        (a, b) => (a.dayNumber - b.dayNumber) || String(a.timeSlot).localeCompare(String(b.timeSlot))
+      );
+    }
+
+    if (rawPlaces.length > 0) {
+      trip.places = rawPlaces.map((item, idx) => ({
+        id: createId('plc'),
+        name: String(item.name ?? item.title ?? `Địa điểm ${idx + 1}`).trim(),
+        category: String(item.category ?? 'Tham quan').trim(),
+        area: String(item.area ?? item.location ?? '').trim(),
+        bestTime: String(item.bestTime ?? item.best_time ?? '').trim(),
+        description: String(item.description ?? item.notes ?? '').trim(),
+      }));
+    }
+
+    if (rawHandbook.length > 0) {
+      trip.handbook = rawHandbook.map((item, idx) => ({
+        id: createId('hbk'),
+        section: String(item.section ?? item.category ?? 'Lưu ý & Khẩn cấp').trim(),
+        title: String(item.title ?? `Mục ${idx + 1}`).trim(),
+        content: String(item.content ?? item.description ?? '').trim(),
+      }));
+    }
+
+    plannerState.planJsonInput = '';
+    plannerState.isDirty = true;
+    plannerState.showSetupForm = false;
+    plannerState.placeFilter = 'all';
+    plannerState.activeTab =
+      rawItinerary.length > 0 ? 'itinerary' : rawPlaces.length > 0 ? 'places' : 'handbook';
+
+    setNotice(
+      'success',
+      `Đã nạp ${rawItinerary.length} mốc lịch trình, ${rawPlaces.length} địa điểm và ${rawHandbook.length} mục cẩm nang từ Gemini (Ví giấy tờ được giữ nguyên). Nhấn "Lưu lên Sheet" để đồng bộ.`
+    );
+  } catch (err) {
+    setNotice('error', err.message || 'Không thể đọc kết quả JSON từ Gemini.');
+  }
+}
+
+async function handleCopyWalletPrompt() {
+  const rawText = plannerState.extractInputText.trim();
+  if (rawText.length < 10) {
+    setNotice('error', 'Vui lòng dán nội dung vé máy bay hoặc xác nhận đặt phòng khách sạn (ít nhất 10 ký tự) trước khi tạo prompt.');
+    return;
+  }
+
+  const promptText = buildWalletExtractPrompt(rawText, plannerState.trip);
+  const copied = await copyTextWithFallback(promptText);
+  if (copied) {
+    plannerState.walletPromptCopied = true;
+    setNotice(
+      'success',
+      'Đã sao chép prompt trích xuất giấy tờ! Hãy mở Gemini, dán và gửi, rồi dán khối JSON trả về vào Bước 2 bên dưới.'
+    );
+    setTimeout(() => {
+      if (plannerState.walletPromptCopied) {
+        plannerState.walletPromptCopied = false;
+        renderPlanner();
+      }
+    }, 2500);
+  } else {
+    setNotice('error', 'Trình duyệt không cho phép sao chép tự động. Vui lòng thử lại hoặc bấm "+ Nhập tay giấy tờ".');
+  }
+}
+
+function handleImportWalletJson() {
+  try {
+    const parsed = parseGeminiJsonResponse(plannerState.walletJsonInput);
+    let docs = [];
+    if (Array.isArray(parsed)) {
+      docs = parsed;
+    } else if (parsed && Array.isArray(parsed.documents)) {
+      docs = parsed.documents;
+    } else if (parsed && Array.isArray(parsed.wallet)) {
+      docs = parsed.wallet;
+    } else if (parsed && typeof parsed === 'object' && (parsed.title || parsed.bookingCode || parsed.booking_code)) {
+      docs = [parsed];
+    }
+
+    if (docs.length === 0) {
+      throw new Error('Chưa tìm thấy danh sách documents hợp lệ trong khối JSON bạn dán.');
+    }
+
+    docs.forEach((doc) => {
+      const rawType = String(doc.docType ?? doc.doc_type ?? 'Khác').trim();
       plannerState.trip.wallet.push({
         id: createId('wal'),
-        docType: DOC_TYPES.includes(doc.docType) ? doc.docType : 'Khác',
-        title: doc.title || 'Giấy tờ chuyến đi',
-        bookingCode: doc.bookingCode || '',
-        provider: doc.provider || '',
-        dateTime: doc.dateTime || '',
-        locationOrRoute: doc.locationOrRoute || '',
-        notes: doc.notes || '',
+        docType: DOC_TYPES.includes(rawType) ? rawType : 'Khác',
+        title: String(doc.title ?? 'Giấy tờ chuyến đi').trim(),
+        bookingCode: String(doc.bookingCode ?? doc.booking_code ?? '').trim(),
+        provider: String(doc.provider ?? '').trim(),
+        dateTime: String(doc.dateTime ?? doc.date_time ?? '').trim(),
+        locationOrRoute: String(doc.locationOrRoute ?? doc.location_or_route ?? '').trim(),
+        notes: String(doc.notes ?? doc.note ?? '').trim(),
       });
     });
 
     plannerState.extractInputText = '';
+    plannerState.walletJsonInput = '';
     plannerState.isDirty = true;
-    setNotice('success', `Đã trích xuất và thêm ${extracted.length} mục vào Ví giấy tờ. Bạn có thể bấm Sửa để tinh chỉnh.`);
+    setNotice(
+      'success',
+      `Đã nạp ${docs.length} mục vào Ví giấy tờ. Bạn có thể bấm "Sửa" để tinh chỉnh hoặc "Lưu lên Sheet" để đồng bộ.`
+    );
   } catch (err) {
-    console.error('Extract document error:', err);
-    setNotice('error', err.message || 'Không thể trích xuất nội dung đặt chỗ.');
-  } finally {
-    plannerState.isExtractingDoc = false;
-    renderPlanner();
+    setNotice('error', err.message || 'Không thể đọc JSON Ví giấy tờ từ Gemini.');
   }
 }
 
@@ -1669,6 +1909,7 @@ function renderSheetBarHtml() {
               >Xóa chuyến</button>`
             : ''
         }
+        <button type="button" data-planner-action="open-sheet-setup" class="tp-text-btn">Đổi Sheet</button>
         <button type="button" data-planner-action="google-signout" class="tp-text-btn">Đăng xuất</button>
       </div>
     </section>
@@ -1828,16 +2069,56 @@ function renderSetupFormHtml() {
         </div>
       </div>
 
-      <div class="tp-setup-footer">
-        <span class="tp-panel-sub">Gemini sẽ tạo Lịch trình, Địa điểm và Cẩm nang; Ví giấy tờ của bạn luôn được giữ nguyên.</span>
-        <button
-          type="button"
-          data-planner-action="generate-plan"
-          class="tp-btn-primary"
-          ${plannerState.isGeneratingPlan ? 'disabled' : ''}
-        >
-          ${plannerState.isGeneratingPlan ? 'Gemini đang lập kế hoạch...' : 'Tạo kế hoạch với Gemini'}
-        </button>
+      <div class="tp-gemini-steps">
+        <div class="tp-step-block">
+          <div class="tp-step-head">
+            <span class="tp-step-title">Bước 1. Sao chép prompt chuẩn & gửi sang Google Gemini</span>
+            <button type="button" data-planner-action="toggle-plan-prompt-preview" class="tp-text-btn">
+              ${plannerState.showPlanPromptPreview ? 'Ẩn prompt' : 'Xem trước prompt'}
+            </button>
+          </div>
+          <div class="tp-step-actions">
+            <button type="button" data-planner-action="copy-plan-prompt" class="tp-btn-primary">
+              ${plannerState.planPromptCopied ? 'Đã sao chép prompt ✓' : 'Sao chép prompt cho Gemini'}
+            </button>
+            <a
+              href="https://gemini.google.com/app"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="tp-btn-secondary"
+            >
+              Mở Google Gemini ↗
+            </a>
+          </div>
+          ${
+            plannerState.showPlanPromptPreview
+              ? `<textarea readonly rows="5" class="tp-textarea tp-prompt-preview" aria-label="Xem trước prompt cho Gemini">${escapeHtml(
+                  buildTripPlanPrompt(trip)
+                )}</textarea>`
+              : ''
+          }
+        </div>
+
+        <div class="tp-step-block">
+          <label for="tp-plan-json-input" class="tp-step-title">Bước 2. Dán kết quả JSON từ Gemini vào đây để tự động điền kế hoạch</label>
+          <textarea
+            id="tp-plan-json-input"
+            rows="4"
+            data-planner-input="plan-json"
+            placeholder="Dán nguyên câu trả lời (khối JSON) từ Gemini vào đây — Ví giấy tờ hiện có sẽ luôn được giữ nguyên..."
+            class="tp-textarea tp-mono"
+          >${escapeHtml(plannerState.planJsonInput)}</textarea>
+          <div class="tp-step-actions">
+            <button type="button" data-planner-action="import-plan-json" class="tp-btn-dark">
+              Nạp Lịch trình, Địa điểm & Cẩm nang
+            </button>
+            ${
+              plannerState.planJsonInput
+                ? `<button type="button" data-planner-action="clear-plan-json" class="tp-text-btn">Xóa ô dán</button>`
+                : ''
+            }
+          </div>
+        </div>
       </div>
     </section>
   `;
@@ -2020,28 +2301,45 @@ function renderWalletTabHtml() {
       <div class="tp-extract-box">
         <div class="tp-extract-head">
           <div>
-            <h4 class="tp-sub-heading">Trích xuất nhanh từ vé máy bay / xác nhận khách sạn</h4>
-            <p class="tp-panel-sub">Dán email xác nhận, tin nhắn đặt vé hoặc thông tin booking — Gemini sẽ tự tách mã đặt chỗ, giờ bay, địa chỉ vào Ví giấy tờ.</p>
+            <h4 class="tp-sub-heading">Trích xuất Ví giấy tờ bằng Google Gemini (không cần API key)</h4>
+            <p class="tp-panel-sub">Dán nội dung vé máy bay hoặc xác nhận khách sạn → sao chép prompt sang Gemini → dán kết quả JSON trở lại để tự tạo thẻ giấy tờ.</p>
           </div>
         </div>
         <textarea
           rows="3"
           data-planner-input="extract-text"
-          placeholder="Ví dụ: Vietnam Airlines VN300, PNR: K8M9P2, SGN → NRT ngày 10/05/2027 00:05, hành lý 23kg. Hotel Gracery Shinjuku, check-in 10/05 14:00, check-out 16/05 11:00, Booking ID #492817..."
+          placeholder="Bước 1: Dán email xác nhận vé máy bay / booking khách sạn vào đây (VD: Vietnam Airlines VN300, PNR K8M9P2, SGN → NRT...)"
           class="tp-textarea"
         >${escapeHtml(plannerState.extractInputText)}</textarea>
         <div class="tp-extract-actions">
-          <button
-            type="button"
-            data-planner-action="extract-document"
-            class="tp-btn-primary"
-            ${plannerState.isExtractingDoc ? 'disabled' : ''}
-          >
-            ${plannerState.isExtractingDoc ? 'Gemini đang trích xuất...' : 'Trích xuất bằng Gemini'}
+          <button type="button" data-planner-action="copy-wallet-prompt" class="tp-btn-primary">
+            ${plannerState.walletPromptCopied ? 'Đã sao chép prompt ✓' : '1. Sao chép prompt trích xuất'}
           </button>
+          <a
+            href="https://gemini.google.com/app"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="tp-btn-secondary"
+          >
+            Mở Gemini ↗
+          </a>
           <button type="button" data-planner-action="open-editor" data-tab="wallet" class="tp-btn-secondary">
             + Nhập tay giấy tờ
           </button>
+        </div>
+
+        <div class="tp-wallet-import-row">
+          <textarea
+            rows="2"
+            data-planner-input="wallet-json"
+            placeholder="Bước 2: Dán khối JSON kết quả từ Gemini vào đây..."
+            class="tp-textarea tp-mono"
+          >${escapeHtml(plannerState.walletJsonInput)}</textarea>
+          <div class="tp-extract-actions">
+            <button type="button" data-planner-action="import-wallet-json" class="tp-btn-dark">
+              2. Nạp vào Ví giấy tờ
+            </button>
+          </div>
         </div>
       </div>
 
@@ -2147,9 +2445,9 @@ function renderItineraryTabHtml() {
           ? `
             <div class="tp-empty">
               <p class="tp-empty-title">Chưa có lịch trình chi tiết</p>
-              <p class="tp-empty-sub">Nhấn "Tạo kế hoạch với Gemini" ở phía trên để tạo lịch trình đầy đủ theo đúng ngày bạn đã chọn, hoặc thêm thủ công từng mốc giờ.</p>
-              <button type="button" data-planner-action="generate-plan" class="tp-btn-primary">
-                Tạo lịch trình với Gemini
+              <p class="tp-empty-sub">Sao chép prompt ở mục phía trên sang Google Gemini rồi dán kết quả JSON vào ứng dụng để tự điền Lịch trình, Địa điểm và Cẩm nang.</p>
+              <button type="button" data-planner-action="focus-plan-setup" class="tp-btn-primary">
+                Sao chép prompt cho Gemini
               </button>
             </div>
           `
@@ -2418,7 +2716,7 @@ function renderPlanner() {
           ${
             plannerState.notice
               ? `
-                <div class="tp-notice tp-notice-${plannerState.notice.type}" role="status" aria-live="polite">
+                <div id="tp-notice-banner" class="tp-notice tp-notice-${plannerState.notice.type}" role="status" aria-live="polite">
                   <span>${escapeHtml(plannerState.notice.message)}</span>
                   <button type="button" data-planner-action="dismiss-notice" class="tp-text-btn" aria-label="Đóng thông báo">Đóng</button>
                 </div>
@@ -2564,6 +2862,13 @@ function setupEventListeners() {
         promptCreateSpreadsheet();
         break;
       }
+      case 'open-sheet-setup': {
+        plannerState.sheet.id = '';
+        plannerState.sheet.needsCreationPrompt = true;
+        plannerState.notice = null;
+        renderPlanner();
+        break;
+      }
       case 'link-existing-sheet': {
         const parsedId = extractSpreadsheetId(plannerState.sheet.linkInput);
         if (!parsedId) {
@@ -2590,12 +2895,35 @@ function setupEventListeners() {
         renderPlanner();
         break;
       }
-      case 'generate-plan': {
-        handleGeneratePlanWithGemini();
+      case 'copy-plan-prompt': {
+        handleCopyPlanPrompt();
         break;
       }
-      case 'extract-document': {
-        handleExtractBookingWithGemini();
+      case 'toggle-plan-prompt-preview': {
+        plannerState.showPlanPromptPreview = !plannerState.showPlanPromptPreview;
+        renderPlanner();
+        break;
+      }
+      case 'import-plan-json': {
+        handleImportPlanJson();
+        break;
+      }
+      case 'clear-plan-json': {
+        plannerState.planJsonInput = '';
+        renderPlanner();
+        break;
+      }
+      case 'focus-plan-setup': {
+        plannerState.showSetupForm = true;
+        handleCopyPlanPrompt();
+        break;
+      }
+      case 'copy-wallet-prompt': {
+        handleCopyWalletPrompt();
+        break;
+      }
+      case 'import-wallet-json': {
+        handleImportWalletJson();
         break;
       }
       case 'switch-tab': {
@@ -2686,6 +3014,10 @@ function setupEventListeners() {
     const plannerInput = el.getAttribute('data-planner-input');
     if (plannerInput === 'extract-text') {
       plannerState.extractInputText = el.value;
+    } else if (plannerInput === 'wallet-json') {
+      plannerState.walletJsonInput = el.value;
+    } else if (plannerInput === 'plan-json') {
+      plannerState.planJsonInput = el.value;
     } else if (plannerInput === 'sheet-link') {
       plannerState.sheet.linkInput = el.value;
     }
