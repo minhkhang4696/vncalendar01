@@ -266,7 +266,7 @@ function createEmptyTrip(context = {}) {
     city: suggestedCity,
     startDate,
     endDate,
-    travelers: '2 người',
+    travelers: context.travelers && TRAVELER_OPTIONS.includes(context.travelers) ? context.travelers : '2 người',
     budgetLevel: 'Cân bằng',
     travelStyle: 'Khám phá & Văn hóa',
     notes: '',

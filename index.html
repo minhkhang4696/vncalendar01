@@ -1014,6 +1014,9 @@
       backdrop-filter: blur(4px);
       display: flex;
       justify-content: flex-end;
+    }
+
+    .flight-drawer-backdrop.is-entering {
       animation: flightFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
     }
 
@@ -1026,6 +1029,9 @@
       flex-direction: column;
       overflow: hidden;
       box-shadow: -16px 0 42px rgba(23, 25, 19, 0.18);
+    }
+
+    .flight-drawer.is-entering {
       animation: flightSlideIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
     }
 
@@ -1088,11 +1094,18 @@
 
     .flight-drawer-body {
       flex: 1 1 auto;
+      min-height: 0;
       overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
       padding: 1.1rem 1.35rem calc(1.75rem + env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
       gap: 1rem;
+    }
+
+    .flight-drawer-body > * {
+      flex-shrink: 0;
     }
 
     .flight-panel {
@@ -1172,6 +1185,92 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.65rem;
       margin-top: 0.8rem;
+    }
+
+    .flight-passengers-section {
+      margin-top: 0.8rem;
+    }
+
+    .flight-passengers-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+
+    .flight-pax-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      padding: 0.5rem 0.65rem;
+      border: 1px solid var(--line);
+      border-radius: 0.7rem;
+      background: #fbfcf8;
+      min-width: 0;
+    }
+
+    .flight-pax-info {
+      min-width: 0;
+    }
+
+    .flight-pax-label {
+      display: block;
+      color: var(--ink);
+      font-size: 0.75rem;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .flight-pax-age {
+      display: block;
+      margin-top: 0.1rem;
+      color: var(--muted);
+      font-size: 0.65rem;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .flight-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex: 0 0 auto;
+    }
+
+    .flight-step-btn {
+      display: inline-grid;
+      place-items: center;
+      width: 1.85rem;
+      height: 1.85rem;
+      border: 1px solid var(--line);
+      border-radius: 0.5rem;
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.9rem;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease;
+    }
+
+    .flight-step-btn:hover:not(:disabled) {
+      background: #eaf1d1;
+      border-color: #c5d78c;
+    }
+
+    .flight-step-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .flight-step-value {
+      min-width: 1.15rem;
+      text-align: center;
+      color: var(--ink);
+      font-size: 0.82rem;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
     }
 
     .flight-controls-row {
@@ -2550,6 +2649,9 @@
         border-left: 0;
         border-top: 1px solid var(--line);
         border-radius: 1.35rem 1.35rem 0 0;
+      }
+
+      .flight-drawer.is-entering {
         animation-name: flightSlideUp;
       }
 
@@ -2567,6 +2669,10 @@
       }
 
       .flight-airport-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .flight-passengers-grid {
         grid-template-columns: 1fr;
       }
 
@@ -3616,6 +3722,9 @@
           departureAt: '',
           returnAt: '',
           oneWay: false,
+          adults: 1,
+          children: 0,
+          infants: 0,
           lastSyncedDestinationId: null,
           userCustomizedDestination: false,
           holidayVerdictLabel: '',
@@ -4672,11 +4781,56 @@
         return '';
       }
 
-      function buildComparisonLinks({ origin, destination, departureAt, returnAt, oneWay }) {
+      function normalizeFlightPassengers({ adults = 1, children = 0, infants = 0 } = {}) {
+        const safeAdults = Math.min(9, Math.max(1, Math.floor(Number(adults) || 1)));
+        const maxChildren = Math.max(0, 9 - safeAdults);
+        const safeChildren = Math.min(maxChildren, Math.max(0, Math.floor(Number(children) || 0)));
+        const safeInfants = Math.min(safeAdults, Math.max(0, Math.floor(Number(infants) || 0)));
+        return {
+          adults: safeAdults,
+          children: safeChildren,
+          infants: safeInfants,
+          total: safeAdults + safeChildren + safeInfants,
+        };
+      }
+
+      function formatPassengerSummary({ adults = 1, children = 0, infants = 0 } = {}) {
+        const pax = normalizeFlightPassengers({ adults, children, infants });
+        if (pax.children === 0 && pax.infants === 0) {
+          return `${pax.adults} người lớn`;
+        }
+        return [
+          `${pax.adults} người lớn`,
+          pax.children > 0 ? `${pax.children} trẻ em` : '',
+          pax.infants > 0 ? `${pax.infants} em bé` : '',
+        ]
+          .filter(Boolean)
+          .join(', ');
+      }
+
+      function mapPassengersToPlannerTravelers({ adults = 1, children = 0, infants = 0 } = {}) {
+        const pax = normalizeFlightPassengers({ adults, children, infants });
+        if (pax.children > 0 || pax.infants > 0) {
+          return 'Gia đình có trẻ nhỏ';
+        }
+        if (pax.adults === 1) {
+          return '1 người';
+        }
+        if (pax.adults === 2) {
+          return '2 người';
+        }
+        if (pax.adults <= 4) {
+          return 'Nhóm 3–4 người';
+        }
+        return 'Nhóm 5+ người';
+      }
+
+      function buildComparisonLinks({ origin, destination, departureAt, returnAt, oneWay, adults = 1, children = 0, infants = 0 }) {
         if (getFlightValidationError({ origin, destination, departureAt, returnAt, oneWay })) {
           return [];
         }
 
+        const pax = normalizeFlightPassengers({ adults, children, infants });
         const effectiveReturn = !oneWay && ISO_DATE_PATTERN.test(returnAt) && returnAt >= departureAt ? returnAt : '';
         const isRoundTrip = Boolean(effectiveReturn);
         const departYyMmDd = `${departureAt.slice(2, 4)}${departureAt.slice(5, 7)}${departureAt.slice(8, 10)}`;
@@ -4688,28 +4842,61 @@
           ? `${effectiveReturn.slice(8, 10)}-${effectiveReturn.slice(5, 7)}-${effectiveReturn.slice(0, 4)}`
           : 'NA';
 
+        const googlePaxParts = [];
+        if (pax.adults > 1 || pax.children > 0 || pax.infants > 0) {
+          googlePaxParts.push(`${pax.adults} ${pax.adults === 1 ? 'adult' : 'adults'}`);
+          if (pax.children > 0) {
+            googlePaxParts.push(`${pax.children} ${pax.children === 1 ? 'child' : 'children'}`);
+          }
+          if (pax.infants > 0) {
+            googlePaxParts.push(`${pax.infants} ${pax.infants === 1 ? 'infant' : 'infants'}`);
+          }
+        }
+        const googlePaxSuffix = googlePaxParts.length > 0 ? ` for ${googlePaxParts.join(', ')}` : '';
         const googleQuery = isRoundTrip
-          ? `Flights to ${destination} from ${origin} on ${departureAt} through ${effectiveReturn}`
-          : `One way flights to ${destination} from ${origin} on ${departureAt}`;
+          ? `Flights to ${destination} from ${origin} on ${departureAt} through ${effectiveReturn}${googlePaxSuffix}`
+          : `One way flights to ${destination} from ${origin} on ${departureAt}${googlePaxSuffix}`;
         const googleFlightsUrl = `https://www.google.com/travel/flights?q=${encodeURIComponent(googleQuery)}&curr=VND&hl=vi`;
 
         const skyscannerPath = isRoundTrip
           ? `${origin.toLowerCase()}/${destination.toLowerCase()}/${departYyMmDd}/${returnYyMmDd}/`
           : `${origin.toLowerCase()}/${destination.toLowerCase()}/${departYyMmDd}/`;
-        const skyscannerUrl = `https://www.skyscanner.com.vn/transport/flights/${skyscannerPath}?currency=VND&rtn=${isRoundTrip ? '1' : '0'}`;
+        const skyscannerParams = new URLSearchParams({
+          adultsv2: String(pax.adults),
+          adults: String(pax.adults),
+          currency: 'VND',
+          rtn: isRoundTrip ? '1' : '0',
+        });
+        const skyscannerChildAges = [
+          ...Array(pax.children).fill('8'),
+          ...Array(pax.infants).fill('1'),
+        ];
+        if (skyscannerChildAges.length > 0) {
+          skyscannerParams.set('childrenv2', skyscannerChildAges.join('|'));
+          skyscannerParams.set('children', String(pax.children));
+          skyscannerParams.set('infants', String(pax.infants));
+        }
+        const skyscannerUrl = `https://www.skyscanner.com.vn/transport/flights/${skyscannerPath}?${skyscannerParams.toString()}`;
 
         const travelokaPath = isRoundTrip ? 'fulltwosearch' : 'fullsearch';
-        const travelokaUrl = `https://www.traveloka.com/vi-vn/flight/${travelokaPath}?ap=${origin}.${destination}&dt=${departDdMmYyyy}.${returnDdMmYyyy}&ps=1.0.0&sc=ECONOMY`;
+        const travelokaUrl = `https://www.traveloka.com/vi-vn/flight/${travelokaPath}?ap=${origin}.${destination}&dt=${departDdMmYyyy}.${returnDdMmYyyy}&ps=${pax.adults}.${pax.children}.${pax.infants}&sc=ECONOMY`;
 
         const bookingParams = new URLSearchParams({
           type: isRoundTrip ? 'ROUNDTRIP' : 'ONEWAY',
-          adults: '1',
+          adults: String(pax.adults),
           cabinClass: 'ECONOMY',
           from: `${origin}.AIRPORT`,
           to: `${destination}.AIRPORT`,
           depart: departureAt,
           currency: 'VND',
         });
+        const bookingChildAges = [
+          ...Array(pax.children).fill('8'),
+          ...Array(pax.infants).fill('1'),
+        ];
+        if (bookingChildAges.length > 0) {
+          bookingParams.set('children', bookingChildAges.join(','));
+        }
         if (isRoundTrip) {
           bookingParams.set('return', effectiveReturn);
         }
@@ -4721,9 +4908,15 @@
           ddate: departureAt,
           triptype: isRoundTrip ? 'rt' : 'ow',
           class: 'y',
-          quantity: '1',
+          quantity: String(pax.adults),
           curr: 'VND',
         });
+        if (pax.children > 0) {
+          tripParams.set('childqty', String(pax.children));
+        }
+        if (pax.infants > 0) {
+          tripParams.set('babyqty', String(pax.infants));
+        }
         if (isRoundTrip) {
           tripParams.set('rdate', effectiveReturn);
         }
@@ -4737,22 +4930,29 @@
           departDate: departureAt,
           searchType: isRoundTrip ? '2' : '1',
           cabinType: 'Economy',
-          adults: '1',
+          adults: String(pax.adults),
           currency: 'VND',
         });
+        if (pax.children > 0) {
+          agodaParams.set('children', String(pax.children));
+        }
+        if (pax.infants > 0) {
+          agodaParams.set('infants', String(pax.infants));
+        }
         if (isRoundTrip) {
           agodaParams.set('returnDate', effectiveReturn);
         }
         const agodaUrl = `https://www.agoda.com/vi-vn/flights/results?${agodaParams.toString()}`;
 
         const tripLabel = isRoundTrip ? 'Khứ hồi' : 'Một chiều';
+        const paxLabel = `${pax.total} khách`;
         return [
-          { name: 'Google Flights', url: googleFlightsUrl, note: `${tripLabel} · VND` },
-          { name: 'Skyscanner', url: skyscannerUrl, note: `${tripLabel} · VND` },
-          { name: 'Traveloka', url: travelokaUrl, note: `${tripLabel} · VND` },
-          { name: 'Booking.com', url: bookingUrl, note: `${tripLabel} · VND` },
-          { name: 'Trip.com', url: tripComUrl, note: `${tripLabel} · VND` },
-          { name: 'Agoda.com', url: agodaUrl, note: `${tripLabel} · VND` },
+          { name: 'Google Flights', url: googleFlightsUrl, note: `${tripLabel} · ${paxLabel} · VND` },
+          { name: 'Skyscanner', url: skyscannerUrl, note: `${tripLabel} · ${paxLabel} · VND` },
+          { name: 'Traveloka', url: travelokaUrl, note: `${tripLabel} · ${paxLabel} · VND` },
+          { name: 'Booking.com', url: bookingUrl, note: `${tripLabel} · ${paxLabel} · VND` },
+          { name: 'Trip.com', url: tripComUrl, note: `${tripLabel} · ${paxLabel} · VND` },
+          { name: 'Agoda.com', url: agodaUrl, note: `${tripLabel} · ${paxLabel} · VND` },
         ];
       }
 
@@ -4835,6 +5035,9 @@
           departureAt: fs.departureAt,
           returnAt: fs.returnAt,
           oneWay: fs.oneWay,
+          adults: fs.adults,
+          children: fs.children,
+          infants: fs.infants,
         });
 
         return `
@@ -4863,17 +5066,18 @@
 
       function updateFlightCompareSection() {
         const fs = state.flightSearch;
+        const paxText = formatPassengerSummary(fs);
         const compareBody = document.getElementById('flight-compare-body');
         if (compareBody) {
           compareBody.innerHTML = renderComparePanelContentHtml();
         }
         const compareRoute = document.getElementById('flight-compare-route');
         if (compareRoute) {
-          compareRoute.textContent = `${fs.origin || '---'} → ${fs.destination || '---'}`;
+          compareRoute.textContent = `${fs.origin || '---'} → ${fs.destination || '---'} · ${paxText}`;
         }
         const drawerMeta = document.getElementById('flight-drawer-meta');
         if (drawerMeta) {
-          drawerMeta.textContent = [`${fs.origin || '---'} → ${fs.destination || '---'}`, fs.holidayVerdictLabel]
+          drawerMeta.textContent = [`${fs.origin || '---'} → ${fs.destination || '---'}`, paxText, fs.holidayVerdictLabel]
             .filter(Boolean)
             .join(' · ');
         }
@@ -4891,17 +5095,28 @@
           return;
         }
 
+        const existingBody = root.querySelector('.flight-drawer-body');
+        const wasAlreadyOpen = Boolean(existingBody);
+        const prevScrollTop = existingBody ? existingBody.scrollTop : 0;
+
+        const pax = normalizeFlightPassengers(fs);
+        fs.adults = pax.adults;
+        fs.children = pax.children;
+        fs.infants = pax.infants;
+        const paxText = formatPassengerSummary(pax);
+
         const routeMetaText = [
           `${fs.origin || '---'} → ${fs.destination || '---'}`,
+          paxText,
           fs.holidayVerdictLabel,
         ]
           .filter(Boolean)
           .join(' · ');
 
         root.innerHTML = `
-          <div class="flight-drawer-backdrop" data-backdrop="true" data-action="close-flight-drawer" role="presentation">
+          <div class="flight-drawer-backdrop ${wasAlreadyOpen ? '' : 'is-entering'}" data-backdrop="true" data-action="close-flight-drawer" role="presentation">
             <aside
-              class="flight-drawer"
+              class="flight-drawer ${wasAlreadyOpen ? '' : 'is-entering'}"
               role="dialog"
               aria-modal="true"
               aria-labelledby="flight-drawer-heading"
@@ -5004,6 +5219,95 @@
                     </div>
                   </div>
 
+                  <div class="flight-passengers-section">
+                    <span class="flight-panel-label">Số hành khách</span>
+                    <div class="flight-passengers-grid" role="group" aria-label="Chọn số lượng hành khách">
+                      <div class="flight-pax-card">
+                        <div class="flight-pax-info">
+                          <span class="flight-pax-label">Người lớn</span>
+                          <span class="flight-pax-age">Từ 12 tuổi</span>
+                        </div>
+                        <div class="flight-stepper">
+                          <button
+                            type="button"
+                            data-action="adjust-flight-passengers"
+                            data-pax-type="adults"
+                            data-delta="-1"
+                            class="flight-step-btn"
+                            aria-label="Giảm số người lớn"
+                            ${pax.adults <= 1 ? 'disabled' : ''}
+                          >−</button>
+                          <span class="flight-step-value" aria-live="polite">${pax.adults}</span>
+                          <button
+                            type="button"
+                            data-action="adjust-flight-passengers"
+                            data-pax-type="adults"
+                            data-delta="1"
+                            class="flight-step-btn"
+                            aria-label="Tăng số người lớn"
+                            ${pax.adults + pax.children >= 9 ? 'disabled' : ''}
+                          >+</button>
+                        </div>
+                      </div>
+
+                      <div class="flight-pax-card">
+                        <div class="flight-pax-info">
+                          <span class="flight-pax-label">Trẻ em</span>
+                          <span class="flight-pax-age">2–11 tuổi</span>
+                        </div>
+                        <div class="flight-stepper">
+                          <button
+                            type="button"
+                            data-action="adjust-flight-passengers"
+                            data-pax-type="children"
+                            data-delta="-1"
+                            class="flight-step-btn"
+                            aria-label="Giảm số trẻ em"
+                            ${pax.children <= 0 ? 'disabled' : ''}
+                          >−</button>
+                          <span class="flight-step-value" aria-live="polite">${pax.children}</span>
+                          <button
+                            type="button"
+                            data-action="adjust-flight-passengers"
+                            data-pax-type="children"
+                            data-delta="1"
+                            class="flight-step-btn"
+                            aria-label="Tăng số trẻ em"
+                            ${pax.adults + pax.children >= 9 ? 'disabled' : ''}
+                          >+</button>
+                        </div>
+                      </div>
+
+                      <div class="flight-pax-card">
+                        <div class="flight-pax-info">
+                          <span class="flight-pax-label">Em bé</span>
+                          <span class="flight-pax-age">Dưới 2 tuổi</span>
+                        </div>
+                        <div class="flight-stepper">
+                          <button
+                            type="button"
+                            data-action="adjust-flight-passengers"
+                            data-pax-type="infants"
+                            data-delta="-1"
+                            class="flight-step-btn"
+                            aria-label="Giảm số em bé"
+                            ${pax.infants <= 0 ? 'disabled' : ''}
+                          >−</button>
+                          <span class="flight-step-value" aria-live="polite">${pax.infants}</span>
+                          <button
+                            type="button"
+                            data-action="adjust-flight-passengers"
+                            data-pax-type="infants"
+                            data-delta="1"
+                            class="flight-step-btn"
+                            aria-label="Tăng số em bé"
+                            ${pax.infants >= pax.adults ? 'disabled' : ''}
+                          >+</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
                   <div class="flight-controls-row">
                     <div class="flight-segmented" role="group" aria-label="Loại hành trình">
                       <button
@@ -5030,7 +5334,7 @@
                 <section class="flight-panel" aria-label="Đối chiếu giá trên nhiều sàn đặt vé">
                   <div class="flight-compare-header">
                     <span class="flight-compare-title">Đối chiếu nhanh đa sàn</span>
-                    <span id="flight-compare-route" class="flight-compare-sub">${escapeHtml(fs.origin || '---')} → ${escapeHtml(fs.destination || '---')}</span>
+                    <span id="flight-compare-route" class="flight-compare-sub">${escapeHtml(fs.origin || '---')} → ${escapeHtml(fs.destination || '---')} · ${escapeHtml(paxText)}</span>
                   </div>
                   <div id="flight-compare-body">
                     ${renderComparePanelContentHtml()}
@@ -5054,6 +5358,13 @@
             </aside>
           </div>
         `;
+
+        if (wasAlreadyOpen) {
+          const nextBody = root.querySelector('.flight-drawer-body');
+          if (nextBody) {
+            nextBody.scrollTop = prevScrollTop;
+          }
+        }
       }
 
       function renderCalendarGrid(months) {
@@ -5717,6 +6028,26 @@
             }
             break;
           }
+          case 'adjust-flight-passengers': {
+            const fs = state.flightSearch;
+            const paxType = target.getAttribute('data-pax-type');
+            const delta = Number(target.getAttribute('data-delta')) || 0;
+            if (!delta || !['adults', 'children', 'infants'].includes(paxType)) {
+              break;
+            }
+            const next = {
+              adults: fs.adults,
+              children: fs.children,
+              infants: fs.infants,
+            };
+            next[paxType] = (Number(next[paxType]) || 0) + delta;
+            const normalized = normalizeFlightPassengers(next);
+            fs.adults = normalized.adults;
+            fs.children = normalized.children;
+            fs.infants = normalized.infants;
+            renderFlightDrawer();
+            break;
+          }
           case 'scroll-month': {
             const monthIndex = Number(target.getAttribute('data-month'));
             if (!Number.isNaN(monthIndex)) {
@@ -5865,6 +6196,7 @@
           originAirport: fs.origin || '',
           destinationAirport: preferFlightDates ? fs.destination || '' : '',
           holidayVerdictLabel: verdictLabel || fs.holidayVerdictLabel || '',
+          travelers: preferFlightDates ? mapPassengersToPlannerTravelers(fs) : '',
         };
       }
 
