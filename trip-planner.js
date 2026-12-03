@@ -69,6 +69,15 @@ const SHEET_TABS = {
     'title',
     'content',
   ],
+  Costs: [
+    'trip_id',
+    'item_id',
+    'category',
+    'title',
+    'amount_vnd',
+    'pricing_basis',
+    'notes',
+  ],
 };
 
 const TAB_NAMES = Object.keys(SHEET_TABS);
@@ -148,6 +157,197 @@ const HANDBOOK_SECTIONS = [
   'Thời tiết & Hành lý',
   'Lưu ý & Khẩn cấp',
 ];
+const COST_CATEGORIES = [
+  'Vé máy bay',
+  'Lưu trú',
+  'Ăn uống',
+  'Di chuyển',
+  'Tham quan & Trải nghiệm',
+  'Visa, SIM & Khác',
+];
+const COST_CATEGORY_COLORS = {
+  'Vé máy bay': '#171913',
+  'Lưu trú': '#506e24',
+  'Ăn uống': '#c97b18',
+  'Di chuyển': '#2d6a7a',
+  'Tham quan & Trải nghiệm': '#7b5c9e',
+  'Visa, SIM & Khác': '#8b9282',
+};
+const COST_BASIS_OPTIONS = [
+  { value: 'per_person', label: 'Theo người' },
+  { value: 'per_group', label: 'Cả đoàn / Dùng chung' },
+];
+
+const VND_FORMATTER = new Intl.NumberFormat('vi-VN');
+
+function formatVnd(amount) {
+  const num = Number(amount);
+  const safe = Number.isFinite(num) && num > 0 ? Math.round(num) : 0;
+  return `${VND_FORMATTER.format(safe)}đ`;
+}
+
+function normalizeCostCategory(raw) {
+  const text = String(raw || '').trim();
+  if (COST_CATEGORIES.includes(text)) {
+    return text;
+  }
+  const lower = text.toLowerCase();
+  if (/máy bay|flight|vé bay|hàng không|chuyến bay/.test(lower)) return 'Vé máy bay';
+  if (/lưu trú|khách sạn|hotel|resort|homestay|phòng|nhà nghỉ/.test(lower)) return 'Lưu trú';
+  if (/ăn|ẩm thực|food|uống|nhà hàng|cà phê|cafe|bữa/.test(lower)) return 'Ăn uống';
+  if (/di chuyển|tàu|xe|metro|grab|taxi|sân bay|bus|transport/.test(lower)) return 'Di chuyển';
+  if (/tham quan|vé vào|trải nghiệm|tour|vui chơi|bảo tàng|ticket|hoạt động/.test(lower)) {
+    return 'Tham quan & Trải nghiệm';
+  }
+  return 'Visa, SIM & Khác';
+}
+
+function normalizePricingBasis(raw) {
+  const lower = String(raw || '').trim().toLowerCase();
+  if (
+    lower === 'per_group' ||
+    lower === 'group' ||
+    lower === 'shared' ||
+    lower === 'total' ||
+    /cả đoàn|dùng chung|theo nhóm|theo phòng|phòng/.test(lower)
+  ) {
+    return 'per_group';
+  }
+  return 'per_person';
+}
+
+function parseSingleVndToken(token) {
+  const s = String(token || '').trim().toLowerCase();
+  if (!s || /miễn phí|free|0đ/.test(s)) {
+    return 0;
+  }
+  // Match shorthand like "4,5 triệu", "4.5tr", "350k", "350 nghìn"
+  const unitMatch = s.match(/(\d+(?:[.,]\d+)?)\s*(triệu|trieu|tr|tỷ|ty|nghìn|nghin|ngàn|ngan|k)\b/);
+  if (unitMatch) {
+    const val = Number.parseFloat(unitMatch[1].replace(',', '.'));
+    const unit = unitMatch[2];
+    if (!Number.isFinite(val)) return 0;
+    if (unit === 'tỷ' || unit === 'ty') return Math.round(val * 1_000_000_000);
+    if (unit === 'triệu' || unit === 'trieu' || unit === 'tr') return Math.round(val * 1_000_000);
+    return Math.round(val * 1_000);
+  }
+  // Standard integer / thousand-separated number like "4.500.000đ" or "4,500,000 VND"
+  const digitsOnly = s.replace(/[^\d]/g, '');
+  if (!digitsOnly) return 0;
+  const parsed = Number.parseInt(digitsOnly, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function parseVndAmount(raw) {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+  }
+  const text = String(raw ?? '').trim();
+  if (!text || /miễn phí|free/i.test(text)) {
+    return 0;
+  }
+  // Handle ranges like "300.000 - 500.000đ" or "2 - 3 triệu"
+  const rangeParts = text.split(/\s*[–—-]\s*/).filter(Boolean);
+  if (rangeParts.length === 2) {
+    const leftText = rangeParts[0];
+    const rightText = rangeParts[1];
+    // Propagate unit from right side if left side is bare number (e.g. "2 - 3 triệu")
+    const rightUnit = rightText.toLowerCase().match(/(triệu|trieu|tr|nghìn|nghin|ngàn|ngan|k)\b/);
+    const leftResolved =
+      rightUnit && !/(triệu|trieu|tr|nghìn|nghin|ngàn|ngan|k)\b/i.test(leftText) && /^\d+(?:[.,]\d+)?$/.test(leftText.trim())
+        ? `${leftText} ${rightUnit[1]}`
+        : leftText;
+    const a = parseSingleVndToken(leftResolved);
+    const b = parseSingleVndToken(rightText);
+    if (a > 0 && b > 0) {
+      return Math.round((a + b) / 2);
+    }
+  }
+  return parseSingleVndToken(text);
+}
+
+function inferTravelerCount(travelersLabel) {
+  const text = String(travelersLabel || '').trim();
+  if (text === '1 người') return 1;
+  if (text === '2 người') return 2;
+  if (text === 'Nhóm 3–4 người') return 4;
+  if (text === 'Gia đình có trẻ nhỏ') return 4;
+  if (text === 'Nhóm 5+ người') return 5;
+  const match = text.match(/(\d+)/);
+  if (match) {
+    const num = Number.parseInt(match[1], 10);
+    if (Number.isFinite(num) && num >= 1) {
+      return Math.min(20, num);
+    }
+  }
+  return 2;
+}
+
+function getEffectiveTravelerCount() {
+  const explicit = Number(plannerState.costHeadcount);
+  if (Number.isFinite(explicit) && explicit >= 1) {
+    return Math.min(20, Math.max(1, Math.round(explicit)));
+  }
+  return inferTravelerCount(plannerState.trip.travelers);
+}
+
+function computeCostSummary(costs = [], travelerCount = 2) {
+  const safeCount = Math.max(1, Math.round(travelerCount || 1));
+  const categoryMap = new Map();
+  COST_CATEGORIES.forEach((cat) => {
+    categoryMap.set(cat, {
+      category: cat,
+      color: COST_CATEGORY_COLORS[cat] || '#64685e',
+      groupTotal: 0,
+      perPersonTotal: 0,
+      count: 0,
+      sharePct: 0,
+    });
+  });
+
+  let grandTotal = 0;
+  const enrichedItems = (costs || []).map((item) => {
+    const amountVnd = parseVndAmount(item.amountVnd);
+    const basis = normalizePricingBasis(item.pricingBasis);
+    const category = normalizeCostCategory(item.category);
+    const groupTotal = basis === 'per_group' ? amountVnd : amountVnd * safeCount;
+    const perPersonAmount = basis === 'per_group' ? Math.round(amountVnd / safeCount) : amountVnd;
+
+    grandTotal += groupTotal;
+    const bucket = categoryMap.get(category);
+    if (bucket) {
+      bucket.groupTotal += groupTotal;
+      bucket.count += 1;
+    }
+
+    return {
+      ...item,
+      category,
+      amountVnd,
+      pricingBasis: basis,
+      groupTotal,
+      perPersonAmount,
+    };
+  });
+
+  const perPersonTotal = Math.round(grandTotal / safeCount);
+  const byCategory = Array.from(categoryMap.values())
+    .filter((entry) => entry.count > 0 || entry.groupTotal > 0)
+    .map((entry) => ({
+      ...entry,
+      perPersonTotal: Math.round(entry.groupTotal / safeCount),
+      sharePct: grandTotal > 0 ? Math.round((entry.groupTotal / grandTotal) * 100) : 0,
+    }))
+    .sort((a, b) => b.groupTotal - a.groupTotal);
+
+  return {
+    travelerCount: safeCount,
+    grandTotal,
+    perPersonTotal,
+    byCategory,
+    enrichedItems,
+  };
+}
 
 // --- Firebase Auth state (strictly in-memory access token) ---
 let firebaseAuth = null;
@@ -279,6 +479,7 @@ function createEmptyTrip(context = {}) {
     itinerary: [],
     places: [],
     handbook: [],
+    costs: [],
   };
 }
 
@@ -289,13 +490,16 @@ function cloneTrip(trip) {
     itinerary: (trip.itinerary || []).map((item) => ({ ...item })),
     places: (trip.places || []).map((item) => ({ ...item })),
     handbook: (trip.handbook || []).map((item) => ({ ...item })),
+    costs: (trip.costs || []).map((item) => ({ ...item })),
   };
 }
 
 const plannerState = {
   isOpen: false,
-  activeTab: 'wallet', // 'wallet' | 'itinerary' | 'places' | 'handbook'
+  activeTab: 'wallet', // 'wallet' | 'itinerary' | 'costs' | 'places' | 'handbook'
   placeFilter: 'all',
+  costFilter: 'all',
+  costHeadcount: null, // null = infer from trip.travelers; number = user override (1..20)
   showSetupForm: true,
   isGeneratingPlan: false,
   isExtractingDoc: false,
@@ -305,6 +509,8 @@ const plannerState = {
   planJsonInput: '',
   planPromptCopied: false,
   showPlanPromptPreview: false,
+  showManualPlanMode: false,
+  showManualWalletMode: false,
   copiedCodeId: '',
 
   // Active trip being viewed/edited
@@ -687,7 +893,7 @@ async function createAppSpreadsheetConfirmed() {
     plannerState.savedTrips = [];
     setNotice(
       'success',
-      `Đã tạo file "${plannerState.sheet.title}" gồm 5 tab trong Google Drive của bạn. Nhấn "Lưu lên Sheet" khi muốn đẩy chuyến đi hiện tại.`
+      `Đã tạo file "${plannerState.sheet.title}" gồm ${TAB_NAMES.length} tab trong Google Drive của bạn. Nhấn "Lưu lên Sheet" khi muốn đẩy chuyến đi hiện tại.`
     );
   } catch (err) {
     console.error('Create spreadsheet failed:', err);
@@ -764,6 +970,7 @@ function parseSavedTripsFromBatch(valueRangesByTab) {
   const itineraryRows = parseTableRows(valueRangesByTab.Itinerary, SHEET_TABS.Itinerary);
   const placeRows = parseTableRows(valueRangesByTab.Places, SHEET_TABS.Places);
   const handbookRows = parseTableRows(valueRangesByTab.Handbook, SHEET_TABS.Handbook);
+  const costRows = parseTableRows(valueRangesByTab.Costs, SHEET_TABS.Costs);
 
   const byTripId = new Map();
 
@@ -792,6 +999,7 @@ function parseSavedTripsFromBatch(valueRangesByTab) {
       itinerary: [],
       places: [],
       handbook: [],
+      costs: [],
     });
   });
 
@@ -846,6 +1054,19 @@ function parseSavedTripsFromBatch(valueRangesByTab) {
       section: row.section || 'Lưu ý & Khẩn cấp',
       title: row.title || 'Ghi chú',
       content: row.content || '',
+    });
+  });
+
+  costRows.forEach((row) => {
+    const trip = byTripId.get(row.trip_id);
+    if (!trip) return;
+    trip.costs.push({
+      id: row.item_id || createId('cst'),
+      category: normalizeCostCategory(row.category),
+      title: row.title || 'Khoản chi dự kiến',
+      amountVnd: parseVndAmount(row.amount_vnd),
+      pricingBasis: normalizePricingBasis(row.pricing_basis),
+      notes: row.notes || '',
     });
   });
 
@@ -1002,6 +1223,15 @@ function serializeTripToTabRows(trip) {
       item.section || 'Lưu ý & Khẩn cấp',
       item.title || '',
       item.content || '',
+    ]),
+    Costs: (trip.costs || []).map((item) => [
+      trip.tripId,
+      item.id || createId('cst'),
+      normalizeCostCategory(item.category),
+      item.title || '',
+      String(parseVndAmount(item.amountVnd)),
+      normalizePricingBasis(item.pricingBasis),
+      item.notes || '',
     ]),
   };
 }
@@ -1271,6 +1501,22 @@ function buildTripPlanPrompt(trip) {
           content: 'Hướng dẫn thực tế 2–3 câu cho du khách Việt Nam.',
         },
       ],
+      costs: [
+        {
+          category: 'Vé máy bay',
+          title: 'Vé máy bay khứ hồi',
+          amountVnd: 11500000,
+          pricingBasis: 'per_person',
+          notes: 'Bay thẳng khứ hồi kèm hành lý ký gửi, tính theo 1 người',
+        },
+        {
+          category: 'Lưu trú',
+          title: `Khách sạn trung tâm (${Math.max(1, totalDays - 1)} đêm)`,
+          amountVnd: 9200000,
+          pricingBasis: 'per_group',
+          notes: `1 phòng đôi × ${Math.max(1, totalDays - 1)} đêm dùng chung`,
+        },
+      ],
     },
     null,
     2
@@ -1295,6 +1541,7 @@ function buildTripPlanPrompt(trip) {
     `1. itinerary: Lập lịch chi tiết đủ ${dayCap} ngày${totalDays > dayCap ? ` (tóm lược hợp lý cho tổng ${totalDays} ngày)` : ''}, mỗi ngày 3–4 mốc giờ thực tế sắp xếp gần nhau theo cụm địa lý, kèm chi phí ước tính bằng VND và mẹo né đông.`,
     '2. places: 7–9 địa điểm nổi bật (kết hợp tham quan, ẩm thực địa phương, trải nghiệm), ghi rõ khu vực và khung giờ đẹp ít đông.',
     `3. handbook: Đủ 6 mục thiết yếu cho du khách Việt Nam (Nhập cảnh & Visa, Tiền tệ & Thanh toán, SIM & Kết nối, Di chuyển nội địa, Thời tiết & Hành lý${monthNum ? ` tháng ${monthNum}` : ''}, Lưu ý & Khẩn cấp).`,
+    `4. costs: Bảng dự toán chi phí toàn chuyến đi gồm 8–12 khoản chi bằng số nguyên VND (amountVnd) phù hợp mức ngân sách "${trip.budgetLevel || 'Cân bằng'}" và số người "${trip.travelers || '2 người'}", phủ đủ 6 nhóm: "Vé máy bay", "Lưu trú", "Ăn uống", "Di chuyển", "Tham quan & Trải nghiệm", "Visa, SIM & Khác". Đặt pricingBasis là "per_person" (tính cho 1 người: vé bay, ăn uống, vé tham quan, visa/SIM) hoặc "per_group" (dùng chung cả đoàn: phòng khách sạn, thuê xe riêng).`,
     '',
     'QUAN TRỌNG: Chỉ trả về DUY NHẤT 1 khối mã JSON hợp lệ theo đúng cấu trúc dưới đây (không giải thích thêm ngoài khối JSON):',
     '```json',
@@ -1375,87 +1622,233 @@ async function handleCopyPlanPrompt() {
   }
 }
 
+function applyGeneratedPlanData(data, sourceLabel = 'Gemini') {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Kết quả kế hoạch cần là đối tượng JSON chứa itinerary, costs, places hoặc handbook.');
+  }
+
+  const rawItinerary = Array.isArray(data.itinerary) ? data.itinerary : [];
+  const rawPlaces = Array.isArray(data.places) ? data.places : [];
+  const rawHandbook = Array.isArray(data.handbook) ? data.handbook : [];
+  const rawCosts = Array.isArray(data.costs)
+    ? data.costs
+    : Array.isArray(data.budget)
+    ? data.budget
+    : Array.isArray(data.expenses)
+    ? data.expenses
+    : [];
+
+  if (
+    rawItinerary.length === 0 &&
+    rawPlaces.length === 0 &&
+    rawHandbook.length === 0 &&
+    rawCosts.length === 0
+  ) {
+    throw new Error(
+      'Chưa nhận được dữ liệu lịch trình, chi phí, địa điểm hoặc cẩm nang hợp lệ.'
+    );
+  }
+
+  const trip = plannerState.trip;
+  const nextTitle = String(data.tripTitle ?? data.trip_title ?? data.title ?? '').trim();
+  if (nextTitle) {
+    trip.title = nextTitle;
+  }
+  const nextSummary = String(data.summary ?? '').trim();
+  if (nextSummary) {
+    trip.summary = nextSummary;
+  }
+
+  if (rawItinerary.length > 0) {
+    trip.itinerary = rawItinerary.map((item, idx) => ({
+      id: createId('itn'),
+      dayNumber: Math.max(1, Number(item.dayNumber ?? item.day_number ?? item.day ?? 1) || 1),
+      date: String(item.date ?? trip.startDate ?? '').trim(),
+      timeSlot: String(item.timeSlot ?? item.time_slot ?? item.time ?? '').trim(),
+      activity: String(item.activity ?? item.title ?? `Hoạt động ${idx + 1}`).trim(),
+      location: String(item.location ?? '').trim(),
+      estimatedCost: String(item.estimatedCost ?? item.estimated_cost ?? item.cost ?? '').trim(),
+      notes: String(item.notes ?? item.note ?? '').trim(),
+    }));
+    trip.itinerary.sort(
+      (a, b) => (a.dayNumber - b.dayNumber) || String(a.timeSlot).localeCompare(String(b.timeSlot))
+    );
+  }
+
+  if (rawPlaces.length > 0) {
+    trip.places = rawPlaces.map((item, idx) => ({
+      id: createId('plc'),
+      name: String(item.name ?? item.title ?? `Địa điểm ${idx + 1}`).trim(),
+      category: String(item.category ?? 'Tham quan').trim(),
+      area: String(item.area ?? item.location ?? '').trim(),
+      bestTime: String(item.bestTime ?? item.best_time ?? '').trim(),
+      description: String(item.description ?? item.notes ?? '').trim(),
+    }));
+  }
+
+  if (rawHandbook.length > 0) {
+    trip.handbook = rawHandbook.map((item, idx) => ({
+      id: createId('hbk'),
+      section: String(item.section ?? item.category ?? 'Lưu ý & Khẩn cấp').trim(),
+      title: String(item.title ?? `Mục ${idx + 1}`).trim(),
+      content: String(item.content ?? item.description ?? '').trim(),
+    }));
+  }
+
+  if (rawCosts.length > 0) {
+    trip.costs = rawCosts.map((item, idx) => ({
+      id: createId('cst'),
+      category: normalizeCostCategory(item.category ?? item.group ?? item.type),
+      title: String(item.title ?? item.name ?? item.item ?? `Khoản chi ${idx + 1}`).trim(),
+      amountVnd: parseVndAmount(item.amountVnd ?? item.amount_vnd ?? item.amount ?? item.estimatedCost ?? item.cost),
+      pricingBasis: normalizePricingBasis(item.pricingBasis ?? item.pricing_basis ?? item.basis ?? item.unit),
+      notes: String(item.notes ?? item.note ?? item.description ?? '').trim(),
+    }));
+  }
+
+  plannerState.planJsonInput = '';
+  plannerState.isDirty = true;
+  plannerState.showSetupForm = false;
+  plannerState.showManualPlanMode = false;
+  plannerState.placeFilter = 'all';
+  plannerState.costFilter = 'all';
+  plannerState.costHeadcount = null;
+  if (plannerState.activeTab !== 'costs' || rawCosts.length === 0) {
+    plannerState.activeTab =
+      rawItinerary.length > 0
+        ? 'itinerary'
+        : rawCosts.length > 0
+        ? 'costs'
+        : rawPlaces.length > 0
+        ? 'places'
+        : 'handbook';
+  }
+
+  const costSummaryText =
+    rawCosts.length > 0
+      ? `, ${rawCosts.length} khoản chi phí (tổng dự kiến ${formatVnd(
+          computeCostSummary(trip.costs, getEffectiveTravelerCount()).grandTotal
+        )})`
+      : '';
+
+  setNotice(
+    'success',
+    `Đã tạo ${rawItinerary.length} mốc lịch trình${costSummaryText}, ${rawPlaces.length} địa điểm và ${rawHandbook.length} mục cẩm nang từ ${sourceLabel} (Ví giấy tờ được giữ nguyên). Nhấn "Lưu lên Sheet" để đồng bộ.`
+  );
+  const bodyEl = document.querySelector('#trip-planner-root .tp-body');
+  if (bodyEl) {
+    bodyEl.scrollTop = 0;
+  }
+}
+
+async function handleGeneratePlanViaApi() {
+  if (plannerState.isGeneratingPlan) {
+    return;
+  }
+
+  const trip = plannerState.trip;
+  if (!ISO_DATE_PATTERN.test(trip.startDate)) {
+    plannerState.showSetupForm = true;
+    setNotice('error', 'Vui lòng chọn ngày đi hợp lệ trước khi tạo kế hoạch tự động bằng Gemini.');
+    return;
+  }
+
+  plannerState.isGeneratingPlan = true;
+  plannerState.notice = null;
+  if (plannerState.activeTab === 'wallet') {
+    plannerState.activeTab = 'itinerary';
+  }
+  renderPlanner();
+
+  try {
+    const response = await fetch('/api/gemini/plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        destinationName: trip.destinationName,
+        city: trip.city,
+        startDate: trip.startDate,
+        endDate: trip.endDate || trip.startDate,
+        travelers: trip.travelers,
+        budgetLevel: trip.budgetLevel,
+        travelStyle: trip.travelStyle,
+        notes: trip.notes,
+        originAirport: trip.originAirport,
+        destinationAirport: trip.destinationAirport,
+        holidayContext: trip.holidayContext,
+      }),
+    });
+
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(
+        payload.error || 'Không thể tạo kế hoạch tự động bằng Gemini lúc này.'
+      );
+    }
+
+    plannerState.isGeneratingPlan = false;
+    applyGeneratedPlanData(payload, 'Google Gemini');
+  } catch (err) {
+    plannerState.isGeneratingPlan = false;
+    plannerState.showSetupForm = true;
+    plannerState.showManualPlanMode = true;
+    setNotice(
+      'error',
+      `${err.message || 'Không thể tạo kế hoạch tự động bằng Gemini.'} Bạn có thể dùng chế độ thủ công (sao chép prompt sang Gemini Web) đã mở sẵn bên dưới để tiếp tục ngay.`
+    );
+  }
+}
+
 function handleImportPlanJson() {
   try {
     const data = parseGeminiJsonResponse(plannerState.planJsonInput);
-    if (!data || typeof data !== 'object' || Array.isArray(data)) {
-      throw new Error('Kết quả kế hoạch cần là đối tượng JSON chứa itinerary, places hoặc handbook.');
-    }
-
-    const rawItinerary = Array.isArray(data.itinerary) ? data.itinerary : [];
-    const rawPlaces = Array.isArray(data.places) ? data.places : [];
-    const rawHandbook = Array.isArray(data.handbook) ? data.handbook : [];
-
-    if (rawItinerary.length === 0 && rawPlaces.length === 0 && rawHandbook.length === 0) {
-      throw new Error(
-        'Khối JSON không chứa dữ liệu itinerary, places hoặc handbook. Hãy dùng prompt ở Bước 1 để Gemini trả về đúng định dạng.'
-      );
-    }
-
-    const trip = plannerState.trip;
-    const nextTitle = String(data.tripTitle ?? data.trip_title ?? data.title ?? '').trim();
-    if (nextTitle) {
-      trip.title = nextTitle;
-    }
-    const nextSummary = String(data.summary ?? '').trim();
-    if (nextSummary) {
-      trip.summary = nextSummary;
-    }
-
-    if (rawItinerary.length > 0) {
-      trip.itinerary = rawItinerary.map((item, idx) => ({
-        id: createId('itn'),
-        dayNumber: Math.max(1, Number(item.dayNumber ?? item.day_number ?? item.day ?? 1) || 1),
-        date: String(item.date ?? trip.startDate ?? '').trim(),
-        timeSlot: String(item.timeSlot ?? item.time_slot ?? item.time ?? '').trim(),
-        activity: String(item.activity ?? item.title ?? `Hoạt động ${idx + 1}`).trim(),
-        location: String(item.location ?? '').trim(),
-        estimatedCost: String(item.estimatedCost ?? item.estimated_cost ?? item.cost ?? '').trim(),
-        notes: String(item.notes ?? item.note ?? '').trim(),
-      }));
-      trip.itinerary.sort(
-        (a, b) => (a.dayNumber - b.dayNumber) || String(a.timeSlot).localeCompare(String(b.timeSlot))
-      );
-    }
-
-    if (rawPlaces.length > 0) {
-      trip.places = rawPlaces.map((item, idx) => ({
-        id: createId('plc'),
-        name: String(item.name ?? item.title ?? `Địa điểm ${idx + 1}`).trim(),
-        category: String(item.category ?? 'Tham quan').trim(),
-        area: String(item.area ?? item.location ?? '').trim(),
-        bestTime: String(item.bestTime ?? item.best_time ?? '').trim(),
-        description: String(item.description ?? item.notes ?? '').trim(),
-      }));
-    }
-
-    if (rawHandbook.length > 0) {
-      trip.handbook = rawHandbook.map((item, idx) => ({
-        id: createId('hbk'),
-        section: String(item.section ?? item.category ?? 'Lưu ý & Khẩn cấp').trim(),
-        title: String(item.title ?? `Mục ${idx + 1}`).trim(),
-        content: String(item.content ?? item.description ?? '').trim(),
-      }));
-    }
-
-    plannerState.planJsonInput = '';
-    plannerState.isDirty = true;
-    plannerState.showSetupForm = false;
-    plannerState.placeFilter = 'all';
-    plannerState.activeTab =
-      rawItinerary.length > 0 ? 'itinerary' : rawPlaces.length > 0 ? 'places' : 'handbook';
-
-    setNotice(
-      'success',
-      `Đã nạp ${rawItinerary.length} mốc lịch trình, ${rawPlaces.length} địa điểm và ${rawHandbook.length} mục cẩm nang từ Gemini (Ví giấy tờ được giữ nguyên). Nhấn "Lưu lên Sheet" để đồng bộ.`
-    );
-    const bodyEl = document.querySelector('#trip-planner-root .tp-body');
-    if (bodyEl) {
-      bodyEl.scrollTop = 0;
-    }
+    applyGeneratedPlanData(data, 'Gemini Web');
   } catch (err) {
     setNotice('error', err.message || 'Không thể đọc kết quả JSON từ Gemini.');
   }
+}
+
+function handleImportCostsFromItinerary() {
+  const trip = plannerState.trip;
+  const imported = [];
+  (trip.itinerary || []).forEach((item) => {
+    const amount = parseVndAmount(item.estimatedCost);
+    if (amount <= 0) return;
+    const textForCat = `${item.activity || ''} ${item.notes || ''}`;
+    let category = 'Tham quan & Trải nghiệm';
+    if (/ăn|bữa|nhà hàng|quán|ẩm thực|cà phê|cafe|trưa|tối|sáng|buffet|street food/i.test(textForCat)) {
+      category = 'Ăn uống';
+    } else if (/sân bay|tàu|shinkansen|metro|xe buýt|taxi|grab|di chuyển|chuyển sân bay|vé tàu/i.test(textForCat)) {
+      category = 'Di chuyển';
+    } else if (/check-in|nhận phòng|khách sạn|resort|homestay/i.test(textForCat)) {
+      category = 'Lưu trú';
+    }
+    imported.push({
+      id: createId('cst'),
+      category,
+      title: `Ngày ${item.dayNumber || 1}: ${item.activity || 'Hoạt động'}`,
+      amountVnd: amount,
+      pricingBasis: 'per_person',
+      notes: [item.location, item.estimatedCost ? `Gốc: ${item.estimatedCost}` : ''].filter(Boolean).join(' · '),
+    });
+  });
+
+  if (imported.length === 0) {
+    setNotice(
+      'info',
+      'Chưa tìm thấy mốc lịch trình nào có số tiền ước tính cụ thể (VND) để gom tự động. Bạn có thể nhấn "+ Thêm khoản chi" để nhập thủ công.'
+    );
+    return;
+  }
+
+  trip.costs = [...(trip.costs || []), ...imported];
+  plannerState.isDirty = true;
+  plannerState.costFilter = 'all';
+  const summary = computeCostSummary(trip.costs, getEffectiveTravelerCount());
+  setNotice(
+    'success',
+    `Đã gom ${imported.length} khoản chi từ Lịch trình (tổng dự kiến ${formatVnd(summary.grandTotal)}). Bạn có thể bổ sung thêm vé máy bay và khách sạn ngay bên dưới.`
+  );
 }
 
 async function handleCopyWalletPrompt() {
@@ -1484,6 +1877,82 @@ async function handleCopyWalletPrompt() {
   }
 }
 
+function appendExtractedWalletDocs(docs, sourceLabel = 'Gemini') {
+  if (!Array.isArray(docs) || docs.length === 0) {
+    throw new Error('Không tìm thấy thông tin vé máy bay hoặc đặt phòng hợp lệ để trích xuất.');
+  }
+
+  docs.forEach((doc) => {
+    const rawType = String(doc.docType ?? doc.doc_type ?? 'Khác').trim();
+    plannerState.trip.wallet.push({
+      id: createId('wal'),
+      docType: DOC_TYPES.includes(rawType) ? rawType : 'Khác',
+      title: String(doc.title ?? 'Giấy tờ chuyến đi').trim(),
+      bookingCode: String(doc.bookingCode ?? doc.booking_code ?? '').trim(),
+      provider: String(doc.provider ?? '').trim(),
+      dateTime: String(doc.dateTime ?? doc.date_time ?? '').trim(),
+      locationOrRoute: String(doc.locationOrRoute ?? doc.location_or_route ?? '').trim(),
+      notes: String(doc.notes ?? doc.note ?? '').trim(),
+    });
+  });
+
+  plannerState.extractInputText = '';
+  plannerState.walletJsonInput = '';
+  plannerState.showManualWalletMode = false;
+  plannerState.isDirty = true;
+  setNotice(
+    'success',
+    `Đã trích xuất và nạp ${docs.length} mục vào Ví giấy tờ từ ${sourceLabel}. Bạn có thể bấm "Sửa" để tinh chỉnh hoặc "Lưu lên Sheet" để đồng bộ.`
+  );
+}
+
+async function handleExtractWalletViaApi() {
+  if (plannerState.isExtractingDoc) {
+    return;
+  }
+
+  const rawText = plannerState.extractInputText.trim();
+  if (rawText.length < 10) {
+    setNotice(
+      'error',
+      'Vui lòng dán nội dung vé máy bay hoặc xác nhận đặt phòng khách sạn (ít nhất 10 ký tự) trước khi trích xuất.'
+    );
+    return;
+  }
+
+  plannerState.isExtractingDoc = true;
+  plannerState.notice = null;
+  renderPlanner();
+
+  try {
+    const response = await fetch('/api/gemini/extract-document', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        rawText,
+        destinationName: plannerState.trip.destinationName,
+        startDate: plannerState.trip.startDate,
+        endDate: plannerState.trip.endDate || plannerState.trip.startDate,
+      }),
+    });
+
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(payload.error || 'Không thể trích xuất giấy tờ tự động lúc này.');
+    }
+
+    plannerState.isExtractingDoc = false;
+    appendExtractedWalletDocs(payload.documents, 'Google Gemini');
+  } catch (err) {
+    plannerState.isExtractingDoc = false;
+    plannerState.showManualWalletMode = true;
+    setNotice(
+      'error',
+      `${err.message || 'Không thể trích xuất giấy tờ tự động.'} Bạn có thể dùng chế độ sao chép prompt thủ công đã mở ngay bên dưới.`
+    );
+  }
+}
+
 function handleImportWalletJson() {
   try {
     const parsed = parseGeminiJsonResponse(plannerState.walletJsonInput);
@@ -1502,27 +1971,7 @@ function handleImportWalletJson() {
       throw new Error('Chưa tìm thấy danh sách documents hợp lệ trong khối JSON bạn dán.');
     }
 
-    docs.forEach((doc) => {
-      const rawType = String(doc.docType ?? doc.doc_type ?? 'Khác').trim();
-      plannerState.trip.wallet.push({
-        id: createId('wal'),
-        docType: DOC_TYPES.includes(rawType) ? rawType : 'Khác',
-        title: String(doc.title ?? 'Giấy tờ chuyến đi').trim(),
-        bookingCode: String(doc.bookingCode ?? doc.booking_code ?? '').trim(),
-        provider: String(doc.provider ?? '').trim(),
-        dateTime: String(doc.dateTime ?? doc.date_time ?? '').trim(),
-        locationOrRoute: String(doc.locationOrRoute ?? doc.location_or_route ?? '').trim(),
-        notes: String(doc.notes ?? doc.note ?? '').trim(),
-      });
-    });
-
-    plannerState.extractInputText = '';
-    plannerState.walletJsonInput = '';
-    plannerState.isDirty = true;
-    setNotice(
-      'success',
-      `Đã nạp ${docs.length} mục vào Ví giấy tờ. Bạn có thể bấm "Sửa" để tinh chỉnh hoặc "Lưu lên Sheet" để đồng bộ.`
-    );
+    appendExtractedWalletDocs(docs, 'Gemini Web');
   } catch (err) {
     setNotice('error', err.message || 'Không thể đọc JSON Ví giấy tờ từ Gemini.');
   }
@@ -1536,7 +1985,7 @@ function promptCreateSpreadsheet() {
       'Ứng dụng sẽ tạo một file bảng tính chung trong tài khoản Google của bạn để lưu toàn bộ kế hoạch các chuyến đi.',
     details: [
       `Tên file: ${DEFAULT_SHEET_TITLE}`,
-      'Gồm 5 tab chuẩn hóa: Trips, Wallet, Itinerary, Places, Handbook',
+      `Gồm ${TAB_NAMES.length} tab chuẩn hóa: ${TAB_NAMES.join(', ')}`,
       'Bạn có thể mở trực tiếp trên Google Sheets để chỉnh sửa và đồng bộ lại vào ứng dụng bất cứ lúc nào.',
     ],
     confirmLabel: 'Xác nhận tạo Google Sheet',
@@ -1560,7 +2009,7 @@ function promptSaveToSheet() {
   const details = [
     `File đích: ${plannerState.sheet.title}`,
     `Chuyến đi: ${trip.title} (Mã: ${trip.tripId})`,
-    `Dữ liệu cập nhật: Ví giấy tờ (${trip.wallet.length} mục) · Lịch trình (${trip.itinerary.length} mốc) · Địa điểm (${trip.places.length} điểm) · Cẩm nang (${trip.handbook.length} mục)`,
+    `Dữ liệu cập nhật: Ví giấy tờ (${trip.wallet.length} mục) · Lịch trình (${trip.itinerary.length} mốc) · Chi phí (${(trip.costs || []).length} khoản) · Địa điểm (${trip.places.length} điểm) · Cẩm nang (${trip.handbook.length} mục)`,
     'Các chuyến đi khác đã lưu trong cùng file Sheet sẽ được giữ nguyên.',
   ];
   if (missingTabs.length > 0) {
@@ -1620,10 +2069,10 @@ function promptDeleteCurrentTripFromSheet() {
   plannerState.confirmModal = {
     title: 'Xóa chuyến đi này khỏi Google Sheet?',
     description:
-      'Toàn bộ dòng dữ liệu thuộc chuyến đi này trên cả 5 tab của file Google Sheet sẽ bị xóa vĩnh viễn.',
+      `Toàn bộ dòng dữ liệu thuộc chuyến đi này trên cả ${TAB_NAMES.length} tab của file Google Sheet sẽ bị xóa vĩnh viễn.`,
     details: [
       `Chuyến đi: ${trip.title} (Mã: ${trip.tripId})`,
-      `Phạm vi xóa: ${trip.wallet.length} giấy tờ · ${trip.itinerary.length} mốc lịch trình · ${trip.places.length} địa điểm · ${trip.handbook.length} mục cẩm nang`,
+      `Phạm vi xóa: ${trip.wallet.length} giấy tờ · ${trip.itinerary.length} mốc lịch trình · ${(trip.costs || []).length} khoản chi · ${trip.places.length} địa điểm · ${trip.handbook.length} mục cẩm nang`,
     ],
     confirmLabel: 'Xác nhận xóa khỏi Sheet',
     danger: true,
@@ -1682,6 +2131,25 @@ function openItemEditor(tab, itemId = null) {
           bestTime: '08:00 – 10:00 (ít đông)',
           description: '',
         };
+  } else if (tab === 'costs') {
+    const existing = itemId ? (plannerState.trip.costs || []).find((x) => x.id === itemId) : null;
+    draft = existing
+      ? {
+          ...existing,
+          amountInput: existing.amountVnd > 0 ? VND_FORMATTER.format(existing.amountVnd) : '',
+        }
+      : {
+          id: createId('cst'),
+          category:
+            plannerState.costFilter !== 'all' && COST_CATEGORIES.includes(plannerState.costFilter)
+              ? plannerState.costFilter
+              : 'Vé máy bay',
+          title: '',
+          amountVnd: 0,
+          amountInput: '',
+          pricingBasis: 'per_person',
+          notes: '',
+        };
   } else {
     const existing = itemId ? plannerState.trip.handbook.find((x) => x.id === itemId) : null;
     draft = existing
@@ -1707,6 +2175,9 @@ function saveItemEditor() {
   const ed = plannerState.editor;
   if (!ed) return;
 
+  if (ed.tab === 'costs' && !Array.isArray(plannerState.trip.costs)) {
+    plannerState.trip.costs = [];
+  }
   const list = plannerState.trip[ed.tab];
   if (!Array.isArray(list)) return;
 
@@ -1726,10 +2197,23 @@ function saveItemEditor() {
     setNotice('error', 'Vui lòng nhập tiêu đề mục cẩm nang.');
     return;
   }
+  if (ed.tab === 'costs' && !ed.draft.title.trim()) {
+    setNotice('error', 'Vui lòng nhập tên khoản chi phí.');
+    return;
+  }
 
   const normalized = { ...ed.draft };
   if (ed.tab === 'itinerary') {
     normalized.dayNumber = Math.max(1, Number.parseInt(normalized.dayNumber, 10) || 1);
+  }
+  if (ed.tab === 'costs') {
+    const rawAmt = normalized.amountInput !== undefined ? normalized.amountInput : normalized.amountVnd;
+    normalized.amountVnd = parseVndAmount(rawAmt);
+    normalized.category = normalizeCostCategory(normalized.category);
+    normalized.pricingBasis = normalizePricingBasis(normalized.pricingBasis);
+    normalized.title = String(normalized.title || '').trim();
+    normalized.notes = String(normalized.notes || '').trim();
+    delete normalized.amountInput;
   }
 
   if (ed.mode === 'edit') {
@@ -2073,57 +2557,87 @@ function renderSetupFormHtml() {
         </div>
       </div>
 
-      <div class="tp-gemini-steps">
-        <div class="tp-step-block">
-          <div class="tp-step-head">
-            <span class="tp-step-title">Bước 1. Sao chép prompt chuẩn & gửi sang Google Gemini</span>
-            <button type="button" data-planner-action="toggle-plan-prompt-preview" class="tp-text-btn">
-              ${plannerState.showPlanPromptPreview ? 'Ẩn prompt' : 'Xem trước prompt'}
-            </button>
-          </div>
-          <div class="tp-step-actions">
-            <button type="button" data-planner-action="copy-plan-prompt" class="tp-btn-primary">
-              ${plannerState.planPromptCopied ? 'Đã sao chép prompt ✓' : 'Sao chép prompt cho Gemini'}
-            </button>
-            <a
-              href="https://gemini.google.com/app"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="tp-btn-secondary"
-            >
-              Mở Google Gemini ↗
-            </a>
-          </div>
-          ${
-            plannerState.showPlanPromptPreview
-              ? `<textarea readonly rows="5" class="tp-textarea tp-prompt-preview" aria-label="Xem trước prompt cho Gemini">${escapeHtml(
-                  buildTripPlanPrompt(trip)
-                )}</textarea>`
-              : ''
-          }
+      <div class="tp-hybrid-actions">
+        <div class="tp-hybrid-primary-row">
+          <button
+            type="button"
+            data-planner-action="generate-plan-api"
+            class="tp-btn-dark"
+            ${plannerState.isGeneratingPlan ? 'disabled' : ''}
+          >
+            ${plannerState.isGeneratingPlan ? 'Đang tạo kế hoạch với Gemini...' : 'Tạo tự động bằng Gemini'}
+          </button>
+          <button
+            type="button"
+            data-planner-action="toggle-manual-plan-mode"
+            class="tp-btn-secondary"
+            aria-expanded="${plannerState.showManualPlanMode ? 'true' : 'false'}"
+          >
+            ${plannerState.showManualPlanMode ? 'Ẩn chế độ thủ công ▴' : 'Dùng Gemini Web thủ công ▾'}
+          </button>
         </div>
-
-        <div class="tp-step-block">
-          <label for="tp-plan-json-input" class="tp-step-title">Bước 2. Dán kết quả JSON từ Gemini vào đây để tự động điền kế hoạch</label>
-          <textarea
-            id="tp-plan-json-input"
-            rows="4"
-            data-planner-input="plan-json"
-            placeholder="Dán nguyên câu trả lời (khối JSON) từ Gemini vào đây — Ví giấy tờ hiện có sẽ luôn được giữ nguyên..."
-            class="tp-textarea tp-mono"
-          >${escapeHtml(plannerState.planJsonInput)}</textarea>
-          <div class="tp-step-actions">
-            <button type="button" data-planner-action="import-plan-json" class="tp-btn-dark">
-              Nạp Lịch trình, Địa điểm & Cẩm nang
-            </button>
-            ${
-              plannerState.planJsonInput
-                ? `<button type="button" data-planner-action="clear-plan-json" class="tp-text-btn">Xóa ô dán</button>`
-                : ''
-            }
-          </div>
-        </div>
+        <p class="tp-hybrid-hint">
+          Tự động điền Lịch trình, Chi phí dự kiến, Địa điểm & Cẩm nang ngay trong ứng dụng (Ví giấy tờ được giữ nguyên). Nếu hết hạn mức miễn phí, bạn có thể mở chế độ sao chép prompt thủ công dự phòng.
+        </p>
       </div>
+
+      ${
+        plannerState.showManualPlanMode
+          ? `
+            <div class="tp-gemini-steps">
+              <div class="tp-step-block">
+                <div class="tp-step-head">
+                  <span class="tp-step-title">Bước 1. Sao chép prompt chuẩn & gửi sang Google Gemini Web</span>
+                  <button type="button" data-planner-action="toggle-plan-prompt-preview" class="tp-text-btn">
+                    ${plannerState.showPlanPromptPreview ? 'Ẩn prompt' : 'Xem trước prompt'}
+                  </button>
+                </div>
+                <div class="tp-step-actions">
+                  <button type="button" data-planner-action="copy-plan-prompt" class="tp-btn-primary">
+                    ${plannerState.planPromptCopied ? 'Đã sao chép prompt ✓' : 'Sao chép prompt cho Gemini'}
+                  </button>
+                  <a
+                    href="https://gemini.google.com/app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="tp-btn-secondary"
+                  >
+                    Mở Google Gemini ↗
+                  </a>
+                </div>
+                ${
+                  plannerState.showPlanPromptPreview
+                    ? `<textarea readonly rows="5" class="tp-textarea tp-prompt-preview" aria-label="Xem trước prompt cho Gemini">${escapeHtml(
+                        buildTripPlanPrompt(trip)
+                      )}</textarea>`
+                    : ''
+                }
+              </div>
+
+              <div class="tp-step-block">
+                <label for="tp-plan-json-input" class="tp-step-title">Bước 2. Dán kết quả JSON từ Gemini vào đây để tự động điền kế hoạch</label>
+                <textarea
+                  id="tp-plan-json-input"
+                  rows="4"
+                  data-planner-input="plan-json"
+                  placeholder="Dán nguyên câu trả lời (khối JSON) từ Gemini vào đây — Ví giấy tờ hiện có sẽ luôn được giữ nguyên..."
+                  class="tp-textarea tp-mono"
+                >${escapeHtml(plannerState.planJsonInput)}</textarea>
+                <div class="tp-step-actions">
+                  <button type="button" data-planner-action="import-plan-json" class="tp-btn-dark">
+                    Nạp Lịch trình, Chi phí, Địa điểm & Cẩm nang
+                  </button>
+                  ${
+                    plannerState.planJsonInput
+                      ? `<button type="button" data-planner-action="clear-plan-json" class="tp-text-btn">Xóa ô dán</button>`
+                      : ''
+                  }
+                </div>
+              </div>
+            </div>
+          `
+          : ''
+      }
     </section>
   `;
 }
@@ -2271,6 +2785,44 @@ function renderItemEditorHtml(tab) {
     `;
   }
 
+  if (tab === 'costs') {
+    return `
+      <div class="tp-inline-editor">
+        <p class="tp-editor-title">${heading} · Chi phí dự kiến</p>
+        <div class="tp-form-grid">
+          <div class="tp-field">
+            <label class="tp-label">Nhóm chi phí</label>
+            <select data-editor-field="category" class="tp-select">
+              ${COST_CATEGORIES.map((c) => `<option value="${escapeHtml(c)}" ${d.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="tp-field">
+            <label class="tp-label">Đơn vị tính</label>
+            <select data-editor-field="pricingBasis" class="tp-select">
+              ${COST_BASIS_OPTIONS.map((opt) => `<option value="${opt.value}" ${d.pricingBasis === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="tp-field tp-field-span-2">
+            <label class="tp-label">Tên khoản chi</label>
+            <input type="text" value="${escapeHtml(d.title)}" data-editor-field="title" placeholder="VD: Vé máy bay khứ hồi SGN – NRT, Khách sạn 4 đêm..." class="tp-input" />
+          </div>
+          <div class="tp-field">
+            <label class="tp-label">Số tiền dự kiến (VND)</label>
+            <input type="text" inputmode="numeric" value="${escapeHtml(d.amountInput ?? (d.amountVnd || ''))}" data-editor-field="amountInput" placeholder="VD: 4.500.000 hoặc 4,5 triệu" class="tp-input tp-mono" />
+          </div>
+          <div class="tp-field">
+            <label class="tp-label">Ghi chú tính toán</label>
+            <input type="text" value="${escapeHtml(d.notes)}" data-editor-field="notes" placeholder="VD: 1 phòng đôi × 4 đêm, gồm ăn sáng" class="tp-input" />
+          </div>
+        </div>
+        <div class="tp-editor-actions">
+          <button type="button" data-planner-action="cancel-editor" class="tp-btn-secondary">Hủy</button>
+          <button type="button" data-planner-action="save-editor" class="tp-btn-primary">Lưu khoản chi</button>
+        </div>
+      </div>
+    `;
+  }
+
   return `
     <div class="tp-inline-editor">
       <p class="tp-editor-title">${heading} · Cẩm nang điểm đến</p>
@@ -2305,46 +2857,70 @@ function renderWalletTabHtml() {
       <div class="tp-extract-box">
         <div class="tp-extract-head">
           <div>
-            <h4 class="tp-sub-heading">Trích xuất Ví giấy tờ bằng Google Gemini (không cần API key)</h4>
-            <p class="tp-panel-sub">Dán nội dung vé máy bay hoặc xác nhận khách sạn → sao chép prompt sang Gemini → dán kết quả JSON trở lại để tự tạo thẻ giấy tờ.</p>
+            <h4 class="tp-sub-heading">Trích xuất Ví giấy tờ bằng Google Gemini</h4>
+            <p class="tp-panel-sub">Dán nội dung vé máy bay hoặc xác nhận khách sạn để tự động tách mã đặt chỗ, giờ bay và địa chỉ — hoặc chuyển sang chế độ sao chép prompt dự phòng.</p>
           </div>
         </div>
         <textarea
           rows="3"
           data-planner-input="extract-text"
-          placeholder="Bước 1: Dán email xác nhận vé máy bay / booking khách sạn vào đây (VD: Vietnam Airlines VN300, PNR K8M9P2, SGN → NRT...)"
+          placeholder="Dán email xác nhận vé máy bay / booking khách sạn vào đây (VD: Vietnam Airlines VN300, PNR K8M9P2, SGN → NRT...)"
           class="tp-textarea"
         >${escapeHtml(plannerState.extractInputText)}</textarea>
         <div class="tp-extract-actions">
-          <button type="button" data-planner-action="copy-wallet-prompt" class="tp-btn-primary">
-            ${plannerState.walletPromptCopied ? 'Đã sao chép prompt ✓' : '1. Sao chép prompt trích xuất'}
-          </button>
-          <a
-            href="https://gemini.google.com/app"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="tp-btn-secondary"
+          <button
+            type="button"
+            data-planner-action="extract-wallet-api"
+            class="tp-btn-dark"
+            ${plannerState.isExtractingDoc ? 'disabled' : ''}
           >
-            Mở Gemini ↗
-          </a>
+            ${plannerState.isExtractingDoc ? 'Đang trích xuất giấy tờ...' : 'Trích xuất tự động bằng Gemini'}
+          </button>
           <button type="button" data-planner-action="open-editor" data-tab="wallet" class="tp-btn-secondary">
             + Nhập tay giấy tờ
           </button>
+          <button
+            type="button"
+            data-planner-action="toggle-manual-wallet-mode"
+            class="tp-text-btn"
+            aria-expanded="${plannerState.showManualWalletMode ? 'true' : 'false'}"
+          >
+            ${plannerState.showManualWalletMode ? 'Ẩn chế độ thủ công ▴' : 'Dùng Gemini Web thủ công ▾'}
+          </button>
         </div>
 
-        <div class="tp-wallet-import-row">
-          <textarea
-            rows="2"
-            data-planner-input="wallet-json"
-            placeholder="Bước 2: Dán khối JSON kết quả từ Gemini vào đây..."
-            class="tp-textarea tp-mono"
-          >${escapeHtml(plannerState.walletJsonInput)}</textarea>
-          <div class="tp-extract-actions">
-            <button type="button" data-planner-action="import-wallet-json" class="tp-btn-dark">
-              2. Nạp vào Ví giấy tờ
-            </button>
-          </div>
-        </div>
+        ${
+          plannerState.showManualWalletMode
+            ? `
+              <div class="tp-wallet-import-row">
+                <div class="tp-extract-actions">
+                  <button type="button" data-planner-action="copy-wallet-prompt" class="tp-btn-primary">
+                    ${plannerState.walletPromptCopied ? 'Đã sao chép prompt ✓' : '1. Sao chép prompt trích xuất'}
+                  </button>
+                  <a
+                    href="https://gemini.google.com/app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="tp-btn-secondary"
+                  >
+                    Mở Gemini ↗
+                  </a>
+                </div>
+                <textarea
+                  rows="2"
+                  data-planner-input="wallet-json"
+                  placeholder="Bước 2: Dán khối JSON kết quả từ Gemini Web vào đây..."
+                  class="tp-textarea tp-mono"
+                >${escapeHtml(plannerState.walletJsonInput)}</textarea>
+                <div class="tp-extract-actions">
+                  <button type="button" data-planner-action="import-wallet-json" class="tp-btn-dark">
+                    2. Nạp vào Ví giấy tờ
+                  </button>
+                </div>
+              </div>
+            `
+            : ''
+        }
       </div>
 
       ${renderItemEditorHtml('wallet')}
@@ -2449,10 +3025,15 @@ function renderItineraryTabHtml() {
           ? `
             <div class="tp-empty">
               <p class="tp-empty-title">Chưa có lịch trình chi tiết</p>
-              <p class="tp-empty-sub">Sao chép prompt ở mục phía trên sang Google Gemini rồi dán kết quả JSON vào ứng dụng để tự điền Lịch trình, Địa điểm và Cẩm nang.</p>
-              <button type="button" data-planner-action="focus-plan-setup" class="tp-btn-primary">
-                Sao chép prompt cho Gemini
-              </button>
+              <p class="tp-empty-sub">Bấm tạo tự động để Google Gemini lên trọn gói Lịch trình, Chi phí dự kiến, Địa điểm và Cẩm nang ngay trong ứng dụng.</p>
+              <div class="tp-empty-actions">
+                <button type="button" data-planner-action="generate-plan-api" class="tp-btn-dark" ${plannerState.isGeneratingPlan ? 'disabled' : ''}>
+                  Tạo tự động bằng Gemini
+                </button>
+                <button type="button" data-planner-action="focus-plan-setup" class="tp-btn-secondary">
+                  Dùng prompt thủ công
+                </button>
+              </div>
             </div>
           `
           : `
@@ -2489,6 +3070,225 @@ function renderItineraryTabHtml() {
                   `
                 )
                 .join('')}
+            </div>
+          `
+      }
+    </div>
+  `;
+}
+
+function renderCostsTabHtml() {
+  if (plannerState.isGeneratingPlan) {
+    return renderLoadingSkeletonHtml('Google Gemini đang tổng hợp dự toán chi phí chuyến đi...');
+  }
+
+  const trip = plannerState.trip;
+  const rawCosts = Array.isArray(trip.costs) ? trip.costs : [];
+  const headcount = getEffectiveTravelerCount();
+  const summary = computeCostSummary(rawCosts, headcount);
+
+  const activeCategories = COST_CATEGORIES.filter((cat) =>
+    summary.enrichedItems.some((item) => item.category === cat)
+  );
+  const currentFilter =
+    plannerState.costFilter === 'all' || activeCategories.includes(plannerState.costFilter)
+      ? plannerState.costFilter
+      : 'all';
+  const visibleItems =
+    currentFilter === 'all'
+      ? summary.enrichedItems
+      : summary.enrichedItems.filter((item) => item.category === currentFilter);
+
+  const visibleGroupTotal = visibleItems.reduce((sum, item) => sum + item.groupTotal, 0);
+  const visiblePerPersonTotal = Math.round(visibleGroupTotal / summary.travelerCount);
+  const itineraryHasCosts = (trip.itinerary || []).some((it) => parseVndAmount(it.estimatedCost) > 0);
+
+  return `
+    <div class="tp-tab-section">
+      <!-- 2 KPI Tổng hợp trọng tâm: Tổng cả đoàn & Bình quân mỗi người -->
+      <div class="tp-cost-summary" aria-label="Tổng hợp chi phí dự kiến">
+        <div class="tp-cost-card tp-cost-card-dark">
+          <span class="tp-cost-card-label">Tổng dự kiến cả đoàn</span>
+          <strong class="tp-cost-card-value">${escapeHtml(formatVnd(summary.grandTotal))}</strong>
+          <span class="tp-cost-card-sub">
+            ${escapeHtml(`${rawCosts.length} khoản chi · ${trip.budgetLevel || 'Cân bằng'}`)}
+          </span>
+        </div>
+
+        <div class="tp-cost-card">
+          <div class="tp-cost-card-top">
+            <span class="tp-cost-card-label">Bình quân mỗi người</span>
+            <div class="tp-headcount-stepper" role="group" aria-label="Điều chỉnh số người tính chi phí">
+              <button
+                type="button"
+                data-planner-action="step-cost-headcount"
+                data-delta="-1"
+                class="tp-stepper-btn"
+                aria-label="Giảm 1 người"
+                ${headcount <= 1 ? 'disabled' : ''}
+              >−</button>
+              <span class="tp-stepper-val">${headcount} người</span>
+              <button
+                type="button"
+                data-planner-action="step-cost-headcount"
+                data-delta="1"
+                class="tp-stepper-btn"
+                aria-label="Tăng 1 người"
+                ${headcount >= 20 ? 'disabled' : ''}
+              >+</button>
+            </div>
+          </div>
+          <strong class="tp-cost-card-value">${escapeHtml(formatVnd(summary.perPersonTotal))}</strong>
+          <span class="tp-cost-card-sub">Tự quy đổi theo khoản riêng & dùng chung</span>
+        </div>
+      </div>
+
+      ${
+        summary.grandTotal > 0
+          ? `
+            <!-- Dải phân bổ tỷ trọng theo 6 nhóm chi phí -->
+            <div class="tp-cost-breakdown" aria-label="Phân bổ chi phí theo nhóm">
+              <div class="tp-cost-bar" role="presentation">
+                ${summary.byCategory
+                  .filter((c) => c.groupTotal > 0)
+                  .map((c) => {
+                    const widthPct = Math.max(2, (c.groupTotal / summary.grandTotal) * 100);
+                    return `<span class="tp-cost-bar-seg" style="width:${widthPct.toFixed(2)}%;background:${c.color};" title="${escapeHtml(`${c.category}: ${formatVnd(c.groupTotal)} (${c.sharePct}%)`)}"></span>`;
+                  })
+                  .join('')}
+              </div>
+              <div class="tp-cost-cat-grid">
+                ${summary.byCategory
+                  .map(
+                    (c) => `
+                      <div class="tp-cost-cat-row">
+                        <span class="tp-cost-cat-name">
+                          <span class="tp-cost-swatch" style="background:${c.color};" aria-hidden="true"></span>
+                          <span>${escapeHtml(c.category)}</span>
+                        </span>
+                        <span class="tp-cost-cat-val">
+                          <span>${escapeHtml(formatVnd(c.groupTotal))}</span>
+                          <span class="tp-cost-cat-pct">${c.sharePct}%</span>
+                        </span>
+                      </div>
+                    `
+                  )
+                  .join('')}
+              </div>
+            </div>
+          `
+          : ''
+      }
+
+      <!-- Thanh lọc nhóm & nút thêm khoản chi -->
+      <div class="tp-section-toolbar">
+        <div class="tp-filter-bar" role="group" aria-label="Lọc theo nhóm chi phí">
+          <button
+            type="button"
+            data-planner-action="set-cost-filter"
+            data-filter="all"
+            class="tp-filter-btn ${currentFilter === 'all' ? 'is-active' : ''}"
+          >Tất cả (${rawCosts.length})</button>
+          ${activeCategories
+            .map(
+              (cat) => `
+                <button
+                  type="button"
+                  data-planner-action="set-cost-filter"
+                  data-filter="${escapeHtml(cat)}"
+                  class="tp-filter-btn ${currentFilter === cat ? 'is-active' : ''}"
+                >${escapeHtml(cat)}</button>
+              `
+            )
+            .join('')}
+        </div>
+        <div class="tp-cost-toolbar-actions">
+          ${
+            rawCosts.length === 0 && itineraryHasCosts
+              ? `
+                <button type="button" data-planner-action="import-costs-from-itinerary" class="tp-btn-secondary">
+                  Gom từ Lịch trình
+                </button>
+              `
+              : ''
+          }
+          <button type="button" data-planner-action="open-editor" data-tab="costs" class="tp-btn-secondary">
+            + Thêm khoản chi
+          </button>
+        </div>
+      </div>
+
+      ${renderItemEditorHtml('costs')}
+
+      ${
+        visibleItems.length === 0
+          ? `
+            <div class="tp-empty">
+              <p class="tp-empty-title">Chưa có bảng chi phí dự kiến</p>
+              <p class="tp-empty-sub">
+                Tạo tự động bằng Google Gemini để dự toán trọn gói vé máy bay, lưu trú, ăn uống, di chuyển và tham quan theo đúng số người và mức ngân sách.
+              </p>
+              <div class="tp-empty-actions">
+                <button type="button" data-planner-action="generate-plan-api" class="tp-btn-dark" ${plannerState.isGeneratingPlan ? 'disabled' : ''}>
+                  Tạo tự động bằng Gemini
+                </button>
+                ${
+                  itineraryHasCosts
+                    ? `
+                      <button type="button" data-planner-action="import-costs-from-itinerary" class="tp-btn-secondary">
+                        Gom chi phí từ Lịch trình
+                      </button>
+                    `
+                    : ''
+                }
+                <button type="button" data-planner-action="open-editor" data-tab="costs" class="tp-btn-secondary">
+                  + Thêm khoản chi đầu tiên
+                </button>
+              </div>
+            </div>
+          `
+          : `
+            <div class="tp-list">
+              ${visibleItems
+                .map((item) => {
+                  const basisLabel = item.pricingBasis === 'per_group' ? 'Cả đoàn / Dùng chung' : 'Theo người';
+                  const subCalc =
+                    item.pricingBasis === 'per_group'
+                      ? `${formatVnd(item.perPersonAmount)} / người`
+                      : headcount > 1
+                      ? `${headcount} × ${formatVnd(item.amountVnd)}`
+                      : '1 người';
+                  return `
+                    <article class="tp-item-row tp-cost-row">
+                      <div class="tp-item-main">
+                        <p class="tp-item-meta">${escapeHtml(`${item.category} · ${basisLabel}`)}</p>
+                        <h4 class="tp-item-title">${escapeHtml(item.title)}</h4>
+                        ${item.notes ? `<p class="tp-item-note">${escapeHtml(item.notes)}</p>` : ''}
+                      </div>
+                      <div class="tp-cost-aside">
+                        <div class="tp-cost-amounts">
+                          <span class="tp-cost-amount-main">${escapeHtml(formatVnd(item.groupTotal))}</span>
+                          <span class="tp-cost-amount-sub">${escapeHtml(subCalc)}</span>
+                        </div>
+                        <div class="tp-row-actions">
+                          <button type="button" data-planner-action="edit-item" data-tab="costs" data-item-id="${escapeHtml(item.id)}" class="tp-text-btn">Sửa</button>
+                          <button type="button" data-planner-action="delete-item" data-tab="costs" data-item-id="${escapeHtml(item.id)}" class="tp-text-btn tp-text-danger">Xóa</button>
+                        </div>
+                      </div>
+                    </article>
+                  `;
+                })
+                .join('')}
+            </div>
+
+            <div class="tp-cost-footer" aria-label="Dòng tổng kết chi phí">
+              <span class="tp-cost-footer-label">
+                ${escapeHtml(currentFilter === 'all' ? `Tổng cộng (${visibleItems.length} khoản · ${headcount} người)` : `Tổng nhóm "${currentFilter}" (${visibleItems.length} khoản)`)}
+              </span>
+              <div class="tp-cost-footer-values">
+                <strong>${escapeHtml(formatVnd(visibleGroupTotal))}</strong>
+                <span>${escapeHtml(`≈ ${formatVnd(visiblePerPersonTotal)} / người`)}</span>
+              </div>
             </div>
           `
       }
@@ -2655,7 +3455,19 @@ function renderConfirmModalHtml() {
   `;
 }
 
+function syncHeaderTripCount() {
+  const badge = document.getElementById('header-trip-count');
+  if (!badge) {
+    return;
+  }
+  const count = plannerState.savedTrips.length;
+  badge.textContent = String(count);
+  badge.hidden = count === 0;
+}
+
 function renderPlanner() {
+  syncHeaderTripCount();
+
   const root = document.getElementById('trip-planner-root');
   if (!root) {
     return;
@@ -2678,6 +3490,7 @@ function renderPlanner() {
   const tabs = [
     { id: 'wallet', label: `Ví giấy tờ (${trip.wallet.length})` },
     { id: 'itinerary', label: `Lịch trình (${trip.itinerary.length})` },
+    { id: 'costs', label: `Chi phí (${(trip.costs || []).length})` },
     { id: 'places', label: `Địa điểm (${trip.places.length})` },
     { id: 'handbook', label: `Cẩm nang (${trip.handbook.length})` },
   ];
@@ -2687,6 +3500,8 @@ function renderPlanner() {
     tabContentHtml = renderWalletTabHtml();
   } else if (plannerState.activeTab === 'itinerary') {
     tabContentHtml = renderItineraryTabHtml();
+  } else if (plannerState.activeTab === 'costs') {
+    tabContentHtml = renderCostsTabHtml();
   } else if (plannerState.activeTab === 'places') {
     tabContentHtml = renderPlacesTabHtml();
   } else {
@@ -2815,6 +3630,8 @@ function openPlanner(context = {}) {
   plannerState.isOpen = true;
   plannerState.editor = null;
   plannerState.notice = null;
+  plannerState.costFilter = 'all';
+  plannerState.costHeadcount = null;
   document.body.classList.add('flight-drawer-open');
   renderPlanner();
   initFirebaseAuth();
@@ -2910,6 +3727,15 @@ function setupEventListeners() {
         renderPlanner();
         break;
       }
+      case 'generate-plan-api': {
+        handleGeneratePlanViaApi();
+        break;
+      }
+      case 'toggle-manual-plan-mode': {
+        plannerState.showManualPlanMode = !plannerState.showManualPlanMode;
+        renderPlanner();
+        break;
+      }
       case 'copy-plan-prompt': {
         handleCopyPlanPrompt();
         break;
@@ -2930,7 +3756,17 @@ function setupEventListeners() {
       }
       case 'focus-plan-setup': {
         plannerState.showSetupForm = true;
+        plannerState.showManualPlanMode = true;
         handleCopyPlanPrompt();
+        break;
+      }
+      case 'extract-wallet-api': {
+        handleExtractWalletViaApi();
+        break;
+      }
+      case 'toggle-manual-wallet-mode': {
+        plannerState.showManualWalletMode = !plannerState.showManualWalletMode;
+        renderPlanner();
         break;
       }
       case 'copy-wallet-prompt': {
@@ -2953,6 +3789,23 @@ function setupEventListeners() {
       case 'set-place-filter': {
         plannerState.placeFilter = target.getAttribute('data-filter') || 'all';
         renderPlanner();
+        break;
+      }
+      case 'set-cost-filter': {
+        plannerState.costFilter = target.getAttribute('data-filter') || 'all';
+        renderPlanner();
+        break;
+      }
+      case 'step-cost-headcount': {
+        const delta = Number.parseInt(target.getAttribute('data-delta'), 10) || 0;
+        const current = getEffectiveTravelerCount();
+        const next = Math.min(20, Math.max(1, current + delta));
+        plannerState.costHeadcount = next;
+        renderPlanner();
+        break;
+      }
+      case 'import-costs-from-itinerary': {
+        handleImportCostsFromItinerary();
         break;
       }
       case 'open-editor': {
@@ -3049,6 +3902,8 @@ function setupEventListeners() {
         plannerState.isDirty = false;
         plannerState.showSetupForm = true;
         plannerState.editor = null;
+        plannerState.costFilter = 'all';
+        plannerState.costHeadcount = null;
         renderPlanner();
       } else {
         const found = plannerState.savedTrips.find((t) => t.tripId === val);
@@ -3057,6 +3912,8 @@ function setupEventListeners() {
           plannerState.isDirty = false;
           plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
           plannerState.editor = null;
+          plannerState.costFilter = 'all';
+          plannerState.costHeadcount = null;
           renderPlanner();
         }
       }
@@ -3068,6 +3925,9 @@ function setupEventListeners() {
       plannerState.trip[tripField] = el.value;
       if (tripField === 'startDate' && plannerState.trip.endDate && plannerState.trip.endDate < el.value) {
         plannerState.trip.endDate = el.value;
+      }
+      if (tripField === 'travelers') {
+        plannerState.costHeadcount = null;
       }
       plannerState.isDirty = true;
       renderPlanner();

@@ -79,8 +79,12 @@
 
     .header-inner {
       max-width: 1440px;
-      padding-top: 0.9rem;
-      padding-bottom: 0.9rem;
+      padding-top: 0.65rem;
+      padding-bottom: 0.65rem;
+    }
+
+    .header-layout {
+      min-height: 2.75rem;
     }
 
     .brand-mark {
@@ -93,31 +97,24 @@
       color: var(--ink);
     }
 
-    .header-year {
-      color: #777a72;
-    }
-
-    .brand-description {
-      color: var(--muted);
-    }
-
     .top-nav {
       position: relative;
       display: flex;
       align-items: center;
       margin-left: auto;
-      padding: 0.35rem;
+      padding: 0.3rem;
       border: 1px solid var(--line);
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.75);
+      flex-shrink: 0;
     }
 
     .top-nav::before {
       position: absolute;
-      top: 0.35rem;
-      bottom: 0.35rem;
-      left: 0.35rem;
-      width: calc((100% - 0.7rem) / 3);
+      top: 0.3rem;
+      bottom: 0.3rem;
+      left: 0.3rem;
+      width: calc((100% - 0.6rem) / 3);
       border-radius: 999px;
       background: var(--lime);
       content: "";
@@ -130,14 +127,15 @@
       position: relative;
       z-index: 1;
       display: flex;
-      min-width: 7rem;
+      min-width: 6.25rem;
       align-items: center;
       justify-content: center;
-      padding: 0.55rem 0.9rem;
+      padding: 0.5rem 0.8rem;
       border-radius: 999px;
       color: #62655d;
       font-size: 0.78rem;
       font-weight: 650;
+      white-space: nowrap;
       text-decoration: none;
       transition: color 160ms ease;
     }
@@ -150,11 +148,18 @@
       color: var(--dark);
     }
 
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-shrink: 0;
+    }
+
     #year-switcher {
       border: 1px solid var(--line);
       border-radius: 999px;
       background: white;
-      padding: 0.3rem;
+      padding: 0.28rem;
     }
 
     #year-switcher button {
@@ -165,6 +170,65 @@
       background: var(--dark) !important;
       color: var(--lime) !important;
       box-shadow: none !important;
+    }
+
+    .header-planner-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      min-height: 2.5rem;
+      padding: 0.5rem 0.95rem;
+      border: 0;
+      border-radius: 0.75rem;
+      background: var(--dark);
+      color: var(--lime);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background 150ms ease, transform 120ms ease;
+    }
+
+    .header-planner-btn:hover {
+      background: #292d22;
+    }
+
+    .header-planner-btn:active {
+      transform: translateY(1px);
+    }
+
+    .header-planner-btn:focus-visible {
+      outline: 2px solid var(--dark);
+      outline-offset: 2px;
+    }
+
+    .header-trip-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.25rem;
+      padding: 0.12rem 0.38rem;
+      border-radius: 0.375rem;
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .header-trip-count[hidden] {
+      display: none;
+    }
+
+    @media (max-width: 1120px) {
+      .top-nav a {
+        min-width: 5.5rem;
+        padding: 0.48rem 0.65rem;
+      }
     }
 
     .dashboard-main {
@@ -1769,13 +1833,35 @@
       border-top: 1px solid #edf0e7;
     }
 
+    .tp-hybrid-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-top: 0.95rem;
+      padding-top: 0.9rem;
+      border-top: 1px solid #edf0e7;
+    }
+
+    .tp-hybrid-primary-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .tp-hybrid-hint {
+      color: var(--muted);
+      font-size: 0.74rem;
+      line-height: 1.48;
+    }
+
     .tp-gemini-steps {
       display: flex;
       flex-direction: column;
       gap: 0.8rem;
-      margin-top: 0.95rem;
-      padding-top: 0.9rem;
-      border-top: 1px solid #edf0e7;
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px dashed #d7decb;
     }
 
     .tp-step-block {
@@ -2221,6 +2307,293 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* --- Tab Chi phí dự kiến --- */
+    .tp-cost-summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+
+    .tp-cost-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      padding: 0.95rem 1.05rem;
+      border: 1px solid var(--line);
+      border-radius: 0.9rem;
+      background: #fafbf7;
+    }
+
+    .tp-cost-card-dark {
+      border-color: var(--dark);
+      background: var(--dark);
+      color: #ffffff;
+    }
+
+    .tp-cost-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .tp-cost-card-label {
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 650;
+    }
+
+    .tp-cost-card-dark .tp-cost-card-label {
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .tp-cost-card-value {
+      color: var(--ink);
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .tp-cost-card-dark .tp-cost-card-value {
+      color: var(--lime);
+    }
+
+    .tp-cost-card-sub {
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 550;
+      line-height: 1.35;
+    }
+
+    .tp-cost-card-dark .tp-cost-card-sub {
+      color: rgba(255, 255, 255, 0.68);
+    }
+
+    .tp-headcount-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      padding: 0.15rem;
+      border: 1px solid var(--line);
+      border-radius: 0.6rem;
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .tp-stepper-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.75rem;
+      height: 1.75rem;
+      border: 0;
+      border-radius: 0.45rem;
+      background: transparent;
+      color: var(--ink);
+      font-size: 0.95rem;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 140ms ease;
+    }
+
+    .tp-stepper-btn:hover:not(:disabled) {
+      background: #ecefe5;
+    }
+
+    .tp-stepper-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .tp-stepper-val {
+      padding: 0 0.35rem;
+      color: var(--ink);
+      font-size: 0.74rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .tp-cost-breakdown {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      padding: 0.85rem 0.95rem;
+      border: 1px solid #ecefe6;
+      border-radius: 0.85rem;
+      background: #ffffff;
+    }
+
+    .tp-cost-bar {
+      display: flex;
+      width: 100%;
+      height: 0.5rem;
+      gap: 2px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #eff1ea;
+    }
+
+    .tp-cost-bar-seg {
+      height: 100%;
+      min-width: 4px;
+      border-radius: 2px;
+    }
+
+    .tp-cost-cat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.4rem 1.25rem;
+    }
+
+    .tp-cost-cat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.76rem;
+    }
+
+    .tp-cost-cat-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+      color: #3b4034;
+      font-weight: 600;
+    }
+
+    .tp-cost-swatch {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .tp-cost-cat-val {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.35rem;
+      color: var(--ink);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .tp-cost-cat-pct {
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    .tp-cost-toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .tp-empty-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+    }
+
+    .tp-cost-row {
+      align-items: center;
+    }
+
+    .tp-cost-aside {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.28rem;
+      flex: 0 0 auto;
+      text-align: right;
+    }
+
+    .tp-cost-amounts {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.08rem;
+    }
+
+    .tp-cost-amount-main {
+      color: var(--ink);
+      font-size: 0.92rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .tp-cost-amount-sub {
+      color: var(--muted);
+      font-size: 0.71rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .tp-cost-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.8rem 0.95rem;
+      border-radius: 0.85rem;
+      background: #f4f6ef;
+      border: 1px solid var(--line);
+    }
+
+    .tp-cost-footer-label {
+      color: #3b4034;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .tp-cost-footer-values {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.08rem;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .tp-cost-footer-values strong {
+      color: var(--ink);
+      font-size: 0.96rem;
+      font-weight: 800;
+    }
+
+    .tp-cost-footer-values span {
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    @media (max-width: 640px) {
+      .tp-cost-summary,
+      .tp-cost-cat-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .tp-cost-card-value {
+        font-size: 1.3rem;
+      }
+
+      .tp-cost-row {
+        align-items: flex-start;
+      }
+    }
+
     .tp-empty {
       display: flex;
       flex-direction: column;
@@ -2353,17 +2726,19 @@
       display: none;
     }
 
-    @media (max-width: 900px) {
+    @media (max-width: 960px) {
       #calendar-section {
-        scroll-margin-top: 11rem;
+        scroll-margin-top: 9.5rem;
       }
 
       #holiday-directory-section {
-        scroll-margin-top: 11rem;
+        scroll-margin-top: 9.5rem;
       }
 
       .header-layout {
         flex-wrap: wrap;
+        justify-content: space-between;
+        row-gap: 0.65rem;
       }
 
       #metrics-section {
@@ -2394,49 +2769,47 @@
       }
 
       .header-inner {
-        padding: 0.75rem 1rem;
+        padding: 0.65rem 1rem;
       }
 
       .header-layout {
-        gap: 0.7rem;
+        gap: 0.6rem;
       }
 
       .header-brand {
-        flex: 1 1 100%;
+        order: 1;
         min-width: 0;
-      }
-
-      .brand-copy {
-        flex: 1;
-        min-width: 0;
-      }
-
-      .brand-mark {
-        width: 2.5rem;
-        height: 2.5rem;
       }
 
       .brand-name {
         font-size: 1rem;
       }
 
-      .brand-description {
-        max-width: none;
-        font-size: 0.65rem;
-        line-height: 1.35;
-      }
-
       .top-nav {
         display: none;
       }
 
-      #year-switcher {
+      .header-actions {
+        display: contents;
+      }
+
+      .header-planner-btn {
+        order: 2;
         margin-left: auto;
+        min-height: 2.35rem;
+        padding: 0.45rem 0.78rem;
+        font-size: 0.76rem;
+      }
+
+      #year-switcher {
+        order: 3;
+        width: 100%;
+        justify-content: space-between;
         gap: 0;
       }
 
       #year-switcher button {
-        padding: 0.48rem 0.55rem;
+        padding: 0.46rem 0.55rem;
         font-size: 0.72rem;
       }
 
@@ -2744,27 +3117,31 @@
   </style>
 </head>
 <body class="app-page min-h-screen text-slate-900 font-sans antialiased">
+  <!-- [TẠM THỜI] Thanh chuyển nhanh sang bản xem trước UI/UX — sẽ gỡ bỏ sau khi duyệt -->
+  <div style="background:#171913;color:#e5e7de;font-size:12px;">
+    <div style="max-width:1440px;margin:0 auto;padding:8px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <span>Đang xem <strong>ứng dụng hiện tại</strong>.</span>
+      <a href="ui-preview.html" style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:8px;background:#ddf66b;color:#171913;font-weight:700;text-decoration:none;white-space:nowrap;">
+        Mở bản xem trước UI/UX mới →
+      </a>
+    </div>
+  </div>
   <!-- Khu vực gốc hiển thị toàn bộ ứng dụng -->
   <div id="app" class="min-h-screen ios-safe-bottom">
     <!-- Thanh tiêu đề cố định trên cùng -->
     <header class="app-header sticky top-0 z-30 border-b backdrop-blur-md ios-safe-header">
       <div class="header-inner mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="header-layout flex items-center gap-4">
-          <!-- Thương hiệu & Mô tả -->
-          <div class="header-brand flex items-center gap-3">
-            <div class="brand-mark w-11 h-11 rounded-2xl flex items-center justify-center shrink-0">
-              <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <div class="header-layout flex items-center gap-3 lg:gap-4">
+          <!-- Thương hiệu thu gọn -->
+          <div class="header-brand flex items-center gap-2.5 shrink-0">
+            <div class="brand-mark w-8 h-8 rounded-lg flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
             </div>
-            <div class="brand-copy">
-              <h1 class="brand-name text-xl sm:text-2xl font-bold tracking-tight">
-                    Lịch Né Đông <span id="header-year" class="header-year">2027</span>
-              </h1>
-              <p id="header-description" class="brand-description text-xs sm:text-sm">
-                Lịch 12 tháng đánh dấu ngày lễ quốc gia hưởng nguyên lương tại Việt Nam
-              </p>
-            </div>
+            <h1 class="brand-name text-lg font-extrabold tracking-tight whitespace-nowrap">
+              Lịch Né Đông
+            </h1>
           </div>
 
           <nav class="top-nav" aria-label="Điều hướng chính">
@@ -2773,8 +3150,24 @@
             <a href="#holiday-directory-section">Các kỳ nghỉ</a>
           </nav>
 
-          <!-- Bộ chuyển đổi năm -->
-          <div id="year-switcher" class="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl self-start md:self-auto"></div>
+          <div class="header-actions">
+            <!-- Bộ chuyển đổi năm -->
+            <div id="year-switcher" class="flex items-center gap-1 bg-slate-100 p-1.5 rounded-2xl"></div>
+
+            <!-- Nút mở Kế hoạch của tôi -->
+            <button
+              type="button"
+              data-action="open-trip-planner"
+              class="header-planner-btn"
+              aria-label="Mở kế hoạch chuyến đi của tôi"
+            >
+              <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+              <span>Kế hoạch của tôi</span>
+              <span id="header-trip-count" class="header-trip-count" hidden>0</span>
+            </button>
+          </div>
         </div>
       </div>
     </header>
@@ -5625,12 +6018,18 @@
           const months = buildYearMonths(year, holidayMap);
           const destination = getDestination(state.destinationId);
 
-          document.getElementById('header-year').textContent = String(year);
-          document.getElementById('header-description').textContent = state.destinationId === 'vn'
-            ? 'Lịch 12 tháng đánh dấu ngày lễ quốc gia tại Việt Nam'
-            : state.destinationId === 'all'
-            ? 'Mùa đẹp và ngày cao điểm tại 7 điểm đến'
-            : `Mùa đẹp và ngày cao điểm tại ${destination.name}`;
+          const headerYearEl = document.getElementById('header-year');
+          if (headerYearEl) {
+            headerYearEl.textContent = String(year);
+          }
+          const headerDescriptionEl = document.getElementById('header-description');
+          if (headerDescriptionEl) {
+            headerDescriptionEl.textContent = state.destinationId === 'vn'
+              ? 'Lịch 12 tháng đánh dấu ngày lễ quốc gia tại Việt Nam'
+              : state.destinationId === 'all'
+              ? 'Mùa đẹp và ngày cao điểm tại 7 điểm đến'
+              : `Mùa đẹp và ngày cao điểm tại ${destination.name}`;
+          }
           document.getElementById('hero-year').textContent = String(year);
           document.getElementById('overview-year').textContent = String(year);
           document.getElementById('calendar-year').textContent = String(year);

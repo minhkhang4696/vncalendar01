@@ -188,8 +188,43 @@ const PLAN_RESPONSE_SCHEMA = {
         required: ['section', 'title', 'content'],
       },
     },
+    costs: {
+      type: Type.ARRAY,
+      description:
+        'Comprehensive itemized trip cost estimates in VND covering the entire trip across 6 categories: Vé máy bay, Lưu trú, Ăn uống, Di chuyển, Tham quan & Trải nghiệm, and Visa, SIM & Khác.',
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          category: {
+            type: Type.STRING,
+            description:
+              'Must be one of: "Vé máy bay", "Lưu trú", "Ăn uống", "Di chuyển", "Tham quan & Trải nghiệm", "Visa, SIM & Khác".',
+          },
+          title: {
+            type: Type.STRING,
+            description:
+              'Clear Vietnamese line item title, e.g. "Vé máy bay khứ hồi SGN – NRT" or "Khách sạn khu Shinjuku (5 đêm)".',
+          },
+          amountVnd: {
+            type: Type.INTEGER,
+            description:
+              'Estimated cost as a non-negative integer in VND (e.g. 12500000 for 12.500.000đ).',
+          },
+          pricingBasis: {
+            type: Type.STRING,
+            description:
+              'Must be "per_person" when amountVnd is per traveler (flights, food, tickets, visa/SIM) or "per_group" when shared by the whole group (hotel room, private car).',
+          },
+          notes: {
+            type: Type.STRING,
+            description: 'Short calculation explanation, e.g. "Bay thẳng khứ hồi / người" or "1 phòng đôi × 5 đêm".',
+          },
+        },
+        required: ['category', 'title', 'amountVnd', 'pricingBasis', 'notes'],
+      },
+    },
   },
-  required: ['tripTitle', 'summary', 'itinerary', 'places', 'handbook'],
+  required: ['tripTitle', 'summary', 'itinerary', 'places', 'handbook', 'costs'],
 };
 
 const EXTRACT_DOC_SCHEMA = {
@@ -303,6 +338,7 @@ app.post('/api/gemini/plan', async (req, res) => {
     `1. Lịch trình (itinerary): Lập lịch chi tiết cho ${itineraryDayCap} ngày${totalDays > itineraryDayCap ? ` (tóm lược hợp lý cho chặng ${totalDays} ngày)` : ''}, mỗi ngày 3–4 mốc giờ thực tế, sắp xếp theo cụm địa lý gần nhau để tiết kiệm di chuyển, kèm mẹo né đông đúng khung giờ và chi phí dự kiến quy đổi sang VND.`,
     `2. Địa điểm nên đến (places): 7–9 địa điểm nổi bật (kết hợp tham quan, ẩm thực địa phương, trải nghiệm), nêu rõ khu vực và khung giờ đẹp ít đông.`,
     `3. Cẩm nang điểm đến (handbook): Đủ 6 hạng mục thiết yếu cho du khách Việt Nam đi ${destinationName} (Nhập cảnh & Visa, Tiền tệ & Thanh toán, SIM & Kết nối, Di chuyển nội địa, Thời tiết & Hành lý theo đúng mùa tháng ${startDate.slice(5, 7)}, Lưu ý văn hóa & Số khẩn cấp).`,
+    `4. Chi phí dự kiến toàn chuyến đi (costs): 8–12 khoản chi thực tế bằng số nguyên VND (amountVnd) theo đúng mức ngân sách "${budgetLevel}" và số lượng "${travelers}", bao phủ đủ 6 nhóm ("Vé máy bay", "Lưu trú", "Ăn uống", "Di chuyển", "Tham quan & Trải nghiệm", "Visa, SIM & Khác"). Ghi rõ pricingBasis là "per_person" cho khoản tính theo từng người (vé máy bay, ăn uống, vé tham quan, visa/SIM) hoặc "per_group" cho khoản dùng chung cả đoàn (phòng khách sạn, thuê xe riêng).`,
     `Giọng văn gọn gàng, thực dụng, chính xác, không sáo rỗng.`,
   ]
     .filter(Boolean)
@@ -328,6 +364,7 @@ app.post('/api/gemini/plan', async (req, res) => {
       itinerary: Array.isArray(parsed.itinerary) ? parsed.itinerary : [],
       places: Array.isArray(parsed.places) ? parsed.places : [],
       handbook: Array.isArray(parsed.handbook) ? parsed.handbook : [],
+      costs: Array.isArray(parsed.costs) ? parsed.costs : [],
     });
   } catch (err) {
     console.error('Gemini plan generation failed:', err);

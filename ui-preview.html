@@ -1,0 +1,2441 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Bản Xem Trước UI/UX — Lịch Né Đông</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --canvas: #f2f3ee;
+      --surface: #ffffff;
+      --surface-subtle: #f7f8f3;
+      --ink: #171913;
+      --muted: #656a5e;
+      --line: #e2e5dc;
+      --line-strong: #cdd2c5;
+      --lime: #ddf66b;
+      --lime-deep: #c9ec48;
+      --lime-soft: #eef7cd;
+      --lime-ink: #2c3d0e;
+      --dark: #171913;
+      --danger-bg: #fee2e2;
+      --danger-border: #fca5a5;
+      --danger-ink: #991b1b;
+      --warn-bg: #fef3c7;
+      --warn-border: #fcd34d;
+      --warn-ink: #92400e;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .preview-ribbon {
+      background: var(--dark);
+      color: #e4e7dc;
+    }
+
+    .app-header {
+      background: rgba(242, 243, 238, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .nav-link {
+      position: relative;
+      color: var(--muted);
+      transition: color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .nav-link:hover,
+    .nav-link.is-active {
+      color: var(--ink);
+    }
+
+    .nav-link.is-active::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -0.35rem;
+      height: 2px;
+      background: var(--ink);
+      border-radius: 99px;
+    }
+
+    .surface-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+    }
+
+    .country-flag-svg {
+      display: block;
+      width: 1.15rem;
+      height: 0.78rem;
+      border-radius: 2px;
+      box-shadow: 0 0 0 1px rgba(23, 25, 19, 0.12);
+      flex-shrink: 0;
+    }
+
+    .dest-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-height: 2.35rem;
+      padding: 0.4rem 0.78rem;
+      border: 1px solid transparent;
+      border-radius: 0.65rem;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease, border-color 150ms ease;
+    }
+
+    .dest-tab:hover {
+      background: #e9ece2;
+      color: var(--ink);
+    }
+
+    .dest-tab.is-active {
+      background: var(--dark);
+      color: #ffffff;
+    }
+
+    .dest-scroll {
+      scrollbar-width: none;
+    }
+
+    .dest-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Unified Calendar Color Semantics */
+    .day-cell {
+      position: relative;
+      height: 2.25rem;
+      width: 100%;
+      border-radius: 0.5rem;
+      font-size: 0.78rem;
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: background 140ms ease, transform 120ms ease, color 140ms ease;
+    }
+
+    .day-cell:focus-visible {
+      outline: 2px solid var(--dark);
+      outline-offset: 2px;
+      z-index: 2;
+    }
+
+    .day-normal {
+      color: #2f3329;
+    }
+
+    .day-normal:hover {
+      background: #eff1ea;
+    }
+
+    .day-weekend {
+      background: #f4f5f0;
+      color: #5c6155;
+    }
+
+    .day-weekend:hover {
+      background: #e7eae0;
+    }
+
+    .day-official {
+      background: var(--danger-bg);
+      color: var(--danger-ink);
+      font-weight: 700;
+    }
+
+    .day-official:hover {
+      background: #fecaca;
+    }
+
+    .day-compensatory {
+      background: var(--warn-bg);
+      color: var(--warn-ink);
+      font-weight: 700;
+    }
+
+    .day-compensatory:hover {
+      background: #fde68a;
+    }
+
+    .day-bridge {
+      background: #fffbeb;
+      color: #9a5b13;
+      border: 1px dashed #eab308;
+      font-weight: 600;
+    }
+
+    .day-bridge:hover {
+      background: #fef3c7;
+    }
+
+    .day-trip-endpoint {
+      background: var(--dark) !important;
+      color: var(--lime) !important;
+      font-weight: 800 !important;
+      border: 0 !important;
+      box-shadow: 0 2px 8px rgba(23, 25, 19, 0.22);
+    }
+
+    .day-trip-middle {
+      background: #e5f3a8 !important;
+      color: #1f2b09 !important;
+      font-weight: 600 !important;
+      border: 0 !important;
+      border-radius: 0.35rem;
+    }
+
+    .day-today {
+      box-shadow: inset 0 0 0 1.5px #2563eb;
+    }
+
+    .month-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      overflow: hidden;
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .month-card.is-recommended {
+      border-color: #b7d25b;
+    }
+
+    .month-card.is-recommended .month-card-head {
+      background: #f4fae1;
+      border-bottom-color: #dce9ae;
+    }
+
+    .month-card.is-pulsing {
+      border-color: var(--dark);
+      box-shadow: 0 0 0 3px rgba(221, 246, 107, 0.7);
+    }
+
+    /* Floating Trip Summary & Drawer Animations */
+    .floating-trip-bar {
+      position: fixed;
+      right: 1.5rem;
+      bottom: 1.5rem;
+      z-index: 45;
+      width: min(560px, calc(100vw - 2rem));
+      background: rgba(255, 255, 255, 0.97);
+      border: 1px solid var(--line-strong);
+      border-radius: 1.1rem;
+      box-shadow: 0 18px 42px rgba(23, 25, 19, 0.16);
+      backdrop-filter: blur(14px);
+    }
+
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: flex;
+      justify-content: flex-end;
+      background: rgba(23, 25, 19, 0.42);
+      backdrop-filter: blur(3px);
+      animation: fadeIn 160ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .drawer-panel {
+      width: min(760px, 100vw);
+      height: 100dvh;
+      background: var(--canvas);
+      border-left: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: -16px 0 42px rgba(23, 25, 19, 0.18);
+      animation: slideInRight 190ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .drawer-panel--narrow {
+      width: min(560px, 100vw);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideInRight {
+      from { transform: translateX(22px); opacity: 0.94; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0.94; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .toast-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 1.5rem;
+      transform: translateX(-50%);
+      z-index: 95;
+      background: var(--dark);
+      color: #ffffff;
+      border-radius: 0.85rem;
+      padding: 0.7rem 1rem;
+      box-shadow: 0 14px 32px rgba(23, 25, 19, 0.28);
+      animation: fadeIn 160ms ease;
+    }
+
+    .mobile-bottom-bar {
+      display: none;
+    }
+
+    body.modal-open {
+      overflow: hidden;
+    }
+
+    @media (max-width: 768px) {
+      .floating-trip-bar {
+        left: 0.75rem;
+        right: 0.75rem;
+        bottom: calc(0.75rem + env(safe-area-inset-bottom));
+        width: auto;
+      }
+
+      .mobile-bottom-bar {
+        display: flex;
+        position: fixed;
+        left: 0.75rem;
+        right: 0.75rem;
+        bottom: calc(0.75rem + env(safe-area-inset-bottom));
+        z-index: 40;
+        background: var(--dark);
+        color: #e4e7dc;
+        border-radius: 0.95rem;
+        padding: 0.35rem;
+        box-shadow: 0 12px 30px rgba(23, 25, 19, 0.22);
+      }
+
+      .mobile-bottom-bar.is-hidden-for-trip {
+        display: none;
+      }
+
+      .drawer-backdrop {
+        align-items: flex-end;
+      }
+
+      .drawer-panel,
+      .drawer-panel--narrow {
+        width: 100vw;
+        height: 92dvh;
+        border-left: 0;
+        border-top: 1px solid var(--line);
+        border-radius: 1.25rem 1.25rem 0 0;
+        animation-name: slideUp;
+      }
+
+      .toast-bar {
+        bottom: calc(5.2rem + env(safe-area-inset-bottom));
+        width: calc(100vw - 1.5rem);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-24 md:pb-20">
+  <!-- Thanh thông báo ngữ cảnh bản review riêng (không đụng app gốc) -->
+  <div id="preview-ribbon" class="preview-ribbon text-xs">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="font-semibold text-[#ddf66b] shrink-0">Bản xem trước UI/UX</span>
+        <span class="text-[#8e9386]" aria-hidden="true">·</span>
+        <span class="text-[#c9cdc0] truncate">Mô phỏng đề xuất giao diện mới, chưa thay đổi ứng dụng gốc của bạn</span>
+      </div>
+      <div class="flex items-center gap-4 shrink-0">
+        <a href="./" class="text-white underline underline-offset-2 hover:text-[#ddf66b] transition-colors whitespace-nowrap">
+          ← Quay lại bản hiện tại
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. TOP BAR CONTRACT: 3 vùng rõ ràng (Wordmark — Nav Links — 1 Primary Action) -->
+  <header class="app-header sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+      <!-- Zone 1: Brand Wordmark -->
+      <a href="#top" class="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-[#171913] whitespace-nowrap shrink-0">
+        <span class="w-8 h-8 rounded-lg bg-[#171913] text-[#ddf66b] inline-grid place-items-center shrink-0">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </span>
+        <span>Lịch Né Đông</span>
+      </a>
+
+      <!-- Zone 2: Clean single-line navigation matching exact page order -->
+      <nav class="hidden md:flex items-center gap-7 text-sm font-semibold" aria-label="Điều hướng chính">
+        <a href="#calendar-section" data-nav-link="calendar-section" class="nav-link is-active whitespace-nowrap shrink-0">Lịch năm</a>
+        <a href="#holiday-directory-section" data-nav-link="holiday-directory-section" class="nav-link whitespace-nowrap shrink-0">Các kỳ nghỉ</a>
+        <button type="button" data-action="open-flight-drawer" class="nav-link whitespace-nowrap shrink-0 cursor-pointer bg-transparent border-0 p-0 text-sm font-semibold">Tra cứu vé</button>
+      </nav>
+
+      <!-- Zone 3: 1 Primary CTA — Mở thẳng Kế hoạch & Ví giấy tờ bất cứ lúc nào -->
+      <div class="flex items-center gap-3 shrink-0">
+        <button
+          type="button"
+          data-action="open-planner"
+          class="inline-flex items-center gap-2 min-h-[2.5rem] px-4 py-2 rounded-lg bg-[#171913] text-[#ddf66b] hover:bg-[#292d22] text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+          <span>Kế hoạch của tôi</span>
+          <span id="header-trip-count" class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-white/15 text-white tabular-nums">2</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 space-y-5">
+    <!-- 2. WORKSPACE CONTROL BAR: Chọn Điểm đến (rõ cờ + tên) + Chọn Năm ngay đầu trang -->
+    <section class="surface-card rounded-2xl p-4 sm:p-5 space-y-4" aria-label="Bộ chọn điểm đến và năm">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Thanh chọn nhanh điểm đến -->
+        <div class="flex items-center gap-1.5 overflow-x-auto dest-scroll pb-0.5" id="destination-tabs" role="tablist" aria-label="Chọn điểm đến"></div>
+
+        <!-- Bộ chọn năm gọn gàng -->
+        <div class="flex items-center justify-between lg:justify-end gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-[#ecefe6]">
+          <span class="text-xs font-semibold text-[#656a5e] lg:hidden">Chọn năm</span>
+          <div id="year-switcher" class="inline-flex items-center gap-1 p-1 rounded-lg bg-[#f2f3ee] border border-[#e2e5dc]" role="group" aria-label="Chọn năm xem lịch"></div>
+        </div>
+      </div>
+
+      <!-- Khối tóm tắt 1 tầng gọn gàng (Thay cho Hero 270px + 3 thẻ Metrics dài dòng) -->
+      <div id="overview-strip" class="pt-4 border-t border-[#ecefe6] grid grid-cols-1 lg:grid-cols-12 gap-4 items-center"></div>
+    </section>
+
+    <!-- 3. LỊCH 12 THÁNG (Đẩy lên ngay Above-the-Fold trên Desktop) -->
+    <section id="calendar-section" class="space-y-4 scroll-mt-20">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+        <div>
+          <h1 id="calendar-heading" class="text-xl sm:text-2xl font-extrabold tracking-tight text-[#171913] text-balance">
+            Lịch né đông Việt Nam 2027
+          </h1>
+          <p id="calendar-subhint" class="text-xs sm:text-sm text-[#656a5e] mt-0.5">
+            Chạm chọn ngày đi và ngày về trên lịch để kiểm tra mức độ đông đúc, tra vé hoặc lập kế hoạch.
+          </p>
+        </div>
+
+        <!-- Bộ lọc + Chú giải màu thống nhất -->
+        <div class="flex flex-wrap items-center gap-2" id="filter-controls"></div>
+      </div>
+
+      <!-- Chú giải màu ngữ nghĩa nhất quán (Đỏ = Lễ/Cao điểm · Vàng = Bù/Liền kề · Xanh = Tháng gợi ý) -->
+      <div class="surface-card rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-[#4b5044]">
+        <div id="calendar-legend" class="flex flex-wrap items-center gap-x-5 gap-y-1.5"></div>
+        <div id="day-inspector-hint" class="text-[#656a5e] font-medium"></div>
+      </div>
+
+      <!-- Lưới 12 tháng -->
+      <div id="calendar-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+    </section>
+
+    <!-- 4. DANH SÁCH CÁC ĐỢT NGHỈ LỄ & CAO ĐIỂM -->
+    <section id="holiday-directory-section" class="surface-card rounded-2xl overflow-hidden scroll-mt-20">
+      <div class="px-5 py-4 border-b border-[#ecefe6] flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h2 id="directory-title" class="text-lg font-extrabold tracking-tight text-[#171913]">
+            Các đợt nghỉ lễ cần né năm 2027
+          </h2>
+          <p id="directory-subtitle" class="text-xs sm:text-sm text-[#656a5e] mt-0.5">
+            Nhấn vào từng đợt để cuộn nhanh tới tháng tương ứng trên lịch
+          </p>
+        </div>
+        <span id="directory-source" class="text-xs text-[#656a5e] font-medium">Theo Bộ luật Lao động Việt Nam</span>
+      </div>
+      <div id="holiday-directory" class="divide-y divide-[#ecefe6]"></div>
+    </section>
+
+    <footer class="text-center text-xs text-[#797f72] py-2">
+      Dữ liệu tham khảo 2027–2030 · Bản xem trước giao diện (UI Prototype) để đánh giá trước khi áp dụng lên ứng dụng chính.
+    </footer>
+  </main>
+
+  <!-- Floating Trip Summary (Tự động hiện khi chọn ngày, bấm để mở rộng xem phân tích đầy đủ) -->
+  <div id="floating-trip-root"></div>
+
+  <!-- Mobile Bottom Bar (Ẩn tự động khi Floating Trip Bar đang hiện — không bao giờ chồng 3 lớp) -->
+  <nav id="mobile-bottom-bar" class="mobile-bottom-bar items-center justify-around gap-1" aria-label="Điều hướng nhanh di động">
+    <a href="#calendar-section" class="flex-1 py-2 text-center text-xs font-semibold rounded-lg text-white bg-white/10 whitespace-nowrap">Lịch năm</a>
+    <a href="#holiday-directory-section" class="flex-1 py-2 text-center text-xs font-semibold rounded-lg text-[#c7cbc0] whitespace-nowrap">Kỳ nghỉ</a>
+    <button type="button" data-action="open-flight-drawer" class="flex-1 py-2 text-center text-xs font-semibold rounded-lg text-[#c7cbc0] whitespace-nowrap">Tìm vé</button>
+    <button type="button" data-action="open-planner" class="flex-1 py-2 text-center text-xs font-bold rounded-lg bg-[#ddf66b] text-[#171913] whitespace-nowrap">Kế hoạch</button>
+  </nav>
+
+  <!-- Popover xem nhanh ngày lễ khi chạm trên Mobile/Desktop -->
+  <div id="day-popover-root"></div>
+
+  <!-- Drawers & Toasts -->
+  <div id="flight-drawer-root"></div>
+  <div id="planner-drawer-root"></div>
+  <div id="toast-root"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. DỮ LIỆU CHÍNH THỨC & DỮ LIỆU MẪU PHỤC VỤ XEM TRƯỚC UI/UX
+      // =========================================================================
+      const SUPPORTED_YEARS = [2027, 2028, 2029, 2030];
+      const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+      const MONTH_NAMES = [
+        'Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4',
+        'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8',
+        'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12',
+      ];
+
+      const DESTINATIONS = [
+        {
+          id: 'vn',
+          name: 'Việt Nam',
+          shortName: 'Việt Nam',
+          bestMonths: [2, 3, 4, 10, 11, 12],
+          season: 'Miền Bắc đẹp tháng 3–4 & 10–11 · Miền Trung tháng 2–4 · Miền Nam tháng 12–4.',
+          defaultAirport: 'DAD',
+        },
+        {
+          id: 'jp',
+          name: 'Nhật Bản',
+          shortName: 'Nhật Bản',
+          bestMonths: [3, 4, 10, 11],
+          monthReasons: { 3: 'Hoa anh đào sớm', 4: 'Hoa anh đào nở rộ', 10: 'Thu sớm Hokkaido', 11: 'Mùa lá đỏ Kyoto–Tokyo' },
+          season: 'Hoa anh đào mùa xuân (T3–T4) và lá đỏ mùa thu (T10–T11). Né Tuần lễ Vàng đầu tháng 5 và Obon giữa tháng 8.',
+          defaultAirport: 'NRT',
+        },
+        {
+          id: 'kr',
+          name: 'Hàn Quốc',
+          shortName: 'Hàn Quốc',
+          bestMonths: [4, 5, 10, 11],
+          monthReasons: { 4: 'Hoa anh đào', 5: 'Xuân mát mẻ', 10: 'Thu khô mát', 11: 'Lá đỏ rực rỡ' },
+          season: 'Mùa xuân ngắm hoa (T4–T5), mùa thu lá đỏ (T10–T11). Né Tết Seollal và Chuseok.',
+          defaultAirport: 'ICN',
+        },
+        {
+          id: 'tw',
+          name: 'Đài Loan',
+          shortName: 'Đài Loan',
+          bestMonths: [2, 3, 10, 11],
+          monthReasons: { 2: 'Hoa vùng núi', 3: 'Xuân dịu nhẹ', 10: 'Thu dễ chịu', 11: 'Mát hợp leo núi' },
+          season: 'Đầu xuân hoa nở vùng núi, mùa thu mát mẻ ít bão. Né Tết Âm lịch và Quốc khánh 10/10.',
+          defaultAirport: 'TPE',
+        },
+        {
+          id: 'th',
+          name: 'Thái Lan',
+          shortName: 'Thái Lan',
+          bestMonths: [11, 12, 1],
+          monthReasons: { 11: 'Đầu mùa khô', 12: 'Biển đẹp trời mát', 1: 'Mát, khô ráo' },
+          season: 'Mùa khô mát từ tháng 11 đến tháng 1. Né lễ té nước Songkran giữa tháng 4.',
+          defaultAirport: 'BKK',
+        },
+        {
+          id: 'bali',
+          name: 'Bali',
+          shortName: 'Bali',
+          bestMonths: [5, 6, 9],
+          monthReasons: { 5: 'Đầu mùa khô, vắng', 6: 'Nắng đẹp', 9: 'Cuối mùa khô, bớt đông' },
+          season: 'Tháng 5–6 và tháng 9 nắng đẹp, ít đông hơn hẳn cao điểm khách Tây tháng 7–8.',
+          defaultAirport: 'DPS',
+        },
+        {
+          id: 'cn',
+          name: 'Trung Quốc',
+          shortName: 'Trung Quốc',
+          bestMonths: [4, 5, 9, 10],
+          monthReasons: { 4: 'Hoa xuân nhiều vùng', 5: 'Tránh đầu tháng', 9: 'Thu mát miền Bắc', 10: 'Tránh tuần 1–7/10' },
+          season: 'Xuân T4–T5 và thu T9–T10 cảnh đẹp nhất. Tuyệt đối tránh Tuần lễ Lao động 1/5 và Quốc khánh 1/10.',
+          defaultAirport: 'PVG',
+        },
+        {
+          id: 'eu',
+          name: 'Châu Âu',
+          shortName: 'Châu Âu',
+          bestMonths: [5, 6, 9, 10],
+          monthReasons: { 5: 'Xuân ấm nhiều hoa', 6: 'Ngày dài dễ đi', 9: 'Đầu thu vắng khách', 10: 'Lá thu Trung Âu' },
+          season: 'Cuối xuân (T5–T6) và đầu thu (T9–T10) dễ chịu và bớt đông hơn cao điểm nghỉ hè T7–T8.',
+          defaultAirport: 'CDG',
+        },
+        {
+          id: 'all',
+          name: 'Tất cả quốc tế',
+          shortName: 'Tất cả',
+          bestMonths: [],
+          season: 'So sánh nhanh 7 điểm đến quốc tế trong cùng một bảng lịch. Cờ trên từng tháng chỉ các nơi đang vào mùa đẹp.',
+          defaultAirport: 'BKK',
+        },
+      ];
+
+      const INTERNATIONAL_IDS = ['jp', 'kr', 'tw', 'th', 'bali', 'cn', 'eu'];
+
+      const GLOBAL_CALENDAR_COUNTRIES = new Map([
+        ['Hàn Quốc', 'kr'],
+        ['Nhật Bản', 'jp'],
+        ['Đài Loan', 'tw'],
+        ['Thái Lan', 'th'],
+        ['Indonesia', 'bali'],
+        ['Trung Quốc', 'cn'],
+        ['Đức', 'eu'],
+        ['Pháp', 'eu'],
+        ['Ý', 'eu'],
+        ['Thụy Sỹ', 'eu'],
+        ['Hà Lan', 'eu'],
+        ['Bỉ', 'eu'],
+        ['Tây Ban Nha', 'eu'],
+      ]);
+
+      // Dữ liệu lễ Việt Nam 2027-2030 đồng bộ với ứng dụng gốc
+      const VN_PERIODS_BY_YEAR = {
+        2027: [
+          { id: '2027-ny', name: 'Tết Dương lịch', startDate: '2027-01-01', endDate: '2027-01-03', monthIndex: 0, officialDays: 1, totalBreakDays: 3, crowdLevel: 'high', advice: 'Rơi vào Thứ Sáu, nối liền cuối tuần tạo kỳ nghỉ 3 ngày.' },
+          { id: '2027-tet', name: 'Tết Nguyên đán Đinh Mùi', startDate: '2027-02-04', endDate: '2027-02-10', monthIndex: 1, officialDays: 5, totalBreakDays: 7, crowdLevel: 'extreme', advice: 'Nghỉ liên tục 7 ngày (28 tháng Chạp đến hết Mùng 5 Tết). Cao điểm quá tải giao thông và lưu trú.' },
+          { id: '2027-hk', name: 'Giỗ Tổ Hùng Vương (10/3 ÂL)', startDate: '2027-04-16', endDate: '2027-04-18', monthIndex: 3, officialDays: 1, totalBreakDays: 3, crowdLevel: 'high', advice: 'Rơi vào Thứ Sáu nên được nghỉ liền 3 ngày cuối tuần.' },
+          { id: '2027-304', name: '30/4 & Quốc tế Lao động 1/5', startDate: '2027-04-30', endDate: '2027-05-03', monthIndex: 3, officialDays: 2, totalBreakDays: 4, crowdLevel: 'extreme', advice: 'Nghỉ 4 ngày (Thứ Sáu 30/04 đến Thứ Hai 03/05 do nghỉ bù 1/5). Cao điểm đông nhất mùa hè.' },
+          { id: '2027-277', name: 'Ngày Tổ quốc tri ân (27/7)', startDate: '2027-07-24', endDate: '2027-07-27', monthIndex: 6, officialDays: 1, totalBreakDays: 4, crowdLevel: 'high', advice: 'Nghỉ lễ mới từ 2027 (Thứ Ba), vùng liền kề 24–26/07 dễ tạo kỳ nghỉ hè 4 ngày.' },
+          { id: '2027-29', name: 'Quốc khánh 2/9', startDate: '2027-09-02', endDate: '2027-09-05', monthIndex: 8, officialDays: 2, totalBreakDays: 4, crowdLevel: 'extreme', advice: 'Nghỉ 4 ngày từ Thứ Năm đến hết Chủ Nhật. Đợt cao điểm lớn cuối mùa thu.' },
+          { id: '2027-2411', name: 'Ngày Văn hóa Việt Nam (24/11)', startDate: '2027-11-24', endDate: '2027-11-28', monthIndex: 10, officialDays: 1, totalBreakDays: 5, crowdLevel: 'moderate', advice: 'Rơi vào Thứ Tư, vùng liền kề 25–28/11 dễ đông cục bộ ở Đà Lạt và miền núi phía Bắc.' },
+        ],
+        2028: [
+          { id: '2028-ny', name: 'Tết Dương lịch', startDate: '2028-01-01', endDate: '2028-01-03', monthIndex: 0, officialDays: 1, totalBreakDays: 3, crowdLevel: 'high', advice: 'Chính lễ Thứ Bảy, nghỉ bù Thứ Hai 03/01 tạo kỳ nghỉ 3 ngày.' },
+          { id: '2028-tet', name: 'Tết Nguyên đán Mậu Thân', startDate: '2028-01-22', endDate: '2028-01-31', monthIndex: 0, officialDays: 5, totalBreakDays: 10, crowdLevel: 'extreme', advice: 'Kỳ nghỉ kéo dài tới 10 ngày tính cả cuối tuần liền kề trước Tết.' },
+          { id: '2028-hk', name: 'Giỗ Tổ Hùng Vương', startDate: '2028-04-01', endDate: '2028-04-04', monthIndex: 3, officialDays: 1, totalBreakDays: 4, crowdLevel: 'high', advice: 'Rơi vào Thứ Ba, dễ ghép Thứ Hai 03/04 thành kỳ nghỉ 4 ngày.' },
+          { id: '2028-304', name: '30/4 & Quốc tế Lao động 1/5', startDate: '2028-04-29', endDate: '2028-05-02', monthIndex: 3, officialDays: 2, totalBreakDays: 4, crowdLevel: 'extreme', advice: 'Nghỉ 4 ngày (nghỉ bù 30/4 vào Thứ Ba 02/05). Rất đông ở các điểm biển.' },
+          { id: '2028-277', name: 'Ngày Tổ quốc tri ân (27/7)', startDate: '2028-07-27', endDate: '2028-07-30', monthIndex: 6, officialDays: 1, totalBreakDays: 4, crowdLevel: 'high', advice: 'Rơi vào Thứ Năm, dễ ghép Thứ Sáu 28/07 thành kỳ nghỉ hè 4 ngày.' },
+          { id: '2028-29', name: 'Quốc khánh 2/9', startDate: '2028-09-01', endDate: '2028-09-04', monthIndex: 8, officialDays: 2, totalBreakDays: 4, crowdLevel: 'extreme', advice: 'Nghỉ bù Thứ Hai 04/09 tạo chuỗi 4 ngày đông đúc.' },
+          { id: '2028-2411', name: 'Ngày Văn hóa Việt Nam', startDate: '2028-11-24', endDate: '2028-11-26', monthIndex: 10, officialDays: 1, totalBreakDays: 3, crowdLevel: 'high', advice: 'Rơi vào Thứ Sáu, nối cuối tuần 3 ngày đẹp trời cuối thu.' },
+        ],
+        2029: [
+          { id: '2029-ny', name: 'Tết Dương lịch', startDate: '2029-01-01', endDate: '2029-01-01', monthIndex: 0, officialDays: 1, totalBreakDays: 3, crowdLevel: 'high', advice: 'Rơi vào Thứ Hai, nối liền cuối tuần 30–31/12/2028.' },
+          { id: '2029-tet', name: 'Tết Nguyên đán Kỷ Dậu', startDate: '2029-02-10', endDate: '2029-02-18', monthIndex: 1, officialDays: 5, totalBreakDays: 9, crowdLevel: 'extreme', advice: 'Kỳ nghỉ Tết trọn 9 ngày liên tục, rất đông trên toàn quốc.' },
+          { id: '2029-hk', name: 'Giỗ Tổ Hùng Vương', startDate: '2029-04-21', endDate: '2029-04-23', monthIndex: 3, officialDays: 1, totalBreakDays: 3, crowdLevel: 'high', advice: 'Sát ngay trước đợt 30/4 nên tuần cuối tháng 4 rất đông.' },
+          { id: '2029-304', name: '30/4 & Quốc tế Lao động 1/5', startDate: '2029-04-28', endDate: '2029-05-01', monthIndex: 3, officialDays: 2, totalBreakDays: 4, crowdLevel: 'extreme', advice: 'Nghỉ 4 ngày liên tục từ Thứ Bảy đến hết Thứ Ba.' },
+          { id: '2029-277', name: 'Ngày Tổ quốc tri ân (27/7)', startDate: '2029-07-27', endDate: '2029-07-29', monthIndex: 6, officialDays: 1, totalBreakDays: 3, crowdLevel: 'high', advice: 'Rơi vào Thứ Sáu giữa mùa du lịch hè.' },
+          { id: '2029-29', name: 'Quốc khánh 2/9', startDate: '2029-09-01', endDate: '2029-09-04', monthIndex: 8, officialDays: 2, totalBreakDays: 4, crowdLevel: 'extreme', advice: 'Nghỉ bù Thứ Ba 04/09 tạo chuỗi 4 ngày cao điểm.' },
+          { id: '2029-2411', name: 'Ngày Văn hóa Việt Nam', startDate: '2029-11-24', endDate: '2029-11-26', monthIndex: 10, officialDays: 1, totalBreakDays: 3, crowdLevel: 'high', advice: 'Nghỉ bù Thứ Hai 26/11 tạo kỳ nghỉ 3 ngày cuối thu.' },
+        ],
+        2030: [
+          { id: '2030-ny', name: 'Tết Dương lịch', startDate: '2030-01-01', endDate: '2030-01-01', monthIndex: 0, officialDays: 1, totalBreakDays: 1, crowdLevel: 'moderate', advice: 'Rơi vào Thứ Ba.' },
+          { id: '2030-tet', name: 'Tết Nguyên đán Canh Tuất', startDate: '2030-01-31', endDate: '2030-02-06', monthIndex: 1, officialDays: 5, totalBreakDays: 7, crowdLevel: 'extreme', advice: 'Nghỉ liên tục 7 ngày gồm 2 ngày nghỉ bù.' },
+          { id: '2030-hk', name: 'Giỗ Tổ Hùng Vương', startDate: '2030-04-12', endDate: '2030-04-14', monthIndex: 3, officialDays: 1, totalBreakDays: 3, crowdLevel: 'high', advice: 'Rơi vào Thứ Sáu, tạo kỳ nghỉ 3 ngày cuối tuần.' },
+          { id: '2030-304', name: '30/4 & Quốc tế Lao động 1/5', startDate: '2030-04-27', endDate: '2030-05-01', monthIndex: 3, officialDays: 2, totalBreakDays: 5, crowdLevel: 'extreme', advice: 'Dễ ghép Thứ Hai 29/04 thành kỳ nghỉ 5 ngày.' },
+          { id: '2030-277', name: 'Ngày Tổ quốc tri ân (27/7)', startDate: '2030-07-27', endDate: '2030-07-29', monthIndex: 6, officialDays: 1, totalBreakDays: 3, crowdLevel: 'high', advice: 'Nghỉ bù Thứ Hai 29/07 giữa mùa du lịch biển.' },
+          { id: '2030-29', name: 'Quốc khánh 2/9', startDate: '2030-08-31', endDate: '2030-09-03', monthIndex: 8, officialDays: 2, totalBreakDays: 4, crowdLevel: 'extreme', advice: 'Nghỉ 4 ngày liên tục từ Thứ Bảy đến Thứ Ba.' },
+          { id: '2030-2411', name: 'Ngày Văn hóa Việt Nam', startDate: '2030-11-23', endDate: '2030-11-25', monthIndex: 10, officialDays: 1, totalBreakDays: 3, crowdLevel: 'high', advice: 'Nghỉ bù Thứ Hai 25/11 tạo kỳ nghỉ 3 ngày cuối thu.' },
+        ],
+      };
+
+      const VN_ENTRIES_BY_YEAR = {
+        2027: [
+          { date: '2027-01-01', name: 'Tết Dương lịch', category: 'official', note: 'Chính lễ hưởng nguyên lương (Thứ Sáu).' },
+          { date: '2027-01-02', name: 'Cuối tuần Tết Dương lịch', category: 'bridge', note: 'Cuối tuần liền kề sau lễ.' },
+          { date: '2027-01-03', name: 'Cuối tuần Tết Dương lịch', category: 'bridge', note: 'Ngày cuối kỳ nghỉ đầu năm.' },
+          { date: '2027-02-04', name: 'Tết Nguyên đán (28 Tết)', category: 'official', note: 'Chính lễ (1/5).' },
+          { date: '2027-02-05', name: 'Tết Nguyên đán (29 Tết)', category: 'official', note: 'Chính lễ (2/5).' },
+          { date: '2027-02-06', name: 'Mùng 1 Tết Đinh Mùi', category: 'official', note: 'Chính lễ (3/5).' },
+          { date: '2027-02-07', name: 'Mùng 2 Tết Đinh Mùi', category: 'official', note: 'Chính lễ (4/5).' },
+          { date: '2027-02-08', name: 'Mùng 3 Tết Đinh Mùi', category: 'official', note: 'Chính lễ (5/5).' },
+          { date: '2027-02-09', name: 'Mùng 4 Tết (Nghỉ bù)', category: 'compensatory', note: 'Nghỉ bù do Mùng 1 trùng Thứ Bảy.' },
+          { date: '2027-02-10', name: 'Mùng 5 Tết (Nghỉ bù)', category: 'compensatory', note: 'Nghỉ bù do Mùng 2 trùng Chủ Nhật.' },
+          { date: '2027-04-16', name: 'Giỗ Tổ Hùng Vương', category: 'official', note: 'Mùng 10/3 Âm lịch (Thứ Sáu).' },
+          { date: '2027-04-17', name: 'Cuối tuần Giỗ Tổ', category: 'bridge', note: 'Cuối tuần liền kề.' },
+          { date: '2027-04-18', name: 'Cuối tuần Giỗ Tổ', category: 'bridge', note: 'Ngày cuối kỳ nghỉ Giỗ Tổ.' },
+          { date: '2027-04-30', name: 'Ngày Giải phóng miền Nam', category: 'official', note: 'Chính lễ hưởng nguyên lương.' },
+          { date: '2027-05-01', name: 'Quốc tế Lao động 1/5', category: 'official', note: 'Chính lễ (Thứ Bảy).' },
+          { date: '2027-05-02', name: 'Cuối tuần 30/4 – 1/5', category: 'bridge', note: 'Nằm trong đợt cao điểm 4 ngày.' },
+          { date: '2027-05-03', name: 'Nghỉ bù 1/5', category: 'compensatory', note: 'Nghỉ bù Thứ Hai do 1/5 rơi vào Thứ Bảy.' },
+          { date: '2027-07-24', name: 'Cuối tuần trước lễ 27/7', category: 'bridge', note: 'Dễ ghép phép thành kỳ nghỉ hè 4 ngày.' },
+          { date: '2027-07-25', name: 'Cuối tuần trước lễ 27/7', category: 'bridge', note: 'Cuối tuần liền kề trước lễ 27/7.' },
+          { date: '2027-07-26', name: 'Ngày kẹp trước lễ 27/7', category: 'bridge', note: 'Thứ Hai kẹp giữa cuối tuần và lễ.' },
+          { date: '2027-07-27', name: 'Ngày Tổ quốc tri ân (27/7)', category: 'official', note: 'Ngày lễ chính thức từ 2027.' },
+          { date: '2027-09-02', name: 'Quốc khánh 2/9', category: 'official', note: 'Chính lễ (1/2).' },
+          { date: '2027-09-03', name: 'Nghỉ liền kề Quốc khánh', category: 'official', note: 'Chính lễ (2/2).' },
+          { date: '2027-09-04', name: 'Cuối tuần Quốc khánh', category: 'bridge', note: 'Cao điểm du lịch mùa thu.' },
+          { date: '2027-09-05', name: 'Cuối tuần Quốc khánh', category: 'bridge', note: 'Ngày cuối kỳ nghỉ 2/9.' },
+          { date: '2027-11-24', name: 'Ngày Văn hóa Việt Nam', category: 'official', note: 'Chính lễ (Thứ Tư).' },
+          { date: '2027-11-25', name: 'Ngày liền kề sau lễ 24/11', category: 'bridge', note: 'Thứ Năm liền kề dễ xin nghỉ phép.' },
+          { date: '2027-11-26', name: 'Ngày liền kề sau lễ 24/11', category: 'bridge', note: 'Thứ Sáu nối với cuối tuần.' },
+          { date: '2027-11-27', name: 'Cuối tuần sau lễ 24/11', category: 'bridge', note: 'Cuối tuần liền kề.' },
+          { date: '2027-11-28', name: 'Cuối tuần sau lễ 24/11', category: 'bridge', note: 'Cuối tuần liền kề.' },
+        ],
+        2028: [
+          { date: '2028-01-01', name: 'Tết Dương lịch', category: 'official', note: 'Chính lễ (Thứ Bảy).' },
+          { date: '2028-01-02', name: 'Cuối tuần Tết Dương lịch', category: 'bridge', note: 'Cuối tuần liền kề.' },
+          { date: '2028-01-03', name: 'Nghỉ bù Tết Dương lịch', category: 'compensatory', note: 'Nghỉ bù Thứ Hai.' },
+          { date: '2028-01-22', name: 'Cuối tuần trước Tết', category: 'bridge', note: 'Cao điểm mua sắm di chuyển.' },
+          { date: '2028-01-23', name: 'Cuối tuần trước Tết', category: 'bridge', note: 'Cao điểm trước Tết.' },
+          { date: '2028-01-24', name: 'Ngày liền kề trước Tết', category: 'bridge', note: 'Ngày kẹp Thứ Hai.' },
+          { date: '2028-01-25', name: '30 Tết Mậu Thân', category: 'official', note: 'Chính lễ.' },
+          { date: '2028-01-26', name: 'Mùng 1 Tết Mậu Thân', category: 'official', note: 'Chính lễ.' },
+          { date: '2028-01-27', name: 'Mùng 2 Tết Mậu Thân', category: 'official', note: 'Chính lễ.' },
+          { date: '2028-01-28', name: 'Mùng 3 Tết Mậu Thân', category: 'official', note: 'Chính lễ.' },
+          { date: '2028-01-29', name: 'Mùng 4 Tết Mậu Thân', category: 'official', note: 'Chính lễ.' },
+          { date: '2028-01-30', name: 'Mùng 5 Tết (Cuối tuần)', category: 'bridge', note: 'Cuối tuần đầu xuân.' },
+          { date: '2028-01-31', name: 'Mùng 6 Tết (Nghỉ bù)', category: 'compensatory', note: 'Nghỉ bù Thứ Hai.' },
+          { date: '2028-04-04', name: 'Giỗ Tổ Hùng Vương', category: 'official', note: 'Chính lễ (Thứ Ba).' },
+          { date: '2028-04-03', name: 'Ngày kẹp Giỗ Tổ', category: 'bridge', note: 'Thứ Hai nối cuối tuần.' },
+          { date: '2028-04-30', name: 'Ngày Giải phóng miền Nam', category: 'official', note: 'Chính lễ.' },
+          { date: '2028-05-01', name: 'Quốc tế Lao động 1/5', category: 'official', note: 'Chính lễ.' },
+          { date: '2028-05-02', name: 'Nghỉ bù 30/4', category: 'compensatory', note: 'Nghỉ bù Thứ Ba.' },
+          { date: '2028-07-27', name: 'Ngày Tổ quốc tri ân (27/7)', category: 'official', note: 'Chính lễ.' },
+          { date: '2028-07-28', name: 'Ngày kẹp sau lễ 27/7', category: 'bridge', note: 'Thứ Sáu nối cuối tuần.' },
+          { date: '2028-09-01', name: 'Nghỉ liền kề Quốc khánh', category: 'official', note: 'Chính lễ.' },
+          { date: '2028-09-02', name: 'Quốc khánh 2/9', category: 'official', note: 'Chính lễ.' },
+          { date: '2028-09-04', name: 'Nghỉ bù Quốc khánh', category: 'compensatory', note: 'Nghỉ bù Thứ Hai.' },
+          { date: '2028-11-24', name: 'Ngày Văn hóa Việt Nam', category: 'official', note: 'Chính lễ (Thứ Sáu).' },
+        ],
+        2029: [
+          { date: '2029-01-01', name: 'Tết Dương lịch', category: 'official', note: 'Chính lễ.' },
+          { date: '2029-02-12', name: 'Tất niên Kỷ Dậu', category: 'official', note: 'Chính lễ.' },
+          { date: '2029-02-13', name: 'Mùng 1 Tết Kỷ Dậu', category: 'official', note: 'Chính lễ.' },
+          { date: '2029-02-14', name: 'Mùng 2 Tết Kỷ Dậu', category: 'official', note: 'Chính lễ.' },
+          { date: '2029-02-15', name: 'Mùng 3 Tết Kỷ Dậu', category: 'official', note: 'Chính lễ.' },
+          { date: '2029-02-16', name: 'Mùng 4 Tết Kỷ Dậu', category: 'official', note: 'Chính lễ.' },
+          { date: '2029-04-23', name: 'Giỗ Tổ Hùng Vương', category: 'official', note: 'Chính lễ.' },
+          { date: '2029-04-30', name: 'Ngày Giải phóng miền Nam', category: 'official', note: 'Chính lễ.' },
+          { date: '2029-05-01', name: 'Quốc tế Lao động 1/5', category: 'official', note: 'Chính lễ.' },
+          { date: '2029-07-27', name: 'Ngày Tổ quốc tri ân', category: 'official', note: 'Chính lễ.' },
+          { date: '2029-09-02', name: 'Quốc khánh 2/9', category: 'official', note: 'Chính lễ.' },
+          { date: '2029-09-03', name: 'Nghỉ liền kề 2/9', category: 'official', note: 'Chính lễ.' },
+          { date: '2029-09-04', name: 'Nghỉ bù 2/9', category: 'compensatory', note: 'Nghỉ bù.' },
+          { date: '2029-11-24', name: 'Ngày Văn hóa Việt Nam', category: 'official', note: 'Chính lễ.' },
+          { date: '2029-11-26', name: 'Nghỉ bù 24/11', category: 'compensatory', note: 'Nghỉ bù.' },
+        ],
+        2030: [
+          { date: '2030-01-01', name: 'Tết Dương lịch', category: 'official', note: 'Chính lễ.' },
+          { date: '2030-01-31', name: '29 Tết Canh Tuất', category: 'official', note: 'Chính lễ.' },
+          { date: '2030-02-01', name: 'Giao thừa', category: 'official', note: 'Chính lễ.' },
+          { date: '2030-02-02', name: 'Mùng 1 Tết', category: 'official', note: 'Chính lễ.' },
+          { date: '2030-02-03', name: 'Mùng 2 Tết', category: 'official', note: 'Chính lễ.' },
+          { date: '2030-02-04', name: 'Mùng 3 Tết', category: 'official', note: 'Chính lễ.' },
+          { date: '2030-02-05', name: 'Mùng 4 Tết (Nghỉ bù)', category: 'compensatory', note: 'Nghỉ bù.' },
+          { date: '2030-02-06', name: 'Mùng 5 Tết (Nghỉ bù)', category: 'compensatory', note: 'Nghỉ bù.' },
+          { date: '2030-04-12', name: 'Giỗ Tổ Hùng Vương', category: 'official', note: 'Chính lễ.' },
+          { date: '2030-04-30', name: '30/4', category: 'official', note: 'Chính lễ.' },
+          { date: '2030-05-01', name: '1/5', category: 'official', note: 'Chính lễ.' },
+          { date: '2030-07-27', name: 'Ngày Tổ quốc tri ân', category: 'official', note: 'Chính lễ.' },
+          { date: '2030-07-29', name: 'Nghỉ bù 27/7', category: 'compensatory', note: 'Nghỉ bù.' },
+          { date: '2030-09-02', name: 'Quốc khánh 2/9', category: 'official', note: 'Chính lễ.' },
+          { date: '2030-09-03', name: 'Nghỉ liền kề 2/9', category: 'official', note: 'Chính lễ.' },
+          { date: '2030-11-24', name: 'Ngày Văn hóa Việt Nam', category: 'official', note: 'Chính lễ.' },
+          { date: '2030-11-25', name: 'Nghỉ bù 24/11', category: 'compensatory', note: 'Nghỉ bù.' },
+        ],
+      };
+
+      // Dữ liệu mẫu cho Trip Planner để trải nghiệm ngay (không cần đăng nhập thật)
+      const SAMPLE_TRIPS = [
+        {
+          tripId: 'trip_tokyo_2027',
+          title: 'Tokyo – Kyoto 5 ngày né đông',
+          destinationId: 'jp',
+          destinationName: 'Nhật Bản',
+          city: 'Tokyo – Kyoto',
+          startDate: '2027-05-12',
+          endDate: '2027-05-16',
+          travelers: '2 người',
+          budgetLevel: 'Cân bằng',
+          travelStyle: 'Khám phá & Văn hóa',
+          syncedAt: 'Hôm nay, 09:42',
+          summary: 'Lịch trình rơi đúng tuần sau Tuần lễ Vàng Nhật Bản — thời tiết cuối xuân mát mẻ, vắng đoàn khách nội địa và giá khách sạn dễ chịu.',
+          itinerary: [
+            { id: 'it1', dayNumber: 1, date: '2027-05-12', timeSlot: '08:00 – 10:30', activity: 'Đáp Narita, lấy thẻ Suica & gửi hành lý về Shinjuku', location: 'Sân bay Narita T1 → Ga Shinjuku', estimatedCost: '650.000đ', costNum: 650000, notes: 'Đi tàu N’EX khứ hồi tiết kiệm hơn mua lẻ.' },
+            { id: 'it2', dayNumber: 1, date: '2027-05-12', timeSlot: '15:30 – 18:30', activity: 'Dạo đền Meiji Jingu & phố Yanaka Ginza ít khách', location: 'Harajuku / Yanaka, Tokyo', estimatedCost: '350.000đ', costNum: 350000, notes: 'Tránh phố Takeshita giờ tan học 15:00–17:00.' },
+            { id: 'it3', dayNumber: 2, date: '2027-05-13', timeSlot: '07:15 – 09:30', activity: 'Tham quan đền Senso-ji trước khi các đoàn tour tới', location: 'Asakusa, Tokyo', estimatedCost: '200.000đ', costNum: 200000, notes: 'Đến trước 08:00 chụp cổng Kaminarimon cực thoáng.' },
+            { id: 'it4', dayNumber: 2, date: '2027-05-13', timeSlot: '13:30 – 17:00', activity: 'Triển lãm TeamLab Borderless & ngắm hoàng hôn Roppongi', location: 'Azabudai Hills, Tokyo', estimatedCost: '1.100.000đ', costNum: 1100000, notes: 'Đặt khung giờ 13:30 online trước 2 tuần.' },
+            { id: 'it5', dayNumber: 3, date: '2027-05-14', timeSlot: '08:30 – 11:00', activity: 'Shinkansen đi Kyoto, gửi vali tại ga Kyoto', location: 'Tokyo Station → Kyoto Station', estimatedCost: '2.350.000đ', costNum: 2350000, notes: 'Chọn ghế E bên phải để ngắm núi Phú Sĩ nếu trời quang.' },
+            { id: 'it6', dayNumber: 3, date: '2027-05-14', timeSlot: '16:30 – 19:00', activity: 'Tản bộ rừng tre Arashiyama chiều muộn & phố Gion', location: 'Arashiyama / Gion, Kyoto', estimatedCost: '500.000đ', costNum: 500000, notes: 'Đi sau 16:30 lượng khách giảm hơn một nửa.' },
+          ],
+          places: [
+            { id: 'pl1', name: 'Đền Senso-ji & phố Nakamise', category: 'Tham quan', area: 'Asakusa, Tokyo', bestTime: '07:00 – 08:30', description: 'Ngôi đền cổ nổi tiếng nhất Tokyo, buổi sáng sớm cực yên tĩnh và ánh sáng đẹp.' },
+            { id: 'pl2', name: 'Quán Ramen Afuri Yuzu Shio', category: 'Ẩm thực', area: 'Ebisu, Tokyo', bestTime: '11:00 – 11:45 hoặc 14:30', description: 'Nước dùng thanh vị cam yuzu đặc trưng, đi sớm trước 12h không phải xếp hàng.' },
+            { id: 'pl3', name: 'Phố cổ Yanaka Ginza', category: 'Trải nghiệm', area: 'Taito, Tokyo', bestTime: '15:00 – 17:30', description: 'Khu phố Tokyo xưa yên bình, nhiều quán cà phê rang tay và bánh địa phương.' },
+            { id: 'pl4', name: 'Chợ Nishiki', category: 'Ẩm thực', area: 'Trung tâm Kyoto', bestTime: '09:30 – 11:00', description: 'Thiên đường đồ ăn vặt Kyoto: bạch tuộc nướng, trà xanh Uji và hải sản tươi.' },
+          ],
+          wallet: [
+            { id: 'wl1', docType: 'Vé máy bay', title: 'VN300 · SGN → NRT', bookingCode: 'K8M9P2', provider: 'Vietnam Airlines', dateTime: '12/05/2027 · 00:05 – 08:00', locationOrRoute: 'Tân Sơn Nhất T2 → Narita T1', notes: 'Hành lý ký gửi 2 kiện × 23kg · Đã chọn ghế 24A, 24B' },
+            { id: 'wl2', docType: 'Khách sạn', title: 'Hotel Gracery Shinjuku', bookingCode: 'AG-8841290', provider: 'Agoda', dateTime: '12/05 – 14/05/2027 (2 đêm)', locationOrRoute: '1-19-1 Kabukicho, Shinjuku-ku, Tokyo', notes: 'Phòng Double không hút thuốc · Hủy miễn phí trước 08/05' },
+          ],
+          handbook: [
+            { id: 'hb1', section: 'Nhập cảnh & Visa', title: 'Khai báo Visit Japan Web trước 48 giờ', content: 'Điền sẵn thông tin nhập cảnh và hải quan trên Visit Japan Web để lấy mã QR đi qua cổng nhanh tại Narita.' },
+            { id: 'hb2', section: 'Di chuyển nội địa', title: 'Thêm thẻ Suica trực tiếp trên Apple Wallet', content: 'Người dùng iPhone có thể tạo thẻ Suica ảo và nạp tiền bằng thẻ Visa/Master ngay trên máy, chạm qua cổng tàu cực tiện.' },
+            { id: 'hb3', section: 'Tiền tệ & Thanh toán', title: 'Mang theo khoảng 30% tiền mặt Yên', content: 'Hầu hết cửa hàng tiện lợi, trung tâm thương mại nhận thẻ/IC, nhưng quán ramen nhỏ và đền chùa vẫn ưu tiên tiền mặt.' },
+          ],
+        },
+        {
+          tripId: 'trip_danang_2027',
+          title: 'Đà Nẵng – Hội An 4 ngày tháng 3',
+          destinationId: 'vn',
+          destinationName: 'Việt Nam',
+          city: 'Đà Nẵng – Hội An',
+          startDate: '2027-03-17',
+          endDate: '2027-03-20',
+          travelers: '2 người',
+          budgetLevel: 'Thoải mái',
+          travelStyle: 'Nghỉ dưỡng chậm',
+          syncedAt: 'Hôm qua, 21:15',
+          summary: 'Tháng 3 hoàn toàn vắng lễ, biển miền Trung bắt đầu nắng đẹp, nhiệt độ dịu mát khoảng 24–28°C.',
+          itinerary: [
+            { id: 'dn1', dayNumber: 1, date: '2027-03-17', timeSlot: '10:30 – 13:00', activity: 'Đáp Đà Nẵng, ăn mì Quảng bà Mua & nhận phòng ven biển Mỹ Khê', location: 'Sơn Trà, Đà Nẵng', estimatedCost: '300.000đ', costNum: 300000, notes: 'Nhờ khách sạn hỗ trợ nhận phòng sớm ngày giữa tuần.' },
+            { id: 'dn2', dayNumber: 1, date: '2027-03-17', timeSlot: '16:00 – 18:30', activity: 'Lên chùa Linh Ứng bán đảo Sơn Trà đón gió biển', location: 'Bán đảo Sơn Trà', estimatedCost: '150.000đ', costNum: 150000, notes: 'Nắng xế dịu, đường thoáng, ít xe khách lớn.' },
+          ],
+          places: [
+            { id: 'dpl1', name: 'Bãi biển Mỹ Khê', category: 'Nghỉ dưỡng', area: 'Sơn Trà, Đà Nẵng', bestTime: '06:00 – 08:00', description: 'Bờ cát mịn, nước trong và rất yên tĩnh vào buổi sáng giữa tuần.' },
+          ],
+          wallet: [
+            { id: 'dwl1', docType: 'Vé máy bay', title: 'VN114 · SGN → DAD', bookingCode: 'H4X7Q9', provider: 'Vietnam Airlines', dateTime: '17/03/2027 · 08:45 – 10:15', locationOrRoute: 'Tân Sơn Nhất T1 → Đà Nẵng T1', notes: '12kg xách tay + 23kg ký gửi' },
+          ],
+          handbook: [
+            { id: 'dhb1', section: 'Thời tiết & Hành lý', title: 'Áo khoác mỏng cho buổi tối', content: 'Tháng 3 Đà Nẵng nắng ban ngày nhưng tối ven biển và Hội An hơi se lạnh, nên mang thêm 1 áo khoác nhẹ.' },
+          ],
+        },
+      ];
+
+      const AIRPORTS = [
+        { group: 'Việt Nam', items: [
+          { code: 'SGN', label: 'SGN · TP. Hồ Chí Minh (Tân Sơn Nhất)' },
+          { code: 'HAN', label: 'HAN · Hà Nội (Nội Bài)' },
+          { code: 'DAD', label: 'DAD · Đà Nẵng' },
+          { code: 'PQC', label: 'PQC · Phú Quốc' },
+          { code: 'CXR', label: 'CXR · Nha Trang (Cam Ranh)' },
+          { code: 'DLI', label: 'DLI · Đà Lạt (Liên Khương)' },
+        ]},
+        { group: 'Quốc tế phổ biến', items: [
+          { code: 'NRT', label: 'NRT · Tokyo (Narita)' },
+          { code: 'KIX', label: 'KIX · Osaka (Kansai)' },
+          { code: 'ICN', label: 'ICN · Seoul (Incheon)' },
+          { code: 'TPE', label: 'TPE · Đài Bắc (Taoyuan)' },
+          { code: 'BKK', label: 'BKK · Bangkok (Suvarnabhumi)' },
+          { code: 'DPS', label: 'DPS · Bali (Ngurah Rai)' },
+          { code: 'PVG', label: 'PVG · Thượng Hải (Pudong)' },
+          { code: 'CDG', label: 'CDG · Paris (Charles de Gaulle)' },
+        ]},
+      ];
+
+      // =========================================================================
+      // 2. STATE CỦA BẢN XEM TRƯỚC
+      // =========================================================================
+      let globalCalendarRows = [];
+
+      const state = {
+        selectedYear: 2027,
+        destinationId: 'vn',
+        showBridgeDays: true,
+        highlightWeekends: true,
+        onlyHolidayMonths: false,
+        // Chọn sẵn 1 khoảng ngày mẫu đẹp để user thấy ngay thanh Floating Trip Summary khi muốn, hoặc để null cho sạch
+        tripStart: '2027-04-29',
+        tripEnd: '2027-05-03',
+        tripSummaryExpanded: false,
+        activeDayPopover: null, // { dateStr, title, detail, category }
+
+        flight: {
+          isOpen: false,
+          origin: 'SGN',
+          destination: 'DAD',
+          departureAt: '2027-04-29',
+          returnAt: '2027-05-03',
+          oneWay: false,
+          adults: 2,
+          children: 0,
+          infants: 0,
+        },
+
+        planner: {
+          isOpen: false,
+          activeTab: 'itinerary', // Mặc định mở Lịch trình thay vì Ví giấy tờ
+          trips: JSON.parse(JSON.stringify(SAMPLE_TRIPS)),
+          activeTripId: 'trip_tokyo_2027',
+          sheetMenuOpen: false,
+          showAiPanel: false,
+          showManualJson: false,
+          showWalletExtract: false,
+          isGenerating: false,
+          placeFilter: 'all',
+          copiedCodeId: '',
+          isDirty: false,
+          lastSavedLabel: 'Đã lưu · Google Sheets',
+        },
+
+        toast: null, // { message, undoAction?: fn }
+        toastTimer: null,
+        pulseTimer: null,
+      };
+
+      // =========================================================================
+      // 3. TIỆN ÍCH NGÀY THÁNG & PARSE CSV THẬT (NẾU CÓ)
+      // =========================================================================
+      function pad2(n) { return n < 10 ? `0${n}` : `${n}`; }
+      function toDateStr(y, m, d) { return `${y}-${pad2(m + 1)}-${pad2(d)}`; }
+      function parseDateStr(str) {
+        const [y, m, d] = str.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+      function formatShortVi(str) {
+        if (!str) return '';
+        const [, m, d] = str.split('-');
+        return `${d}/${m}`;
+      }
+      function formatFullVi(str) {
+        if (!str) return '';
+        const [y, m, d] = str.split('-');
+        return `${d}/${m}/${y}`;
+      }
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+      function formatVnd(num) {
+        return `${new Intl.NumberFormat('vi-VN').format(num)}đ`;
+      }
+      function getDestination(id) {
+        return DESTINATIONS.find((d) => d.id === id) || DESTINATIONS[0];
+      }
+
+      function getFlagSvg(id) {
+        const map = {
+          all: '<svg class="country-flag-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3a15 15 0 010 18M12 3a15 15 0 000 18" stroke="currentColor" stroke-width="1.5"/></svg>',
+          vn: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#da251d"/><path d="m15 3 1.7 5.2h5.5l-4.45 3.2 1.7 5.2-4.45-3.2-4.45 3.2 1.7-5.2-4.45-3.2h5.5z" fill="#ffdf00"/></svg>',
+          jp: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="5.5" fill="#bc002d"/></svg>',
+          kr: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><path d="M15 5a5 5 0 0 1 0 10 2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5" fill="#cd2e3a"/><path d="M15 15a5 5 0 0 1 0-10 2.5 2.5 0 0 0 0 5 2.5 2.5 0 0 1 0 5" fill="#0047a0"/></svg>',
+          tw: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fe0000"/><rect width="13" height="10" fill="#000095"/><circle cx="6.5" cy="5" r="2.5" fill="#fff"/><circle cx="6.5" cy="5" r="1.3" fill="#000095"/></svg>',
+          th: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#a51931"/><rect y="4" width="30" height="12" fill="#fff"/><rect y="7" width="30" height="6" fill="#2d2a4a"/></svg>',
+          bali: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="10" fill="#ce1126"/><rect y="10" width="30" height="10" fill="#fff"/></svg>',
+          cn: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#de2910"/><path d="m7 3 .9 2.7h2.9L8.5 7.4l.9 2.7L7 8.4l-2.4 1.7.9-2.7-2.3-1.7h2.9z" fill="#ffde00"/></svg>',
+          eu: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#003399"/><g fill="#ffcc00"><circle cx="15" cy="4" r="1"/><circle cx="19.2" cy="5.5" r="1"/><circle cx="21" cy="10" r="1"/><circle cx="19.2" cy="14.5" r="1"/><circle cx="15" cy="16" r="1"/><circle cx="10.8" cy="14.5" r="1"/><circle cx="9" cy="10" r="1"/><circle cx="10.8" cy="5.5" r="1"/></g></svg>',
+        };
+        return map[id] || map.all;
+      }
+
+      function parseCsv(csvText) {
+        const rows = [];
+        let fields = [], field = '', quoted = false;
+        for (let i = 0; i < csvText.length; i++) {
+          const ch = csvText[i];
+          if (quoted) {
+            if (ch === '"' && csvText[i + 1] === '"') { field += '"'; i++; }
+            else if (ch === '"') quoted = false;
+            else field += ch;
+          } else if (ch === '"' && field.length === 0) quoted = true;
+          else if (ch === ',') { fields.push(field.trim()); field = ''; }
+          else if (ch === '\n' || ch === '\r') {
+            if (ch === '\r' && csvText[i + 1] === '\n') i++;
+            fields.push(field.trim());
+            if (fields.some((v) => v !== '')) rows.push(fields);
+            fields = []; field = '';
+          } else field += ch;
+        }
+        fields.push(field.trim());
+        if (fields.some((v) => v !== '')) rows.push(fields);
+        if (rows.length < 2) return [];
+        const headers = rows[0].map((h) => h.replace(/^\uFEFF/, ''));
+        const req = ['Quốc gia', 'Tên ngày lễ', '2027', '2028', '2029', '2030', 'Lưu ý du lịch'];
+        const idx = req.map((h) => headers.indexOf(h));
+        if (idx.some((i) => i < 0)) return [];
+        return rows.slice(1).map((r, ri) => ({
+          country: r[idx[0]],
+          name: r[idx[1]],
+          dates: { 2027: r[idx[2]], 2028: r[idx[3]], 2029: r[idx[4]], 2030: r[idx[5]] },
+          advice: r[idx[6]],
+          rowIndex: ri,
+        }));
+      }
+
+      function parseCsvDate(value, year) {
+        const num = /^(\d{1,2})\/(\d{1,2})$/.exec(value);
+        const named = /^(\d{1,2})-([A-Za-z]{3})$/.exec(value);
+        let d, m;
+        if (num) { d = Number(num[1]); m = Number(num[2]); }
+        else if (named) {
+          const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+          m = months.indexOf(named[2].toLowerCase()) + 1;
+          d = Number(named[1]);
+        } else return null;
+        if (m < 1 || m > 12) return null;
+        return { day: d, month: m };
+      }
+
+      function parseCsvSpans(value, year) {
+        const range = /^(.+?)\s+-\s+(.+)$/.exec(value);
+        if (range) {
+          const s = parseCsvDate(range[1], year);
+          const e = parseCsvDate(range[2], year);
+          if (!s || !e) return [];
+          const sy = s.month * 100 + s.day > e.month * 100 + e.day ? year - 1 : year;
+          return [{ startDate: toDateStr(sy, s.month - 1, s.day), endDate: toDateStr(year, e.month - 1, e.day) }];
+        }
+        return value.split(/\s*[&;]\s*/).filter(Boolean).map((v) => {
+          const dt = parseCsvDate(v, year);
+          if (!dt) return null;
+          const ds = toDateStr(year, dt.month - 1, dt.day);
+          return { startDate: ds, endDate: ds };
+        }).filter(Boolean);
+      }
+
+      function getPeriodsFor(destId, year) {
+        if (destId === 'vn') {
+          return (VN_PERIODS_BY_YEAR[year] || []).map((p) => ({ ...p, countryId: 'vn' }));
+        }
+        if (destId === 'all') {
+          return INTERNATIONAL_IDS.flatMap((id) => getPeriodsFor(id, year)).sort((a, b) => a.startDate.localeCompare(b.startDate));
+        }
+        const periods = [];
+        globalCalendarRows.forEach((row) => {
+          if (GLOBAL_CALENDAR_COUNTRIES.get(row.country) !== destId) return;
+          const cell = row.dates[year];
+          if (!cell) return;
+          parseCsvSpans(cell, year).forEach((span, idx) => {
+            const startYear = Number(span.startDate.slice(0, 4));
+            const startMonth = Number(span.startDate.slice(5, 7)) - 1;
+            const days = Math.round((parseDateStr(span.endDate) - parseDateStr(span.startDate)) / 86400000) + 1;
+            const advice = row.advice || 'Ngày lễ có thể làm tăng lượng khách và giá dịch vụ.';
+            const crowdLevel = /quá tải|cực kỳ đông|rất đông|cao điểm|đông đúc/i.test(advice) ? 'extreme' : 'high';
+            periods.push({
+              id: `${year}-${destId}-${row.rowIndex}-${idx}`,
+              name: destId === 'eu' ? `${row.country}: ${row.name}` : row.name,
+              startDate: span.startDate,
+              endDate: span.endDate,
+              monthIndex: startYear < year ? 0 : startMonth,
+              totalBreakDays: days,
+              crowdLevel,
+              advice,
+              countryId: destId,
+            });
+          });
+        });
+        if (destId === 'bali') {
+          periods.push({
+            id: `${year}-bali-summer`,
+            name: 'Cao điểm mùa hè',
+            startDate: `${year}-07-01`,
+            endDate: `${year}-08-31`,
+            monthIndex: 6,
+            totalBreakDays: 62,
+            crowdLevel: 'extreme',
+            advice: 'Mùa khô trùng cao điểm khách quốc tế, giá phòng và giao thông tăng mạnh.',
+            countryId: 'bali',
+          });
+        }
+        if (destId === 'eu') {
+          periods.push({
+            id: `${year}-eu-summer`,
+            name: 'Cao điểm nghỉ hè châu Âu',
+            startDate: `${year}-07-01`,
+            endDate: `${year}-08-31`,
+            monthIndex: 6,
+            totalBreakDays: 62,
+            crowdLevel: 'extreme',
+            advice: 'Mùa nghỉ hè toàn châu Âu, điểm tham quan đông và giá dịch vụ cao.',
+            countryId: 'eu',
+          });
+        }
+        return periods.sort((a, b) => a.startDate.localeCompare(b.startDate));
+      }
+
+      function getHolidayMap(year, periods) {
+        if (state.destinationId === 'vn') {
+          return new Map((VN_ENTRIES_BY_YEAR[year] || []).map((e) => [e.date, e]));
+        }
+        const map = new Map();
+        for (const p of periods) {
+          const cur = parseDateStr(p.startDate);
+          const end = parseDateStr(p.endDate);
+          while (cur <= end) {
+            if (cur.getFullYear() === year) {
+              const key = toDateStr(cur.getFullYear(), cur.getMonth(), cur.getDate());
+              const prev = map.get(key);
+              const label = state.destinationId === 'all' ? `${getDestination(p.countryId).shortName}: ${p.name}` : p.name;
+              map.set(key, {
+                date: key,
+                name: prev ? `${prev.name}; ${label}` : label,
+                category: 'official',
+                note: p.advice,
+              });
+            }
+            cur.setDate(cur.getDate() + 1);
+          }
+        }
+        return map;
+      }
+
+      function buildMonths(year, holidayMap) {
+        const list = [];
+        const today = new Date();
+        const todayStr = toDateStr(today.getFullYear(), today.getMonth(), today.getDate());
+        for (let m = 0; m < 12; m++) {
+          const first = new Date(year, m, 1);
+          const offset = (first.getDay() + 6) % 7;
+          const total = new Date(year, m + 1, 0).getDate();
+          const days = [];
+          let officialCount = 0, compCount = 0, bridgeCount = 0;
+          for (let i = 0; i < offset; i++) days.push({ isCurrent: false });
+          for (let d = 1; d <= total; d++) {
+            const dt = new Date(year, m, d);
+            const dow = dt.getDay();
+            const dateStr = toDateStr(year, m, d);
+            const holiday = holidayMap.get(dateStr) || null;
+            if (holiday?.category === 'official') officialCount++;
+            else if (holiday?.category === 'compensatory') compCount++;
+            else if (holiday?.category === 'bridge') bridgeCount++;
+            days.push({
+              isCurrent: true,
+              day: d,
+              dateStr,
+              isWeekend: dow === 0 || dow === 6,
+              isToday: dateStr === todayStr,
+              holiday,
+            });
+          }
+          list.push({
+            monthIndex: m,
+            name: MONTH_NAMES[m],
+            days,
+            officialCount,
+            compCount,
+            bridgeCount,
+            isQuiet: officialCount === 0 && compCount === 0 && bridgeCount === 0,
+          });
+        }
+        return list;
+      }
+
+      function analyzeTrip(holidayMap) {
+        if (!state.tripStart) return null;
+        const start = state.tripStart;
+        const end = state.tripEnd || start;
+        const isPickingEnd = !state.tripEnd;
+        const sObj = parseDateStr(start);
+        const eObj = parseDateStr(end);
+        const cur = new Date(sObj.getTime());
+
+        let totalDays = 0, weekendCount = 0;
+        const hitOfficial = [], hitComp = [], hitBridge = [];
+
+        while (cur <= eObj) {
+          totalDays++;
+          const dow = cur.getDay();
+          if (dow === 0 || dow === 6) weekendCount++;
+          const key = toDateStr(cur.getFullYear(), cur.getMonth(), cur.getDate());
+          const h = holidayMap.get(key);
+          if (h) {
+            if (h.category === 'official') hitOfficial.push(h);
+            else if (h.category === 'compensatory') hitComp.push(h);
+            else if (state.showBridgeDays) hitBridge.push(h);
+          }
+          cur.setDate(cur.getDate() + 1);
+        }
+
+        const nearSet = new Set();
+        [sObj, eObj].forEach((b) => {
+          [-2, -1, 1, 2].forEach((off) => {
+            const p = new Date(b.getTime());
+            p.setDate(p.getDate() + off);
+            const k = toDateStr(p.getFullYear(), p.getMonth(), p.getDate());
+            const found = holidayMap.get(k);
+            if (found && (found.category !== 'bridge' || state.showBridgeDays)) {
+              nearSet.add(found.name);
+            }
+          });
+        });
+
+        const nights = Math.max(0, totalDays - 1);
+        const hitNames = [...new Set([...hitOfficial, ...hitComp, ...hitBridge].map((x) => x.name))];
+        let verdict = 'ideal', shortLabel = 'Không trùng lễ', title = '', summary = '';
+
+        if (hitOfficial.length || hitComp.length || hitBridge.length) {
+          verdict = 'avoid';
+          shortLabel = 'Trùng ngày cao điểm';
+          title = `Chạm ${hitOfficial.length + hitComp.length + hitBridge.length} ngày đông đúc`;
+          summary = `Lịch trình trùng ${hitNames.slice(0, 3).join(', ')}. Vé máy bay và khách sạn thường tăng mạnh — bạn có thể thử đổi sang điểm đến khác hoặc dịch lịch 3–4 ngày.`;
+        } else if (nearSet.size > 0) {
+          verdict = 'caution';
+          shortLabel = 'Sát ngày lễ';
+          title = 'Khá gần kỳ nghỉ lễ (±2 ngày)';
+          summary = `Không trùng trực tiếp nhưng chỉ cách "${[...nearSet][0]}" 1–2 ngày. Chiều đi hoặc chiều về có thể đông hơn ngày thường.`;
+        } else if (weekendCount > 0) {
+          verdict = 'ideal';
+          shortLabel = 'Né đông tốt';
+          title = 'Thoáng khách — Hoàn toàn né được lễ';
+          summary = `Không dính ngày lễ hay cao điểm nào (chỉ gồm ${weekendCount} ngày cuối tuần bình thường). Rất thuận lợi để săn vé và đặt phòng.`;
+        } else {
+          verdict = 'ideal';
+          shortLabel = 'Khung ngày vàng';
+          title = 'Khung ngày vàng — Cực kỳ vắng khách';
+          summary = 'Toàn bộ chuyến đi nằm gọn trong các ngày giữa tuần không lễ. Trải nghiệm thoải mái và tối ưu chi phí nhất.';
+        }
+
+        return { start, end, isPickingEnd, totalDays, nights, weekendCount, hitNames, verdict, shortLabel, title, summary };
+      }
+
+      // =========================================================================
+      // 4. RENDER GIAO DIỆN CHÍNH
+      // =========================================================================
+      function showToast(message, undoAction = null) {
+        clearTimeout(state.toastTimer);
+        state.toast = { message, undoAction };
+        renderToast();
+        state.toastTimer = setTimeout(() => {
+          state.toast = null;
+          renderToast();
+        }, undoAction ? 5000 : 2800);
+      }
+
+      function renderToast() {
+        const root = document.getElementById('toast-root');
+        if (!state.toast) {
+          root.innerHTML = '';
+          return;
+        }
+        root.innerHTML = `
+          <div class="toast-bar flex items-center justify-between gap-4 text-xs sm:text-sm" role="status" aria-live="polite">
+            <span class="font-medium">${escapeHtml(state.toast.message)}</span>
+            ${state.toast.undoAction ? `<button type="button" data-action="undo-toast" class="text-[#ddf66b] font-bold hover:underline shrink-0 cursor-pointer">Hoàn tác</button>` : ''}
+          </div>
+        `;
+      }
+
+      function renderDestinationTabs() {
+        const el = document.getElementById('destination-tabs');
+        el.innerHTML = DESTINATIONS.map((d) => {
+          const active = d.id === state.destinationId;
+          return `
+            <button
+              type="button"
+              role="tab"
+              aria-selected="${active}"
+              data-action="select-dest"
+              data-dest="${d.id}"
+              class="dest-tab ${active ? 'is-active' : ''}"
+            >
+              ${getFlagSvg(d.id)}
+              <span>${escapeHtml(d.shortName)}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function renderYearSwitcher() {
+        const el = document.getElementById('year-switcher');
+        el.innerHTML = SUPPORTED_YEARS.map((y) => {
+          const active = y === state.selectedYear;
+          return `
+            <button
+              type="button"
+              data-action="select-year"
+              data-year="${y}"
+              class="px-3 py-1.5 rounded-md text-xs font-bold tabular-nums transition-colors cursor-pointer whitespace-nowrap ${
+                active ? 'bg-[#171913] text-[#ddf66b]' : 'text-[#5b6054] hover:text-[#171913]'
+              }"
+            >${y}</button>
+          `;
+        }).join('');
+      }
+
+      function renderOverviewStrip(months, periods) {
+        const dest = getDestination(state.destinationId);
+        const el = document.getElementById('overview-strip');
+
+        let metaText = '';
+        if (state.destinationId === 'vn') {
+          const entries = VN_ENTRIES_BY_YEAR[state.selectedYear] || [];
+          const official = entries.filter((e) => e.category === 'official').length;
+          const comp = entries.filter((e) => e.category === 'compensatory').length;
+          metaText = `${official} ngày chính lễ · ${comp} ngày nghỉ bù · ${periods.length} đợt cao điểm`;
+        } else {
+          metaText = `${periods.length} dịp lễ & cao điểm cần lưu ý trong năm ${state.selectedYear}`;
+        }
+
+        const quickMonths = state.destinationId === 'vn'
+          ? months.filter((m) => m.isQuiet).map((m) => ({ idx: m.monthIndex, label: `T${m.monthIndex + 1}`, sub: 'Vắng lễ' }))
+          : state.destinationId === 'all'
+          ? [2, 3, 4, 5, 9, 10, 11].map((m) => ({ idx: m - 1, label: `T${m}`, sub: '' }))
+          : dest.bestMonths.map((m) => ({ idx: m - 1, label: `T${m}`, sub: dest.monthReasons?.[m] || '' }));
+
+        const quickLabel = state.destinationId === 'vn' ? 'Tháng vàng né đông' : 'Tháng nên đi';
+
+        el.innerHTML = `
+          <div class="lg:col-span-7 space-y-1">
+            <div class="flex flex-wrap items-center gap-2 text-xs text-[#656a5e] font-medium tabular-nums">
+              <span class="inline-flex items-center gap-1.5 font-bold text-[#171913]">${getFlagSvg(dest.id)} ${escapeHtml(dest.name)}</span>
+              <span aria-hidden="true">·</span>
+              <span>${escapeHtml(metaText)}</span>
+            </div>
+            <p class="text-sm text-[#3c4036] leading-relaxed">${escapeHtml(dest.season)}</p>
+          </div>
+          <div class="lg:col-span-5 flex flex-col lg:items-end gap-1.5">
+            <span class="text-xs font-semibold text-[#5b6054]">${quickLabel} (bấm để tới tháng)</span>
+            <div class="flex flex-wrap lg:justify-end gap-1.5">
+              ${quickMonths.map((item) => `
+                <button
+                  type="button"
+                  data-action="scroll-month"
+                  data-month="${item.idx}"
+                  title="${escapeHtml(item.sub || MONTH_NAMES[item.idx])}"
+                  class="px-2.5 py-1.5 rounded-lg bg-[#eef7cd] hover:bg-[#ddf66b] text-[#2c3d0e] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  ${escapeHtml(item.label)}${item.sub && state.destinationId !== 'vn' ? ` · ${escapeHtml(item.sub)}` : ''}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderFiltersAndLegend() {
+        const filterEl = document.getElementById('filter-controls');
+        filterEl.innerHTML = `
+          ${state.destinationId === 'vn' ? `
+            <button type="button" data-action="toggle-bridge" class="px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              state.showBridgeDays ? 'bg-[#171913] text-white border-[#171913]' : 'bg-white text-[#555a4e] border-[#e2e5dc] hover:border-[#b9bfb0]'
+            }">
+              ${state.showBridgeDays ? '✓ ' : ''}Ngày liền kề cuối tuần
+            </button>
+          ` : ''}
+          <button type="button" data-action="toggle-weekends" class="px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            state.highlightWeekends ? 'bg-[#171913] text-white border-[#171913]' : 'bg-white text-[#555a4e] border-[#e2e5dc] hover:border-[#b9bfb0]'
+          }">
+            ${state.highlightWeekends ? '✓ ' : ''}Nổi bật T7–CN
+          </button>
+          <button type="button" data-action="toggle-only-holiday" class="px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            state.onlyHolidayMonths ? 'bg-[#171913] text-white border-[#171913]' : 'bg-white text-[#555a4e] border-[#e2e5dc] hover:border-[#b9bfb0]'
+          }">
+            ${state.onlyHolidayMonths ? 'Chỉ tháng có cao điểm' : 'Cả 12 tháng'}
+          </button>
+        `;
+
+        const legendEl = document.getElementById('calendar-legend');
+        legendEl.innerHTML = `
+          <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-3 h-3 rounded bg-[#fee2e2] border border-[#fca5a5]"></span> Chính lễ / Cao điểm cần né</span>
+          ${state.destinationId === 'vn' ? `
+            <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-3 h-3 rounded bg-[#fef3c7] border border-[#fcd34d]"></span> Nghỉ bù & Liền kề</span>
+          ` : ''}
+          <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-3 h-3 rounded bg-[#eef7cd] border border-[#b7d25b]"></span> Tháng gợi ý / Vắng lễ</span>
+          <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-3 h-3 rounded bg-[#171913]"></span> Ngày đi / về</span>
+        `;
+
+        const hintEl = document.getElementById('day-inspector-hint');
+        hintEl.textContent = state.tripStart && !state.tripEnd
+          ? `Đang chọn ngày đi ${formatShortVi(state.tripStart)} — hãy bấm chọn ngày về`
+          : 'Mẹo: Đổi quốc gia ở trên sẽ giữ nguyên ngày bạn chọn để so sánh nhanh';
+      }
+
+      function renderCalendarGrid(months) {
+        const container = document.getElementById('calendar-grid');
+        const dest = getDestination(state.destinationId);
+
+        const visible = state.onlyHolidayMonths
+          ? months.filter((m) => m.officialCount > 0 || m.compCount > 0 || (state.showBridgeDays && m.bridgeCount > 0))
+          : months;
+
+        const weekdaysHtml = WEEKDAYS.map((w, i) => `
+          <div class="text-[11px] font-bold py-1 text-center ${i === 6 ? 'text-[#b91c1c]' : 'text-[#7c8274]'}">${w}</div>
+        `).join('');
+
+        container.innerHTML = visible.map((m) => {
+          const recDests = state.destinationId === 'all'
+            ? INTERNATIONAL_IDS.map(getDestination).filter((d) => d.bestMonths.includes(m.monthIndex + 1))
+            : dest.bestMonths.includes(m.monthIndex + 1) ? [dest] : [];
+
+          const isRecommended = state.destinationId === 'vn' ? m.isQuiet : recDests.length > 0;
+
+          let statusText = '';
+          if (state.destinationId === 'vn') {
+            if (m.officialCount > 0) statusText = `${m.officialCount} lễ${m.compCount ? ` · +${m.compCount} bù` : ''}`;
+            else if (m.compCount > 0) statusText = `${m.compCount} nghỉ bù`;
+            else if (m.bridgeCount > 0 && state.showBridgeDays) statusText = 'Liền kề lễ';
+            else statusText = 'Vắng lễ';
+          } else {
+            statusText = m.officialCount > 0 ? `${m.officialCount} ngày cao điểm` : 'Thoáng khách';
+          }
+
+          const daysHtml = m.days.map((c) => {
+            if (!c.isCurrent) return '<div class="h-9"></div>';
+            const isStart = c.dateStr === state.tripStart;
+            const isEnd = state.tripEnd && c.dateStr === state.tripEnd;
+            const isMid = state.tripStart && state.tripEnd && c.dateStr > state.tripStart && c.dateStr < state.tripEnd;
+
+            let cls = 'day-cell tabular-nums ';
+            if (isStart || isEnd) cls += 'day-trip-endpoint ';
+            else if (isMid) cls += 'day-trip-middle ';
+            else if (c.holiday?.category === 'official') cls += 'day-official ';
+            else if (c.holiday?.category === 'compensatory') cls += 'day-compensatory ';
+            else if (c.holiday?.category === 'bridge' && state.showBridgeDays) cls += 'day-bridge ';
+            else if (state.highlightWeekends && c.isWeekend) cls += 'day-weekend ';
+            else cls += 'day-normal ';
+
+            if (c.isToday) cls += 'day-today ';
+
+            const showHolidayDot = (isStart || isEnd || isMid) && c.holiday && (c.holiday.category !== 'bridge' || state.showBridgeDays);
+            const titleAttr = c.holiday ? `${formatFullVi(c.dateStr)} — ${c.holiday.name}` : formatFullVi(c.dateStr);
+
+            return `
+              <button type="button" data-action="select-day" data-date="${c.dateStr}" title="${escapeHtml(titleAttr)}" class="${cls}">
+                <span>${c.day}</span>
+                ${showHolidayDot ? '<span class="w-1.5 h-1.5 rounded-full bg-[#ef4444] absolute bottom-0.5"></span>' : ''}
+              </button>
+            `;
+          }).join('');
+
+          const monthHolidays = state.destinationId === 'vn'
+            ? (VN_ENTRIES_BY_YEAR[state.selectedYear] || []).filter((e) => (e.category === 'official' || e.category === 'compensatory') && e.date.startsWith(`${state.selectedYear}-${pad2(m.monthIndex + 1)}-`))
+            : getPeriodsFor(state.destinationId, state.selectedYear).filter((p) => {
+                const ms = toDateStr(state.selectedYear, m.monthIndex, 1);
+                const me = toDateStr(state.selectedYear, m.monthIndex, new Date(state.selectedYear, m.monthIndex + 1, 0).getDate());
+                return p.startDate <= me && p.endDate >= ms;
+              });
+
+          const footerHtml = monthHolidays.length > 0 ? `
+            <div class="px-3.5 py-2.5 border-t border-[#eef0e8] bg-[#fafbf8] space-y-1">
+              ${monthHolidays.slice(0, 4).map((h) => {
+                const dateLbl = h.date ? formatShortVi(h.date) : `${formatShortVi(h.startDate)}–${formatShortVi(h.endDate)}`;
+                return `
+                  <div class="flex items-center gap-2 text-[11px] leading-snug">
+                    <span class="font-mono font-semibold text-[#991b1b] shrink-0 tabular-nums">${escapeHtml(dateLbl)}</span>
+                    <span class="text-[#3f4439] truncate">${escapeHtml(h.name)}</span>
+                  </div>
+                `;
+              }).join('')}
+              ${monthHolidays.length > 4 ? `<div class="text-[11px] text-[#656a5e]">+${monthHolidays.length - 4} dịp khác</div>` : ''}
+            </div>
+          ` : '';
+
+          const flagsHtml = state.destinationId === 'all' && recDests.length > 0
+            ? `<div class="inline-flex items-center gap-1">${recDests.map((d) => `<span title="${escapeHtml(d.name)}">${getFlagSvg(d.id)}</span>`).join('')}</div>`
+            : '';
+
+          return `
+            <article id="month-card-${m.monthIndex}" class="month-card flex flex-col ${isRecommended ? 'is-recommended' : ''}">
+              <div class="month-card-head px-4 py-2.5 border-b border-[#ecefe6] bg-[#fafbf8] flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <h2 class="text-sm font-extrabold text-[#171913]">${m.name}</h2>
+                  ${isRecommended && state.destinationId !== 'vn' ? '<span class="text-[11px] font-bold text-[#3f5714]">· Gợi ý</span>' : ''}
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  ${flagsHtml}
+                  <span class="text-[11px] font-semibold tabular-nums ${m.officialCount > 0 ? 'text-[#991b1b]' : 'text-[#48601b]'}">${escapeHtml(statusText)}</span>
+                </div>
+              </div>
+              <div class="px-3 pt-2.5 pb-1 grid grid-cols-7 gap-1">${weekdaysHtml}</div>
+              <div class="px-3 pb-3 grid grid-cols-7 gap-1 flex-1">${daysHtml}</div>
+              ${footerHtml}
+            </article>
+          `;
+        }).join('');
+      }
+
+      function renderDirectory(periods) {
+        const el = document.getElementById('holiday-directory');
+        const dest = getDestination(state.destinationId);
+        document.getElementById('directory-title').textContent = state.destinationId === 'vn'
+          ? `Các đợt nghỉ lễ quốc gia cần né năm ${state.selectedYear}`
+          : `Các dịp lễ & cao điểm tại ${dest.name} (${state.selectedYear})`;
+        document.getElementById('directory-source').textContent = state.destinationId === 'vn'
+          ? 'Theo Bộ luật Lao động Việt Nam'
+          : `${dest.name} · Dữ liệu tham khảo`;
+
+        if (periods.length === 0) {
+          el.innerHTML = `<div class="p-6 text-sm text-[#656a5e]">Đang tải dữ liệu ngày lễ quốc tế...</div>`;
+          return;
+        }
+
+        el.innerHTML = periods.map((p) => {
+          const levelText = p.crowdLevel === 'extreme' ? 'Cực kỳ đông' : p.crowdLevel === 'high' ? 'Đông đúc' : 'Đông cục bộ';
+          const levelClass = p.crowdLevel === 'extreme' ? 'text-[#991b1b]' : p.crowdLevel === 'high' ? 'text-[#92400e]' : 'text-[#5b6054]';
+          const rangeLbl = `${formatShortVi(p.startDate)} – ${formatShortVi(p.endDate)}/${state.selectedYear}`;
+          return `
+            <button
+              type="button"
+              data-action="scroll-month"
+              data-month="${p.monthIndex}"
+              class="w-full text-left px-5 py-4 hover:bg-[#f7f8f3] transition-colors flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-6 cursor-pointer"
+            >
+              <div class="lg:w-72 shrink-0">
+                <div class="flex items-center gap-2">
+                  ${p.countryId && p.countryId !== 'vn' ? getFlagSvg(p.countryId) : ''}
+                  <span class="text-sm font-bold text-[#171913]">${escapeHtml(p.name)}</span>
+                </div>
+                <div class="mt-0.5 text-xs text-[#656a5e] tabular-nums">
+                  <span class="font-semibold text-[#2d3127]">${escapeHtml(rangeLbl)}</span>
+                  <span aria-hidden="true"> · </span>
+                  <span class="font-bold ${levelClass}">${levelText}</span>
+                </div>
+              </div>
+              <p class="text-xs sm:text-sm text-[#4f5448] flex-1 leading-relaxed">${escapeHtml(p.advice)}</p>
+              <span class="hidden lg:inline text-xs font-semibold text-[#656a5e] shrink-0">Xem tháng →</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function renderFloatingTripSummary(holidayMap) {
+        const root = document.getElementById('floating-trip-root');
+        const mobileBar = document.getElementById('mobile-bottom-bar');
+        const trip = analyzeTrip(holidayMap);
+
+        if (!trip) {
+          root.innerHTML = '';
+          mobileBar.classList.remove('is-hidden-for-trip');
+          return;
+        }
+
+        // Trên Mobile: ẩn Bottom Nav để tránh chồng 3 lớp nổi
+        mobileBar.classList.add('is-hidden-for-trip');
+
+        const badgeStyles = trip.verdict === 'avoid'
+          ? 'bg-[#fee2e2] text-[#991b1b]'
+          : trip.verdict === 'caution'
+          ? 'bg-[#fef3c7] text-[#92400e]'
+          : 'bg-[#ddf66b] text-[#171913]';
+        const iconChar = trip.verdict === 'ideal' ? '✓' : '!';
+        const durationLabel = trip.isPickingEnd
+          ? 'Đang chọn ngày về...'
+          : trip.totalDays === 1 ? '1 ngày' : `${trip.totalDays} ngày ${trip.nights} đêm`;
+        const dateRange = trip.start === trip.end
+          ? formatShortVi(trip.start)
+          : `${formatShortVi(trip.start)} – ${formatShortVi(trip.end)}`;
+
+        root.innerHTML = `
+          <div class="floating-trip-bar overflow-hidden" role="region" aria-label="Phân tích lịch trình đã chọn">
+            ${state.tripSummaryExpanded ? `
+              <div class="px-4 pt-3.5 pb-3 border-b border-[#ecefe6] bg-[#fafbf7] space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-xs font-extrabold text-[#171913]">${escapeHtml(trip.title)}</p>
+                  <span class="text-[11px] font-semibold text-[#656a5e] tabular-nums">${escapeHtml(getDestination(state.destinationId).name)}</span>
+                </div>
+                <p class="text-xs text-[#4b5044] leading-relaxed">${escapeHtml(trip.summary)}</p>
+              </div>
+            ` : ''}
+
+            <div class="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <button
+                type="button"
+                data-action="toggle-trip-expand"
+                class="flex items-center gap-2.5 text-left min-w-0 flex-1 cursor-pointer group"
+                aria-expanded="${state.tripSummaryExpanded}"
+              >
+                <span class="w-7 h-7 rounded-full inline-grid place-items-center text-xs font-extrabold shrink-0 ${badgeStyles}">${iconChar}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 text-xs font-bold text-[#171913] truncate">
+                    <span>${escapeHtml(trip.shortLabel)}</span>
+                    <span class="text-[#8b9183]" aria-hidden="true">·</span>
+                    <span class="tabular-nums">${escapeHtml(dateRange)}</span>
+                  </div>
+                  <div class="text-[11px] text-[#656a5e] tabular-nums flex items-center gap-1.5">
+                    <span>${escapeHtml(durationLabel)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span class="underline underline-offset-2 group-hover:text-[#171913]">${state.tripSummaryExpanded ? 'Thu gọn' : 'Xem chi tiết'}</span>
+                  </div>
+                </div>
+              </button>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-action="open-flight-drawer" class="flex-1 sm:flex-none min-h-[2.35rem] px-3.5 py-1.5 rounded-lg bg-[#171913] text-[#ddf66b] hover:bg-[#2a2e22] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap">
+                  Tìm vé
+                </button>
+                <button type="button" data-action="open-planner-from-calendar" class="flex-1 sm:flex-none min-h-[2.35rem] px-3.5 py-1.5 rounded-lg bg-[#ddf66b] text-[#171913] hover:bg-[#c9ec48] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap">
+                  Lập kế hoạch
+                </button>
+                <button type="button" data-action="clear-trip" aria-label="Xóa khoảng ngày đã chọn" class="min-h-[2.35rem] min-w-[2.35rem] inline-grid place-items-center rounded-lg border border-[#e2e5dc] text-[#5c6155] hover:bg-[#f2f3ee] hover:text-[#171913] text-sm font-bold cursor-pointer">
+                  ×
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // =========================================================================
+      // 5. FLIGHT DRAWER (TINH GỌN, NÚT ĐẢO CHIỀU TRỰC QUAN)
+      // =========================================================================
+      function renderFlightDrawer() {
+        const root = document.getElementById('flight-drawer-root');
+        const fs = state.flight;
+        if (!fs.isOpen) { root.innerHTML = ''; return; }
+
+        const optionsHtml = (selected) => AIRPORTS.map((g) => `
+          <optgroup label="${escapeHtml(g.group)}">
+            ${g.items.map((i) => `<option value="${i.code}" ${i.code === selected ? 'selected' : ''}>${escapeHtml(i.label)}</option>`).join('')}
+          </optgroup>
+        `).join('');
+
+        const totalPax = fs.adults + fs.children + fs.infants;
+        const tripLbl = fs.oneWay ? 'Một chiều' : 'Khứ hồi';
+        const otaList = [
+          { name: 'Google Flights', url: `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${fs.origin} to ${fs.destination} on ${fs.departureAt}`)}&curr=VND&hl=vi` },
+          { name: 'Skyscanner', url: `https://www.skyscanner.com.vn/` },
+          { name: 'Traveloka', url: `https://www.traveloka.com/vi-vn/flight` },
+          { name: 'Booking.com', url: `https://flights.booking.com/` },
+          { name: 'Trip.com', url: `https://vn.trip.com/flights/` },
+          { name: 'Agoda', url: `https://www.agoda.com/vi-vn/flights` },
+        ];
+
+        root.innerHTML = `
+          <div class="drawer-backdrop" data-backdrop="flight" data-action="close-flight-drawer" role="presentation">
+            <aside class="drawer-panel drawer-panel--narrow" role="dialog" aria-modal="true" aria-label="Tra cứu vé máy bay">
+              <header class="px-5 py-4 bg-white border-b border-[#e2e5dc] flex items-start justify-between gap-3 shrink-0">
+                <div>
+                  <h2 class="text-base font-extrabold text-[#171913]">Tra cứu vé máy bay</h2>
+                  <p class="text-xs text-[#656a5e] mt-0.5 tabular-nums">${fs.origin} → ${fs.destination} · ${tripLbl} · ${totalPax} khách</p>
+                </div>
+                <button type="button" data-action="close-flight-drawer" class="w-9 h-9 rounded-lg border border-[#e2e5dc] bg-[#f7f8f3] hover:bg-[#ebeee4] inline-grid place-items-center text-[#171913] cursor-pointer" aria-label="Đóng">×</button>
+              </header>
+
+              <div class="flex-1 overflow-y-auto p-5 space-y-4">
+                <section class="surface-card rounded-xl p-4 space-y-4">
+                  <!-- Loại vé -->
+                  <div class="inline-flex p-1 rounded-lg bg-[#f2f3ee] border border-[#e2e5dc]">
+                    <button type="button" data-action="set-trip-type" data-type="rt" class="px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer ${!fs.oneWay ? 'bg-white text-[#171913] shadow-sm' : 'text-[#656a5e]'}">Khứ hồi</button>
+                    <button type="button" data-action="set-trip-type" data-type="ow" class="px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer ${fs.oneWay ? 'bg-white text-[#171913] shadow-sm' : 'text-[#656a5e]'}">Một chiều</button>
+                  </div>
+
+                  <!-- Chặng bay với nút Đảo chiều gọn gàng (không kéo rộng 100% trên mobile) -->
+                  <div class="relative grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-semibold text-[#5b6054] mb-1">Điểm khởi hành</label>
+                      <select data-flight-field="origin" class="w-full h-10 px-3 rounded-lg border border-[#e2e5dc] bg-[#fafbf8] text-xs font-semibold text-[#171913]">${optionsHtml(fs.origin)}</select>
+                    </div>
+                    <button
+                      type="button"
+                      data-action="swap-airports"
+                      title="Đảo chiều sân bay"
+                      aria-label="Đảo chiều sân bay"
+                      class="absolute right-3 top-1/2 -translate-y-1/2 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 sm:top-[2.15rem] sm:translate-y-0 z-10 w-8 h-8 rounded-full bg-white border border-[#cdd2c5] shadow-sm hover:bg-[#eef7cd] inline-grid place-items-center text-[#171913] cursor-pointer"
+                    >⇄</button>
+                    <div>
+                      <label class="block text-xs font-semibold text-[#5b6054] mb-1">Điểm đến</label>
+                      <select data-flight-field="destination" class="w-full h-10 px-3 rounded-lg border border-[#e2e5dc] bg-[#fafbf8] text-xs font-semibold text-[#171913]">${optionsHtml(fs.destination)}</select>
+                    </div>
+                  </div>
+
+                  <!-- Ngày đi / về -->
+                  <div class="grid grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-semibold text-[#5b6054] mb-1">Ngày đi</label>
+                      <input type="date" data-flight-field="departureAt" value="${escapeHtml(fs.departureAt)}" class="w-full h-10 px-3 rounded-lg border border-[#e2e5dc] bg-[#fafbf8] text-xs font-semibold tabular-nums" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-[#5b6054] mb-1">Ngày về</label>
+                      <input type="date" data-flight-field="returnAt" value="${escapeHtml(fs.oneWay ? '' : fs.returnAt)}" ${fs.oneWay ? 'disabled' : ''} class="w-full h-10 px-3 rounded-lg border border-[#e2e5dc] bg-[#fafbf8] text-xs font-semibold tabular-nums disabled:opacity-45" />
+                    </div>
+                  </div>
+
+                  <!-- Hành khách -->
+                  <div class="grid grid-cols-3 gap-2">
+                    ${[
+                      { key: 'adults', lbl: 'Người lớn', sub: '12+ tuổi', val: fs.adults, min: 1 },
+                      { key: 'children', lbl: 'Trẻ em', sub: '2–11 tuổi', val: fs.children, min: 0 },
+                      { key: 'infants', lbl: 'Em bé', sub: '< 2 tuổi', val: fs.infants, min: 0 },
+                    ].map((p) => `
+                      <div class="p-2.5 rounded-lg border border-[#e2e5dc] bg-[#fafbf8] flex flex-col gap-1.5">
+                        <div>
+                          <div class="text-xs font-bold text-[#171913]">${p.lbl}</div>
+                          <div class="text-[11px] text-[#656a5e]">${p.sub}</div>
+                        </div>
+                        <div class="flex items-center justify-between">
+                          <button type="button" data-action="pax" data-key="${p.key}" data-delta="-1" ${p.val <= p.min ? 'disabled' : ''} class="w-7 h-7 rounded border border-[#e2e5dc] bg-white font-bold text-sm disabled:opacity-35 cursor-pointer">−</button>
+                          <span class="text-xs font-bold tabular-nums">${p.val}</span>
+                          <button type="button" data-action="pax" data-key="${p.key}" data-delta="1" class="w-7 h-7 rounded border border-[#e2e5dc] bg-white font-bold text-sm cursor-pointer">+</button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </section>
+
+                <section class="surface-card rounded-xl p-4 space-y-3">
+                  <div class="flex items-baseline justify-between">
+                    <h3 class="text-sm font-bold text-[#171913]">Đối chiếu nhanh 6 sàn đặt vé</h3>
+                    <span class="text-xs text-[#656a5e] tabular-nums">${fs.origin} → ${fs.destination}</span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    ${otaList.map((o) => `
+                      <a href="${escapeHtml(o.url)}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-[#e2e5dc] bg-[#fafbf8] hover:border-[#a7c246] hover:bg-[#f4fae1] transition-colors">
+                        <div>
+                          <div class="text-xs font-bold text-[#171913]">${o.name}</div>
+                          <div class="text-[11px] text-[#656a5e]">${tripLbl} · ${totalPax} khách · VND</div>
+                        </div>
+                        <span class="w-7 h-7 rounded-full bg-[#ddf66b] text-[#171913] inline-grid place-items-center text-xs font-extrabold">↗</span>
+                      </a>
+                    `).join('')}
+                  </div>
+                </section>
+
+                <section class="rounded-xl p-4 bg-[#f4fae1] border border-[#cfe08e] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p class="text-sm font-bold text-[#171913]">Chốt xong ngày bay?</p>
+                    <p class="text-xs text-[#4b5626]">Chuyển thẳng sang Lập kế hoạch để tạo lịch trình & lưu Ví giấy tờ.</p>
+                  </div>
+                  <button type="button" data-action="handoff-to-planner" class="px-4 py-2 rounded-lg bg-[#171913] text-[#ddf66b] text-xs font-bold cursor-pointer whitespace-nowrap">
+                    Mở kế hoạch chuyến đi →
+                  </button>
+                </section>
+              </div>
+            </aside>
+          </div>
+        `;
+      }
+
+      // =========================================================================
+      // 6. TRIP PLANNER DRAWER MỚI (CONTENT-FIRST: TABS NGAY TRÊN ĐẦU)
+      // =========================================================================
+      function getActiveTrip() {
+        return state.planner.trips.find((t) => t.tripId === state.planner.activeTripId) || state.planner.trips[0];
+      }
+
+      function renderPlannerDrawer() {
+        const root = document.getElementById('planner-drawer-root');
+        const pl = state.planner;
+        if (!pl.isOpen) { root.innerHTML = ''; return; }
+
+        const trip = getActiveTrip();
+        const totalCost = trip.itinerary.reduce((sum, i) => sum + (Number(i.costNum) || 0), 0);
+        const dateRange = trip.startDate
+          ? `${formatFullVi(trip.startDate)} – ${formatFullVi(trip.endDate || trip.startDate)}`
+          : 'Chưa chọn ngày';
+
+        const tabs = [
+          { id: 'itinerary', label: `Lịch trình (${trip.itinerary.length})` },
+          { id: 'places', label: `Địa điểm (${trip.places.length})` },
+          { id: 'wallet', label: `Ví giấy tờ (${trip.wallet.length})` },
+          { id: 'handbook', label: `Cẩm nang (${trip.handbook.length})` },
+        ];
+
+        let tabHtml = '';
+
+        if (pl.activeTab === 'itinerary') {
+          const dayMap = new Map();
+          trip.itinerary.forEach((item) => {
+            if (!dayMap.has(item.dayNumber)) dayMap.set(item.dayNumber, { day: item.dayNumber, date: item.date, items: [] });
+            dayMap.get(item.dayNumber).items.push(item);
+          });
+          const groups = [...dayMap.values()].sort((a, b) => a.day - b.day);
+
+          tabHtml = `
+            <div class="space-y-4">
+              <!-- Thanh tóm tắt chi phí + nút Tạo AI 1 chạm -->
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#ecefe6]">
+                <div>
+                  <p class="text-xs text-[#656a5e]">Tổng chi phí ước tính</p>
+                  <p class="text-base font-extrabold text-[#171913] tabular-nums">${totalCost > 0 ? `${formatVnd(totalCost)} / người` : 'Chưa có mốc chi phí'}</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" data-action="toggle-ai-panel" class="px-3.5 py-2 rounded-lg bg-[#ddf66b] hover:bg-[#c9ec48] text-[#171913] text-xs font-bold cursor-pointer whitespace-nowrap">
+                    ${pl.showAiPanel ? 'Đóng tùy chỉnh AI' : 'Tạo kế hoạch tự động'}
+                  </button>
+                </div>
+              </div>
+
+              ${pl.showAiPanel ? `
+                <div class="p-4 rounded-xl bg-[#f7f8f3] border border-[#dce1d2] space-y-3">
+                  <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-extrabold text-[#171913]">Thiết lập tạo lịch trình 1 chạm</h4>
+                    <span class="text-[11px] text-[#656a5e]">Gọi trực tiếp API máy chủ</span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <input type="text" value="${escapeHtml(trip.city)}" placeholder="Thành phố trọng tâm" class="h-9 px-3 rounded-lg border border-[#e2e5dc] bg-white text-xs font-medium" />
+                    <select class="h-9 px-3 rounded-lg border border-[#e2e5dc] bg-white text-xs font-medium">
+                      <option>Tiết kiệm</option><option selected>Cân bằng</option><option>Thoải mái</option>
+                    </select>
+                    <select class="h-9 px-3 rounded-lg border border-[#e2e5dc] bg-white text-xs font-medium">
+                      <option selected>Khám phá & Văn hóa</option><option>Ẩm thực địa phương</option><option>Nghỉ dưỡng chậm</option>
+                    </select>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" data-action="simulate-ai-plan" ${pl.isGenerating ? 'disabled' : ''} class="px-4 py-2 rounded-lg bg-[#171913] text-[#ddf66b] text-xs font-bold cursor-pointer disabled:opacity-60">
+                      ${pl.isGenerating ? 'Đang tạo lịch trình...' : 'Tạo Lịch trình, Địa điểm & Cẩm nang ngay'}
+                    </button>
+                    <button type="button" data-action="toggle-manual-json" class="text-xs font-semibold text-[#5b6054] hover:text-[#171913] underline underline-offset-2 cursor-pointer">
+                      ${pl.showManualJson ? 'Ẩn cách thủ công' : 'Hoặc dùng Gemini Web miễn phí (không cần API key) ▾'}
+                    </button>
+                  </div>
+                  ${pl.showManualJson ? `
+                    <div class="pt-3 border-t border-[#e2e5dc] space-y-2 text-xs text-[#555a4e]">
+                      <p>Nếu chưa cấu hình API key, bạn vẫn có thể sao chép prompt chuẩn gửi sang Gemini Web rồi dán kết quả JSON lại đây.</p>
+                      <div class="flex gap-2">
+                        <button type="button" data-action="copy-demo-prompt" class="px-3 py-1.5 rounded-lg border border-[#cdd2c5] bg-white font-semibold text-[#171913] cursor-pointer">Sao chép prompt</button>
+                        <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg border border-[#cdd2c5] bg-white font-semibold text-[#171913]">Mở Gemini Web ↗</a>
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+
+              ${trip.summary ? `<p class="text-xs sm:text-sm text-[#4a4f43] leading-relaxed">${escapeHtml(trip.summary)}</p>` : ''}
+
+              ${groups.length === 0 ? `
+                <div class="p-6 rounded-xl border border-dashed border-[#cdd2c5] bg-[#fafbf8] text-center space-y-2">
+                  <p class="text-sm font-bold text-[#171913]">Chưa có lịch trình chi tiết</p>
+                  <p class="text-xs text-[#656a5e]">Nhấn "Tạo kế hoạch tự động" để xây dựng lịch trình theo từng khung giờ né đông.</p>
+                </div>
+              ` : groups.map((g) => `
+                <div class="space-y-2">
+                  <div class="flex items-baseline justify-between">
+                    <h4 class="text-sm font-extrabold text-[#171913]">Ngày ${g.day}</h4>
+                    <span class="text-xs text-[#656a5e] font-mono tabular-nums">${escapeHtml(formatFullVi(g.date))}</span>
+                  </div>
+                  <div class="divide-y divide-[#ecefe6] border-t border-[#ecefe6]">
+                    ${g.items.map((item) => `
+                      <article class="py-3 flex items-start justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                          <div class="text-xs font-medium text-[#656a5e] tabular-nums">
+                            <span class="font-mono font-semibold text-[#171913]">${escapeHtml(item.timeSlot)}</span>
+                            <span aria-hidden="true"> · </span>
+                            <span>${escapeHtml(item.location)}</span>
+                            ${item.estimatedCost ? `<span aria-hidden="true"> · </span><span class="font-semibold text-[#3f5714]">${escapeHtml(item.estimatedCost)}</span>` : ''}
+                          </div>
+                          <h5 class="text-sm font-bold text-[#171913] mt-0.5">${escapeHtml(item.activity)}</h5>
+                          ${item.notes ? `<p class="text-xs text-[#595f52] mt-1 leading-relaxed">${escapeHtml(item.notes)}</p>` : ''}
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                          <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded text-xs font-semibold text-[#3f5714] hover:bg-[#eef7cd] whitespace-nowrap" title="Mở Google Maps">Maps ↗</a>
+                          <button type="button" data-action="delete-planner-item" data-tab="itinerary" data-id="${item.id}" class="px-2 py-1 rounded text-xs font-semibold text-[#991b1b] hover:bg-[#fee2e2] cursor-pointer">Xóa</button>
+                        </div>
+                      </article>
+                    `).join('')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        } else if (pl.activeTab === 'places') {
+          const cats = [...new Set(trip.places.map((p) => p.category))];
+          const filtered = pl.placeFilter === 'all' ? trip.places : trip.places.filter((p) => p.category === pl.placeFilter);
+          tabHtml = `
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" data-action="set-place-filter" data-filter="all" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${pl.placeFilter === 'all' ? 'bg-[#171913] text-white' : 'bg-[#f2f3ee] text-[#5b6054]'}">Tất cả (${trip.places.length})</button>
+                  ${cats.map((c) => `
+                    <button type="button" data-action="set-place-filter" data-filter="${escapeHtml(c)}" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${pl.placeFilter === c ? 'bg-[#171913] text-white' : 'bg-[#f2f3ee] text-[#5b6054]'}">${escapeHtml(c)}</button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="divide-y divide-[#ecefe6] border-t border-[#ecefe6]">
+                ${filtered.map((p) => `
+                  <article class="py-3.5 flex items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                      <div class="text-xs text-[#656a5e] font-medium">
+                        <span>${escapeHtml(p.category)}</span>
+                        <span aria-hidden="true"> · </span>
+                        <span>${escapeHtml(p.area)}</span>
+                        <span aria-hidden="true"> · </span>
+                        <span class="font-semibold text-[#3f5714]">Nên đi ${escapeHtml(p.bestTime)}</span>
+                      </div>
+                      <h5 class="text-sm font-bold text-[#171913] mt-0.5">${escapeHtml(p.name)}</h5>
+                      <p class="text-xs text-[#4f5448] mt-1 leading-relaxed">${escapeHtml(p.description)}</p>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.area}`)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-[#eef7cd] text-[#2c3d0e] hover:bg-[#ddf66b] text-xs font-bold whitespace-nowrap">Chỉ đường ↗</a>
+                      <button type="button" data-action="delete-planner-item" data-tab="places" data-id="${p.id}" class="px-2 py-1.5 rounded text-xs font-semibold text-[#991b1b] hover:bg-[#fee2e2] cursor-pointer">Xóa</button>
+                    </div>
+                  </article>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        } else if (pl.activeTab === 'wallet') {
+          tabHtml = `
+            <div class="space-y-4">
+              <!-- Danh sách vé/booking gọn sạch hiển thị NGAY ĐẦU TIÊN cho người dùng mở ra sân bay -->
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs text-[#656a5e]">Chạm nút "Chép mã" để dùng nhanh khi làm thủ tục check-in.</p>
+                <button type="button" data-action="toggle-wallet-extract" class="px-3 py-1.5 rounded-lg bg-[#171913] text-[#ddf66b] text-xs font-bold cursor-pointer whitespace-nowrap">
+                  ${pl.showWalletExtract ? 'Đóng khung thêm' : '+ Trích xuất vé từ email'}
+                </button>
+              </div>
+
+              ${pl.showWalletExtract ? `
+                <div class="p-4 rounded-xl bg-[#f7f8f3] border border-[#dce1d2] space-y-2.5">
+                  <label class="block text-xs font-bold text-[#171913]">Dán nội dung email xác nhận vé máy bay / khách sạn</label>
+                  <textarea rows="3" placeholder="VD: Vietnam Airlines VN301, mã đặt chỗ X9K2L1, NRT → SGN, 16/05/2027 09:30..." class="w-full p-3 rounded-lg border border-[#e2e5dc] bg-white text-xs"></textarea>
+                  <div class="flex items-center gap-2">
+                    <button type="button" data-action="simulate-extract-doc" class="px-3.5 py-2 rounded-lg bg-[#ddf66b] text-[#171913] text-xs font-bold cursor-pointer">Tự động trích xuất (1 chạm)</button>
+                    <span class="text-[11px] text-[#656a5e]">Tự tách mã đặt chỗ, giờ bay & hành lý</span>
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="space-y-3">
+                ${trip.wallet.map((w) => {
+                  const copied = pl.copiedCodeId === w.id;
+                  return `
+                    <article class="p-4 rounded-xl border border-[#e2e5dc] bg-[#fafbf8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div class="min-w-0 flex-1 space-y-1">
+                        <div class="text-xs font-semibold text-[#656a5e] tabular-nums">
+                          <span>${escapeHtml(w.docType)}</span>
+                          <span aria-hidden="true"> · </span>
+                          <span>${escapeHtml(w.provider)}</span>
+                          <span aria-hidden="true"> · </span>
+                          <span>${escapeHtml(w.dateTime)}</span>
+                        </div>
+                        <h5 class="text-sm font-extrabold text-[#171913]">${escapeHtml(w.title)}</h5>
+                        <p class="text-xs text-[#3f4439]">${escapeHtml(w.locationOrRoute)}</p>
+                        ${w.notes ? `<p class="text-xs text-[#656a5e]">${escapeHtml(w.notes)}</p>` : ''}
+                      </div>
+                      <div class="flex items-center justify-between sm:flex-col sm:items-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#e7eae0]">
+                        ${w.bookingCode ? `
+                          <button type="button" data-action="copy-pnr" data-id="${w.id}" data-code="${escapeHtml(w.bookingCode)}" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-[#cdd2c5] hover:border-[#171913] cursor-pointer">
+                            <span class="font-mono text-sm font-bold tracking-wider text-[#171913]">${escapeHtml(w.bookingCode)}</span>
+                            <span class="text-[11px] font-bold ${copied ? 'text-[#3f5714]' : 'text-[#656a5e]'}">${copied ? 'Đã chép ✓' : 'Chép'}</span>
+                          </button>
+                        ` : ''}
+                        <button type="button" data-action="delete-planner-item" data-tab="wallet" data-id="${w.id}" class="text-xs font-semibold text-[#991b1b] hover:underline cursor-pointer">Xóa</button>
+                      </div>
+                    </article>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        } else {
+          tabHtml = `
+            <div class="divide-y divide-[#ecefe6]">
+              ${trip.handbook.map((h) => `
+                <article class="py-3.5 flex items-start justify-between gap-3">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold text-[#656a5e]">${escapeHtml(h.section)}</div>
+                    <h5 class="text-sm font-bold text-[#171913] mt-0.5">${escapeHtml(h.title)}</h5>
+                    <p class="text-xs sm:text-sm text-[#4a4f43] mt-1 leading-relaxed">${escapeHtml(h.content)}</p>
+                  </div>
+                  <button type="button" data-action="delete-planner-item" data-tab="handbook" data-id="${h.id}" class="px-2 py-1 rounded text-xs font-semibold text-[#991b1b] hover:bg-[#fee2e2] cursor-pointer shrink-0">Xóa</button>
+                </article>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        root.innerHTML = `
+          <div class="drawer-backdrop" data-backdrop="planner" data-action="close-planner" role="presentation">
+            <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="Không gian lập kế hoạch chuyến đi">
+              <!-- Header gọn gàng -->
+              <header class="px-5 py-4 bg-white border-b border-[#e2e5dc] flex items-start justify-between gap-3 shrink-0">
+                <div class="min-w-0">
+                  <h2 class="text-base sm:text-lg font-extrabold text-[#171913] truncate">${escapeHtml(trip.title)}</h2>
+                  <p class="text-xs text-[#656a5e] mt-0.5 tabular-nums">${escapeHtml(trip.destinationName)} · ${escapeHtml(dateRange)} · ${escapeHtml(trip.travelers)} · ${escapeHtml(trip.budgetLevel)}</p>
+                </div>
+                <button type="button" data-action="close-planner" class="w-9 h-9 rounded-lg border border-[#e2e5dc] bg-[#f7f8f3] hover:bg-[#ebeee4] inline-grid place-items-center text-[#171913] cursor-pointer shrink-0" aria-label="Đóng">×</button>
+              </header>
+
+              <!-- 1 DÒNG TOP ACTION BAR DUY NHẤT (Thay cho 4 tầng khối điều khiển cũ) -->
+              <div class="px-5 py-3 bg-[#f7f8f3] border-b border-[#e2e5dc] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                  <select data-planner-select="switch-trip" aria-label="Chọn chuyến đi" class="h-9 px-3 rounded-lg border border-[#d6dacd] bg-white text-xs font-bold text-[#171913] flex-1 max-w-xs truncate">
+                    ${pl.trips.map((t) => `<option value="${t.tripId}" ${t.tripId === trip.tripId ? 'selected' : ''}>${escapeHtml(t.title)}</option>`).join('')}
+                    <option value="__NEW__">+ Tạo chuyến đi mới từ lịch</option>
+                  </select>
+                </div>
+
+                <!-- Đồng bộ Google Sheets gom gọn: 1 nút Lưu thẳng (không modal rườm rà) + menu "..." -->
+                <div class="relative flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-action="quick-save-sheet"
+                    class="h-9 px-3.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      pl.isDirty
+                        ? 'bg-[#171913] text-[#ddf66b] hover:bg-[#2a2e22]'
+                        : 'bg-white border border-[#d6dacd] text-[#3f5714] hover:bg-[#eef7cd]'
+                    }"
+                  >
+                    ${pl.isDirty ? 'Lưu lên Google Sheets *' : '✓ Đã lưu Sheets'}
+                  </button>
+                  <button
+                    type="button"
+                    data-action="toggle-sheet-menu"
+                    aria-label="Tùy chọn Google Sheets"
+                    class="h-9 w-9 rounded-lg border border-[#d6dacd] bg-white hover:bg-[#eef0e8] inline-grid place-items-center font-bold text-[#171913] cursor-pointer"
+                  >⋯</button>
+
+                  ${pl.sheetMenuOpen ? `
+                    <div class="absolute right-0 top-11 z-20 w-52 p-1.5 rounded-xl bg-white border border-[#d6dacd] shadow-xl text-xs font-semibold">
+                      <button type="button" data-action="sheet-menu-item" data-msg="Mở file Google Sheets trong tab mới" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f4f6ee] text-[#171913] cursor-pointer">Mở Google Sheet ↗</button>
+                      <button type="button" data-action="sheet-menu-item" data-msg="Đã tải lại dữ liệu mới nhất từ Google Sheets" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f4f6ee] text-[#171913] cursor-pointer">Tải lại từ Sheet</button>
+                      <button type="button" data-action="sheet-menu-item" data-msg="Bản nháp cũng tự động lưu cục bộ trên trình duyệt" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f4f6ee] text-[#171913] cursor-pointer">Đổi file Sheet liên kết</button>
+                      <div class="my-1 border-t border-[#ecefe6]"></div>
+                      <button type="button" data-action="sheet-menu-item" data-msg="Đã đăng xuất tài khoản Google" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#fee2e2] text-[#991b1b] cursor-pointer">Đăng xuất Google</button>
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+
+              <!-- 4 TABS HIỂN THỊ NGAY LẬP TỨC -->
+              <div class="px-5 pt-2 bg-white border-b border-[#e2e5dc] flex items-center gap-1 overflow-x-auto dest-scroll shrink-0" role="tablist">
+                ${tabs.map((t) => {
+                  const active = pl.activeTab === t.id;
+                  return `
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected="${active}"
+                      data-action="switch-planner-tab"
+                      data-tab="${t.id}"
+                      class="px-3.5 py-2.5 text-xs font-bold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                        active ? 'border-[#171913] text-[#171913]' : 'border-transparent text-[#656a5e] hover:text-[#171913]'
+                      }"
+                    >${escapeHtml(t.label)}</button>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Nội dung Tab chính chiếm trọn không gian đọc -->
+              <div class="flex-1 overflow-y-auto bg-white px-5 py-4">
+                ${tabHtml}
+              </div>
+            </aside>
+          </div>
+        `;
+      }
+
+      // =========================================================================
+      // 7. RENDER TỔNG HỢP & SỰ KIỆN TƯƠNG TÁC
+      // =========================================================================
+      function renderAll() {
+        const dest = getDestination(state.destinationId);
+        const periods = getPeriodsFor(state.destinationId, state.selectedYear);
+        const holidayMap = getHolidayMap(state.selectedYear, periods);
+        const months = buildMonths(state.selectedYear, holidayMap);
+
+        document.getElementById('calendar-heading').textContent = state.destinationId === 'vn'
+          ? `Lịch né đông Việt Nam ${state.selectedYear}`
+          : `Lịch gợi ý du lịch ${dest.name} ${state.selectedYear}`;
+        document.getElementById('header-trip-count').textContent = String(state.planner.trips.length);
+
+        renderDestinationTabs();
+        renderYearSwitcher();
+        renderOverviewStrip(months, periods);
+        renderFiltersAndLegend();
+        renderCalendarGrid(months);
+        renderDirectory(periods);
+        renderFloatingTripSummary(holidayMap);
+        renderFlightDrawer();
+        renderPlannerDrawer();
+      }
+
+      function scrollToMonth(monthIndex) {
+        if (state.onlyHolidayMonths && !document.getElementById(`month-card-${monthIndex}`)) {
+          state.onlyHolidayMonths = false;
+          renderAll();
+        }
+        clearTimeout(state.pulseTimer);
+        document.querySelectorAll('.month-card.is-pulsing').forEach((el) => el.classList.remove('is-pulsing'));
+        setTimeout(() => {
+          const card = document.getElementById(`month-card-${monthIndex}`);
+          if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            card.classList.add('is-pulsing');
+            state.pulseTimer = setTimeout(() => card.classList.remove('is-pulsing'), 1500);
+          }
+        }, 30);
+      }
+
+      function syncBodyLock() {
+        document.body.classList.toggle('modal-open', state.flight.isOpen || state.planner.isOpen);
+      }
+
+      document.addEventListener('click', (e) => {
+        const target = e.target.closest('[data-action]');
+        if (!target || target.disabled) return;
+        const action = target.getAttribute('data-action');
+
+        switch (action) {
+          case 'select-dest': {
+            const next = target.getAttribute('data-dest');
+            if (next && next !== state.destinationId) {
+              state.destinationId = next;
+              // GIỮ NGUYÊN khoảng ngày đang chọn để người dùng so sánh độ đông giữa các nước ngay lập tức!
+              state.flight.destination = getDestination(next).defaultAirport || 'BKK';
+              renderAll();
+              if (state.tripStart) {
+                showToast(`Đã giữ khoảng ngày ${formatShortVi(state.tripStart)}${state.tripEnd ? `–${formatShortVi(state.tripEnd)}` : ''} để so sánh tại ${getDestination(next).name}`);
+              }
+            }
+            break;
+          }
+          case 'select-year': {
+            const y = Number(target.getAttribute('data-year'));
+            if (SUPPORTED_YEARS.includes(y) && y !== state.selectedYear) {
+              state.selectedYear = y;
+              // Tự động dịch chuyển năm của khoảng ngày đang chọn nếu có, hoặc reset sạch
+              state.tripStart = null;
+              state.tripEnd = null;
+              renderAll();
+            }
+            break;
+          }
+          case 'toggle-bridge':
+            state.showBridgeDays = !state.showBridgeDays;
+            renderAll();
+            break;
+          case 'toggle-weekends':
+            state.highlightWeekends = !state.highlightWeekends;
+            renderAll();
+            break;
+          case 'toggle-only-holiday':
+            state.onlyHolidayMonths = !state.onlyHolidayMonths;
+            renderAll();
+            break;
+          case 'select-day': {
+            const ds = target.getAttribute('data-date');
+            if (!state.tripStart || (state.tripStart && state.tripEnd)) {
+              state.tripStart = ds;
+              state.tripEnd = null;
+              state.tripSummaryExpanded = false;
+            } else if (ds < state.tripStart) {
+              state.tripEnd = state.tripStart;
+              state.tripStart = ds;
+              state.tripSummaryExpanded = true;
+            } else {
+              state.tripEnd = ds;
+              state.tripSummaryExpanded = true;
+            }
+            renderAll();
+            break;
+          }
+          case 'toggle-trip-expand':
+            state.tripSummaryExpanded = !state.tripSummaryExpanded;
+            renderAll();
+            break;
+          case 'clear-trip':
+            state.tripStart = null;
+            state.tripEnd = null;
+            state.tripSummaryExpanded = false;
+            renderAll();
+            break;
+          case 'scroll-month':
+            scrollToMonth(Number(target.getAttribute('data-month')));
+            break;
+          case 'open-flight-drawer':
+            if (state.tripStart) {
+              state.flight.departureAt = state.tripStart;
+              state.flight.returnAt = state.tripEnd || '';
+              state.flight.oneWay = !state.tripEnd || state.tripEnd === state.tripStart;
+            }
+            state.flight.destination = getDestination(state.destinationId).defaultAirport || 'DAD';
+            state.flight.isOpen = true;
+            syncBodyLock();
+            renderFlightDrawer();
+            break;
+          case 'close-flight-drawer':
+            if (target.hasAttribute('data-backdrop') && e.target !== target) break;
+            state.flight.isOpen = false;
+            syncBodyLock();
+            renderFlightDrawer();
+            break;
+          case 'swap-airports': {
+            const tmp = state.flight.origin;
+            state.flight.origin = state.flight.destination;
+            state.flight.destination = tmp;
+            renderFlightDrawer();
+            break;
+          }
+          case 'set-trip-type':
+            state.flight.oneWay = target.getAttribute('data-type') === 'ow';
+            renderFlightDrawer();
+            break;
+          case 'pax': {
+            const k = target.getAttribute('data-key');
+            const delta = Number(target.getAttribute('data-delta'));
+            const min = k === 'adults' ? 1 : 0;
+            state.flight[k] = Math.max(min, Math.min(9, state.flight[k] + delta));
+            renderFlightDrawer();
+            break;
+          }
+          case 'handoff-to-planner':
+            state.flight.isOpen = false;
+            state.planner.isOpen = true;
+            syncBodyLock();
+            renderFlightDrawer();
+            renderPlannerDrawer();
+            break;
+          case 'open-planner':
+            state.planner.isOpen = true;
+            state.planner.sheetMenuOpen = false;
+            syncBodyLock();
+            renderPlannerDrawer();
+            break;
+          case 'open-planner-from-calendar': {
+            const dest = getDestination(state.destinationId);
+            const match = state.planner.trips.find((t) => t.destinationId === state.destinationId);
+            if (match) {
+              state.planner.activeTripId = match.tripId;
+            } else {
+              const id = `trip_${Date.now()}`;
+              state.planner.trips.unshift({
+                tripId: id,
+                title: `Chuyến đi ${dest.name}`,
+                destinationId: dest.id,
+                destinationName: dest.name,
+                city: dest.name,
+                startDate: state.tripStart || '2027-05-10',
+                endDate: state.tripEnd || state.tripStart || '2027-05-14',
+                travelers: '2 người',
+                budgetLevel: 'Cân bằng',
+                summary: '',
+                itinerary: [],
+                places: [],
+                wallet: [],
+                handbook: [],
+              });
+              state.planner.activeTripId = id;
+              state.planner.showAiPanel = true;
+            }
+            state.planner.isOpen = true;
+            syncBodyLock();
+            renderAll();
+            break;
+          }
+          case 'close-planner':
+            if (target.hasAttribute('data-backdrop') && e.target !== target) break;
+            state.planner.isOpen = false;
+            state.planner.sheetMenuOpen = false;
+            syncBodyLock();
+            renderPlannerDrawer();
+            break;
+          case 'switch-planner-tab':
+            state.planner.activeTab = target.getAttribute('data-tab');
+            state.planner.sheetMenuOpen = false;
+            renderPlannerDrawer();
+            break;
+          case 'set-place-filter':
+            state.planner.placeFilter = target.getAttribute('data-filter');
+            renderPlannerDrawer();
+            break;
+          case 'toggle-ai-panel':
+            state.planner.showAiPanel = !state.planner.showAiPanel;
+            renderPlannerDrawer();
+            break;
+          case 'toggle-manual-json':
+            state.planner.showManualJson = !state.planner.showManualJson;
+            renderPlannerDrawer();
+            break;
+          case 'toggle-wallet-extract':
+            state.planner.showWalletExtract = !state.planner.showWalletExtract;
+            renderPlannerDrawer();
+            break;
+          case 'toggle-sheet-menu':
+            state.planner.sheetMenuOpen = !state.planner.sheetMenuOpen;
+            renderPlannerDrawer();
+            break;
+          case 'sheet-menu-item':
+            state.planner.sheetMenuOpen = false;
+            renderPlannerDrawer();
+            showToast(target.getAttribute('data-msg'));
+            break;
+          case 'quick-save-sheet':
+            state.planner.isDirty = false;
+            renderPlannerDrawer();
+            showToast('Đã lưu thay đổi lên Google Sheets (không cần hộp thoại xác nhận)');
+            break;
+          case 'copy-pnr': {
+            const code = target.getAttribute('data-code');
+            const id = target.getAttribute('data-id');
+            navigator.clipboard?.writeText(code).catch(() => {});
+            state.planner.copiedCodeId = id;
+            renderPlannerDrawer();
+            showToast(`Đã sao chép mã đặt chỗ ${code}`);
+            setTimeout(() => {
+              if (state.planner.copiedCodeId === id) {
+                state.planner.copiedCodeId = '';
+                renderPlannerDrawer();
+              }
+            }, 1600);
+            break;
+          }
+          case 'copy-demo-prompt':
+            showToast('Đã sao chép prompt chuẩn cho Gemini Web');
+            break;
+          case 'simulate-ai-plan': {
+            state.planner.isGenerating = true;
+            renderPlannerDrawer();
+            setTimeout(() => {
+              const trip = getActiveTrip();
+              if (trip.itinerary.length === 0) {
+                trip.summary = `Lịch trình mẫu được AI tạo tự động 1 chạm cho ${trip.destinationName}, ưu tiên khung giờ sáng sớm và chiều muộn để né đông.`;
+                trip.itinerary = [
+                  { id: `gen_${Date.now()}_1`, dayNumber: 1, date: trip.startDate, timeSlot: '08:30 – 11:00', activity: `Khám phá khu trung tâm cổ ${trip.city}`, location: trip.city, estimatedCost: '400.000đ', costNum: 400000, notes: 'Đi khung giờ sáng sớm tránh các đoàn khách lớn.' },
+                  { id: `gen_${Date.now()}_2`, dayNumber: 1, date: trip.startDate, timeSlot: '15:30 – 18:30', activity: 'Thưởng thức cà phê & ẩm thực địa phương', location: trip.city, estimatedCost: '350.000đ', costNum: 350000, notes: 'Đặt bàn trước 1 ngày để có chỗ đẹp.' },
+                ];
+              }
+              state.planner.isGenerating = false;
+              state.planner.showAiPanel = false;
+              state.planner.isDirty = true;
+              renderPlannerDrawer();
+              showToast('Đã tạo kế hoạch tự động 1 chạm thành công');
+            }, 700);
+            break;
+          }
+          case 'simulate-extract-doc': {
+            const trip = getActiveTrip();
+            trip.wallet.unshift({
+              id: `wl_${Date.now()}`,
+              docType: 'Vé máy bay',
+              title: 'VN301 · NRT → SGN (Chiều về)',
+              bookingCode: 'X9K2L1',
+              provider: 'Vietnam Airlines',
+              dateTime: '16/05/2027 · 09:30 – 13:45',
+              locationOrRoute: 'Narita T1 → Tân Sơn Nhất T2',
+              notes: 'Trích xuất tự động 1 chạm · Hành lý 2 × 23kg',
+            });
+            state.planner.showWalletExtract = false;
+            state.planner.isDirty = true;
+            renderPlannerDrawer();
+            showToast('Đã tự động thêm thẻ vé vào Ví giấy tờ');
+            break;
+          }
+          case 'delete-planner-item': {
+            const tab = target.getAttribute('data-tab');
+            const id = target.getAttribute('data-id');
+            const trip = getActiveTrip();
+            const idx = trip[tab].findIndex((x) => x.id === id);
+            if (idx >= 0) {
+              const [removed] = trip[tab].splice(idx, 1);
+              state.planner.isDirty = true;
+              renderPlannerDrawer();
+              showToast('Đã xóa mục khỏi kế hoạch', () => {
+                trip[tab].splice(idx, 0, removed);
+                renderPlannerDrawer();
+              });
+            }
+            break;
+          }
+          case 'undo-toast':
+            if (state.toast?.undoAction) {
+              state.toast.undoAction();
+              state.toast = null;
+              renderToast();
+            }
+            break;
+        }
+      });
+
+      document.addEventListener('change', (e) => {
+        const fField = e.target.getAttribute('data-flight-field');
+        if (fField) {
+          state.flight[fField] = e.target.value;
+          renderFlightDrawer();
+          return;
+        }
+        if (e.target.getAttribute('data-planner-select') === 'switch-trip') {
+          const val = e.target.value;
+          if (val === '__NEW__') {
+            const dest = getDestination(state.destinationId);
+            const id = `trip_${Date.now()}`;
+            state.planner.trips.unshift({
+              tripId: id,
+              title: `Chuyến đi ${dest.name} mới`,
+              destinationId: dest.id,
+              destinationName: dest.name,
+              city: dest.name,
+              startDate: state.tripStart || '2027-06-10',
+              endDate: state.tripEnd || state.tripStart || '2027-06-14',
+              travelers: '2 người',
+              budgetLevel: 'Cân bằng',
+              summary: '',
+              itinerary: [],
+              places: [],
+              wallet: [],
+              handbook: [],
+            });
+            state.planner.activeTripId = id;
+            state.planner.showAiPanel = true;
+            state.planner.activeTab = 'itinerary';
+            renderAll();
+          } else {
+            state.planner.activeTripId = val;
+            state.planner.showAiPanel = false;
+            renderPlannerDrawer();
+          }
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (state.planner.isOpen) { state.planner.isOpen = false; syncBodyLock(); renderPlannerDrawer(); }
+          else if (state.flight.isOpen) { state.flight.isOpen = false; syncBodyLock(); renderFlightDrawer(); }
+        }
+      });
+
+      // Highlight nav links theo vị trí cuộn
+      window.addEventListener('scroll', () => {
+        const dirEl = document.getElementById('holiday-directory-section');
+        if (!dirEl) return;
+        const inDir = dirEl.getBoundingClientRect().top <= 140;
+        document.querySelectorAll('[data-nav-link]').forEach((el) => {
+          const key = el.getAttribute('data-nav-link');
+          el.classList.toggle('is-active', inDir ? key === 'holiday-directory-section' : key === 'calendar-section');
+        });
+      }, { passive: true });
+
+      // Khởi tạo & tải thêm dữ liệu quốc tế thật từ global_calendar.csv
+      renderAll();
+      fetch(new URL('global_calendar.csv', document.baseURI))
+        .then((res) => (res.ok ? res.text() : ''))
+        .then((txt) => {
+          if (txt) {
+            globalCalendarRows = parseCsv(txt);
+            renderAll();
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>
