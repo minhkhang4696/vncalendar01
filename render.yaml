@@ -19,3 +19,5 @@ services:
         sync: false
       - key: FIREBASE_APP_ID
         sync: false
+      - key: DEFAULT_GOOGLE_SHEET_ID
+        sync: false

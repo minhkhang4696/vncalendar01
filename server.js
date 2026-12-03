@@ -277,7 +277,16 @@ app.get('/api/health', (_req, res) => {
   return res.json({ ok: true });
 });
 
+function extractSheetIdEnv(raw) {
+  const trimmed = sanitizeText(raw, 240);
+  if (!trimmed) return '';
+  const match = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if (match && match[1]) return match[1];
+  return /^[a-zA-Z0-9-_]{20,}$/.test(trimmed) ? trimmed : '';
+}
+
 app.get('/api/firebase-config', (_req, res) => {
+  const defaultSheetId = extractSheetIdEnv(process.env.DEFAULT_GOOGLE_SHEET_ID);
   const envConfig = {
     apiKey: sanitizeText(process.env.FIREBASE_API_KEY, 200),
     authDomain: sanitizeText(process.env.FIREBASE_AUTH_DOMAIN, 200),
@@ -291,6 +300,7 @@ app.get('/api/firebase-config', (_req, res) => {
     return res.json({
       ...envConfig,
       authDomain: envConfig.authDomain || `${envConfig.projectId}.firebaseapp.com`,
+      defaultSheetId,
     });
   }
 
@@ -307,6 +317,7 @@ app.get('/api/firebase-config', (_req, res) => {
       storageBucket: raw.storageBucket || '',
       messagingSenderId: raw.messagingSenderId || '',
       appId: raw.appId || '',
+      defaultSheetId,
     });
   } catch (err) {
     console.error('Failed to read firebase-applet-config.json:', err);

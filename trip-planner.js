@@ -563,6 +563,38 @@ function setNotice(type, message) {
 }
 
 let workspaceCacheTimer = null;
+let serverDefaultSheetId = '';
+let pendingUrlSheetId = '';
+
+function isIOSDevice() {
+  return (
+    /iP(hone|ad|od)/i.test(navigator.userAgent || '') ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+function captureSheetIdFromUrl() {
+  try {
+    const url = new URL(window.location.href);
+    const raw = url.searchParams.get('sheetId') || url.searchParams.get('sheet') || '';
+    const extracted = extractSpreadsheetId(raw);
+    if (!extracted) return;
+
+    pendingUrlSheetId = extracted;
+    try {
+      localStorage.setItem(LEGACY_SHEET_ID_KEY, extracted);
+    } catch {
+      // Ignore storage restrictions
+    }
+
+    url.searchParams.delete('sheetId');
+    url.searchParams.delete('sheet');
+    const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+  } catch {
+    // Ignore URL parsing errors
+  }
+}
 
 function hasTripContent(trip) {
   if (!trip) return false;
@@ -668,9 +700,14 @@ function restoreWorkspaceCacheForUser(uid) {
     console.warn('Workspace cache read skipped:', err?.message || err);
   }
 
-  // Fallback: hydrate remembered Sheet ID if cache didn't have Sheet metadata yet
+  // Fallback: hydrate remembered Sheet ID (URL param > user localStorage > legacy localStorage > server default)
   if (!plannerState.sheet.id) {
-    const rememberedId = localStorage.getItem(`${LAST_SHEET_ID_PREFIX}${uid}`) || localStorage.getItem(LEGACY_SHEET_ID_KEY) || '';
+    const rememberedId =
+      pendingUrlSheetId ||
+      localStorage.getItem(`${LAST_SHEET_ID_PREFIX}${uid}`) ||
+      localStorage.getItem(LEGACY_SHEET_ID_KEY) ||
+      serverDefaultSheetId ||
+      '';
     if (rememberedId) {
       plannerState.sheet.id = rememberedId;
       plannerState.sheet.title = DEFAULT_SHEET_TITLE;
@@ -705,6 +742,9 @@ async function initFirebaseAuth() {
         return null;
       }
       const config = await res.json();
+      if (config.defaultSheetId) {
+        serverDefaultSheetId = extractSpreadsheetId(config.defaultSheetId);
+      }
       if (!config.apiKey || !config.projectId) {
         plannerState.authConfigError = 'Thiếu cấu hình Firebase để đăng nhập Google.';
         plannerState.authInitialized = true;
@@ -766,9 +806,14 @@ async function refreshSheetsTokenInteractive() {
     plannerState.notice = null;
     renderPlanner();
     auth = await initFirebaseAuth();
+    plannerState.authLoading = false;
     if (!auth) {
-      plannerState.authLoading = false;
       setNotice('error', plannerState.authConfigError || 'Chưa sẵn sàng đăng nhập Google.');
+      return false;
+    }
+    // On iOS Safari, calling signInWithPopup after an async await loses the tap gesture and gets blocked.
+    if (isIOSDevice()) {
+      setNotice('info', 'Đã sẵn sàng kết nối Google. Vui lòng nhấn lại nút một lần nữa.');
       return false;
     }
   }
@@ -781,14 +826,21 @@ async function refreshSheetsTokenInteractive() {
   plannerState.notice = null;
 
   try {
-    // Launch popup synchronously while click gesture is active (before re-rendering DOM)
+    // Launch popup synchronously inside the user tap gesture; defer DOM re-render so iOS Safari
+    // does not tear down the tapped button in the same event tick.
     const popupPromise = signInWithPopup(auth, provider);
-    renderPlanner();
+    setTimeout(() => {
+      if (isSigningIn) {
+        renderPlanner();
+      }
+    }, 80);
 
     const result = await popupPromise;
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
-      throw new Error('Không nhận được quyền truy cập Google Sheets từ phiên đăng nhập.');
+      throw new Error(
+        'Không nhận được quyền truy cập Google Sheets từ phiên đăng nhập. Hãy thử đăng xuất rồi nhấn "Sign in with Google" và cấp quyền Google Sheets.'
+      );
     }
 
     cachedAccessToken = credential.accessToken;
@@ -803,15 +855,18 @@ async function refreshSheetsTokenInteractive() {
     return true;
   } catch (err) {
     const code = err?.code || '';
+    const iosHint = isIOSDevice()
+      ? ' Trên iPhone Safari, hãy vào Cài đặt → Safari → tắt "Chặn cửa sổ bật lên" (Block Pop-ups) và "Ngăn chặn theo dõi chéo trang" nếu bị chặn.'
+      : '';
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
       setNotice(
         'info',
-        'Cửa sổ xác nhận Google đã được đóng trước khi hoàn tất. Bạn có thể bấm lại khi muốn đồng bộ với Google Sheets.'
+        `Cửa sổ xác nhận Google đã được đóng trước khi hoàn tất.${iosHint}`
       );
     } else if (code === 'auth/popup-blocked') {
       setNotice(
         'error',
-        'Trình duyệt đang chặn cửa sổ xác nhận (popup). Hãy cho phép popup cho trang này rồi thử lại.'
+        `Trình duyệt đang chặn cửa sổ xác nhận (popup). Hãy chọn "Cho phép" popup cho trang này rồi thử lại.${iosHint}`
       );
     } else if (code === 'auth/unauthorized-domain') {
       const host = window.location.hostname || 'tên miền hiện tại';
@@ -821,7 +876,7 @@ async function refreshSheetsTokenInteractive() {
       );
     } else {
       console.warn('Google Sign-In failed:', code || err?.message || err);
-      setNotice('error', err?.message || 'Đăng nhập Google chưa thành công. Vui lòng thử lại.');
+      setNotice('error', `${err?.message || 'Đăng nhập Google chưa thành công. Vui lòng thử lại.'}${iosHint}`);
     }
     return false;
   } finally {
@@ -893,7 +948,9 @@ async function googleApiFetch(url, options = {}) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const apiMsg = data?.error?.message || `Lỗi Google API (HTTP ${response.status})`;
-    throw new Error(apiMsg);
+    const apiErr = new Error(apiMsg);
+    apiErr.status = response.status;
+    throw apiErr;
   }
   return data;
 }
@@ -912,12 +969,15 @@ async function fetchSpreadsheetMetadata(spreadsheetId) {
 }
 
 function getRememberedSheetId() {
+  if (pendingUrlSheetId) {
+    return pendingUrlSheetId;
+  }
   const uid = plannerState.user?.uid;
   if (uid) {
     const scoped = localStorage.getItem(`${LAST_SHEET_ID_PREFIX}${uid}`);
     if (scoped) return scoped;
   }
-  return localStorage.getItem(LEGACY_SHEET_ID_KEY) || '';
+  return localStorage.getItem(LEGACY_SHEET_ID_KEY) || serverDefaultSheetId || '';
 }
 
 function saveRememberedSheetId(spreadsheetId) {
@@ -926,6 +986,9 @@ function saveRememberedSheetId(spreadsheetId) {
     localStorage.setItem(`${LAST_SHEET_ID_PREFIX}${uid}`, spreadsheetId);
   }
   localStorage.setItem(LEGACY_SHEET_ID_KEY, spreadsheetId);
+  if (pendingUrlSheetId === spreadsheetId) {
+    pendingUrlSheetId = '';
+  }
 }
 
 function clearRememberedSheetId() {
@@ -934,6 +997,7 @@ function clearRememberedSheetId() {
     localStorage.removeItem(`${LAST_SHEET_ID_PREFIX}${uid}`);
   }
   localStorage.removeItem(LEGACY_SHEET_ID_KEY);
+  pendingUrlSheetId = '';
 }
 
 async function discoverAppSpreadsheet() {
@@ -948,12 +1012,22 @@ async function discoverAppSpreadsheet() {
         await connectAndLoadSpreadsheet(meta.id, { silentIfEmpty: true });
         return;
       }
-    } catch {
-      clearRememberedSheetId();
+    } catch (err) {
+      if (err?.status === 404) {
+        clearRememberedSheetId();
+      } else {
+        plannerState.sheet.isBusy = false;
+        plannerState.sheet.busyLabel = '';
+        setNotice(
+          'error',
+          `Không thể mở Google Sheet đã liên kết: ${err?.message || 'Lỗi kết nối'}. Nếu bạn đang dùng tài khoản Google khác, hãy kiểm tra quyền truy cập file Sheet hoặc bấm "Đổi Sheet".`
+        );
+        return;
+      }
     }
   }
 
-  // No linked spreadsheet yet — ask the user before creating a new one!
+  // No linked spreadsheet yet on this device — prompt user to create or link their existing Sheet
   plannerState.sheet.id = '';
   plannerState.sheet.title = '';
   plannerState.sheet.url = '';
@@ -961,7 +1035,10 @@ async function discoverAppSpreadsheet() {
   plannerState.sheet.needsCreationPrompt = true;
   plannerState.sheet.isBusy = false;
   plannerState.sheet.busyLabel = '';
-  renderPlanner();
+  setNotice(
+    'info',
+    'Thiết bị này chưa ghi nhớ file Google Sheet của bạn. Nếu đã tạo Sheet trên máy tính, hãy dán link Google Sheet vào ô "Liên kết" bên trên (hoặc mở bằng link đồng bộ từ máy tính).'
+  );
 }
 
 function buildCreateSheetPayload() {
@@ -2436,12 +2513,13 @@ function deleteItem(tab, itemId) {
 
 // --- Rendering ---
 function renderGoogleSignInButtonHtml() {
+  const isNotReady = !plannerState.authInitialized && !plannerState.authConfigError;
   return `
     <button
       type="button"
       data-planner-action="google-signin"
       class="gsi-material-button"
-      ${plannerState.authLoading ? 'disabled' : ''}
+      ${plannerState.authLoading || isNotReady ? 'disabled' : ''}
     >
       <div class="gsi-material-button-state"></div>
       <div class="gsi-material-button-content-wrapper">
@@ -2455,7 +2533,11 @@ function renderGoogleSignInButtonHtml() {
           </svg>
         </div>
         <span class="gsi-material-button-contents">${
-          plannerState.authLoading ? 'Đang kết nối Google...' : 'Sign in with Google'
+          plannerState.authLoading
+            ? 'Đang kết nối Google...'
+            : isNotReady
+            ? 'Đang khởi tạo...'
+            : 'Sign in with Google'
         }</span>
       </div>
     </button>
@@ -2603,6 +2685,12 @@ function renderSheetBarHtml() {
               >Xóa chuyến</button>`
             : ''
         }
+        <button
+          type="button"
+          data-planner-action="copy-sync-link"
+          class="tp-text-btn"
+          title="Sao chép đường dẫn mở sẵn đúng file Google Sheet này trên iPhone hoặc thiết bị khác"
+        >Link sang máy khác</button>
         <button type="button" data-planner-action="open-sheet-setup" class="tp-text-btn">Đổi Sheet</button>
         <button type="button" data-planner-action="google-signout" class="tp-text-btn">Đăng xuất</button>
       </div>
@@ -3915,6 +4003,25 @@ function setupEventListeners() {
         promptCreateSpreadsheet();
         break;
       }
+      case 'copy-sync-link': {
+        if (!plannerState.sheet.id) {
+          break;
+        }
+        const syncUrl = `${window.location.origin}${window.location.pathname}?sheetId=${encodeURIComponent(
+          plannerState.sheet.id
+        )}`;
+        copyTextWithFallback(syncUrl).then((copied) => {
+          if (copied) {
+            setNotice(
+              'success',
+              'Đã sao chép đường dẫn đồng bộ sang thiết bị khác! Mở đường dẫn này trên iPhone Safari để tự động liên kết đúng file Google Sheet này.'
+            );
+          } else {
+            setNotice('info', `Đường dẫn đồng bộ sang máy khác: ${syncUrl}`);
+          }
+        });
+        break;
+      }
       case 'open-sheet-setup': {
         plannerState.sheet.id = '';
         plannerState.sheet.needsCreationPrompt = true;
@@ -4185,6 +4292,7 @@ function setupEventListeners() {
   });
 }
 
+captureSheetIdFromUrl();
 setupEventListeners();
 initFirebaseAuth();
 
