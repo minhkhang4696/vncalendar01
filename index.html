@@ -2484,22 +2484,135 @@
       overflow: visible;
     }
 
-    .tp-tabs {
+    .tp-tabs-shell {
       position: sticky;
       top: -1px;
       z-index: 4;
-      display: flex;
-      gap: 0.25rem;
-      padding: 0.5rem 0.65rem;
       border-bottom: 1px solid var(--line);
       border-radius: calc(1rem - 1px) calc(1rem - 1px) 0 0;
       background: #f5f6f1;
+      overflow: hidden;
+    }
+
+    .tp-tabs-viewport {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .tp-tabs {
+      display: flex;
+      gap: 0.25rem;
+      width: 100%;
+      padding: 0.5rem 0.65rem;
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
     }
 
     .tp-tabs::-webkit-scrollbar {
       display: none;
+    }
+
+    .tp-tabs-edge {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 160ms ease;
+    }
+
+    .tp-tabs-edge-left {
+      left: 0;
+      padding: 0 0.85rem 0 0.35rem;
+      background: linear-gradient(to left, rgba(245, 246, 241, 0), #f5f6f1 55%, #f5f6f1);
+    }
+
+    .tp-tabs-edge-right {
+      right: 0;
+      padding: 0 0.35rem 0 1.25rem;
+      background: linear-gradient(to right, rgba(245, 246, 241, 0), #f5f6f1 48%, #f5f6f1);
+    }
+
+    .tp-tabs-shell.can-scroll-left .tp-tabs-edge-left,
+    .tp-tabs-shell.can-scroll-right .tp-tabs-edge-right {
+      opacity: 1;
+    }
+
+    .tp-tabs-scroll-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2rem;
+      height: 2rem;
+      border: 1px solid #d5dbc8;
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 2px 6px rgba(21, 24, 19, 0.1);
+      pointer-events: none;
+      cursor: pointer;
+      transition: background 150ms ease, transform 150ms ease, border-color 150ms ease;
+    }
+
+    .tp-tabs-shell.can-scroll-left .tp-tabs-edge-left .tp-tabs-scroll-btn,
+    .tp-tabs-shell.can-scroll-right .tp-tabs-edge-right .tp-tabs-scroll-btn {
+      pointer-events: auto;
+    }
+
+    .tp-tabs-scroll-btn:hover {
+      background: var(--dark);
+      border-color: var(--dark);
+      color: var(--lime);
+    }
+
+    .tp-tabs-scroll-btn:active {
+      transform: scale(0.94);
+    }
+
+    .tp-tabs-scroll-btn svg {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    @keyframes tpTabNudgeRight {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(2px); }
+    }
+
+    .tp-tabs-shell.can-scroll-right .tp-tabs-edge-right .tp-tabs-scroll-btn svg {
+      animation: tpTabNudgeRight 1.8s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tp-tabs-shell.can-scroll-right .tp-tabs-edge-right .tp-tabs-scroll-btn svg {
+        animation: none;
+      }
+    }
+
+    .tp-tabs-progress {
+      display: none;
+      height: 3px;
+      width: 100%;
+      background: #e6eae0;
+      overflow: hidden;
+    }
+
+    .tp-tabs-shell.has-overflow .tp-tabs-progress {
+      display: block;
+    }
+
+    .tp-tabs-progress-thumb {
+      height: 100%;
+      width: 45%;
+      border-radius: 999px;
+      background: var(--dark);
+      transform: translateX(0);
+      transition: transform 80ms linear, width 150ms ease;
     }
 
     .tp-tab-btn {

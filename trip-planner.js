@@ -4176,21 +4176,56 @@ function renderPlanner() {
           ${renderSetupFormHtml()}
 
           <section class="tp-workspace" aria-label="Nội dung kế hoạch chuyến đi">
-            <div class="tp-tabs" role="tablist" aria-label="Các phân khu kế hoạch">
-              ${tabs
-                .map(
-                  (t) => `
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected="${plannerState.activeTab === t.id ? 'true' : 'false'}"
-                      data-planner-action="switch-tab"
-                      data-tab="${t.id}"
-                      class="tp-tab-btn ${plannerState.activeTab === t.id ? 'is-active' : ''}"
-                    >${escapeHtml(t.label)}</button>
-                  `
-                )
-                .join('')}
+            <div class="tp-tabs-shell" id="tp-tabs-shell">
+              <div class="tp-tabs-viewport">
+                <div class="tp-tabs-edge tp-tabs-edge-left">
+                  <button
+                    type="button"
+                    data-planner-action="scroll-tabs"
+                    data-direction="left"
+                    class="tp-tabs-scroll-btn"
+                    aria-label="Kéo sang trái xem các mục trước"
+                  >
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="tp-tabs" id="tp-tabs-strip" role="tablist" aria-label="Các phân khu kế hoạch">
+                  ${tabs
+                    .map(
+                      (t) => `
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected="${plannerState.activeTab === t.id ? 'true' : 'false'}"
+                          data-planner-action="switch-tab"
+                          data-tab="${t.id}"
+                          class="tp-tab-btn ${plannerState.activeTab === t.id ? 'is-active' : ''}"
+                        >${escapeHtml(t.label)}</button>
+                      `
+                    )
+                    .join('')}
+                </div>
+
+                <div class="tp-tabs-edge tp-tabs-edge-right">
+                  <button
+                    type="button"
+                    data-planner-action="scroll-tabs"
+                    data-direction="right"
+                    class="tp-tabs-scroll-btn"
+                    aria-label="Kéo sang phải xem thêm Địa điểm và Cẩm nang"
+                  >
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="tp-tabs-progress" aria-hidden="true">
+                <div class="tp-tabs-progress-thumb" id="tp-tabs-progress-thumb"></div>
+              </div>
             </div>
 
             <div class="tp-tab-panel">
@@ -4203,6 +4238,59 @@ function renderPlanner() {
       ${renderConfirmModalHtml()}
     </div>
   `;
+
+  initTabStripScrollControls();
+}
+
+let savedTabsScrollLeft = 0;
+let shouldCenterActiveTab = false;
+
+function syncTabStripScrollState() {
+  const shell = document.getElementById('tp-tabs-shell');
+  const strip = document.getElementById('tp-tabs-strip');
+  const thumb = document.getElementById('tp-tabs-progress-thumb');
+  if (!shell || !strip) return;
+
+  const scrollWidth = strip.scrollWidth;
+  const clientWidth = strip.clientWidth;
+  const maxScroll = Math.max(0, scrollWidth - clientWidth);
+  const hasOverflow = maxScroll > 4;
+  const scrollLeft = strip.scrollLeft;
+
+  savedTabsScrollLeft = scrollLeft;
+
+  shell.classList.toggle('has-overflow', hasOverflow);
+  shell.classList.toggle('can-scroll-left', hasOverflow && scrollLeft > 4);
+  shell.classList.toggle('can-scroll-right', hasOverflow && scrollLeft < maxScroll - 4);
+
+  if (thumb && hasOverflow && scrollWidth > 0) {
+    const visibleRatio = Math.min(1, Math.max(0.22, clientWidth / scrollWidth));
+    const widthPct = visibleRatio * 100;
+    const progress = maxScroll > 0 ? scrollLeft / maxScroll : 0;
+    const travelPct = ((100 - widthPct) / widthPct) * 100 * progress;
+    thumb.style.width = `${widthPct.toFixed(1)}%`;
+    thumb.style.transform = `translateX(${travelPct.toFixed(1)}%)`;
+  }
+}
+
+function initTabStripScrollControls() {
+  const strip = document.getElementById('tp-tabs-strip');
+  if (!strip) return;
+
+  if (savedTabsScrollLeft > 0) {
+    strip.scrollLeft = savedTabsScrollLeft;
+  }
+
+  if (shouldCenterActiveTab) {
+    shouldCenterActiveTab = false;
+    const activeBtn = strip.querySelector('.tp-tab-btn.is-active');
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }
+
+  strip.addEventListener('scroll', syncTabStripScrollState, { passive: true });
+  requestAnimationFrame(syncTabStripScrollState);
 }
 
 // --- Page Lifecycle & Trip Selection Public API ---
@@ -4555,11 +4643,21 @@ function setupEventListeners() {
         handleImportWalletJson();
         break;
       }
+      case 'scroll-tabs': {
+        const strip = document.getElementById('tp-tabs-strip');
+        if (strip) {
+          const dir = target.getAttribute('data-direction') === 'left' ? -1 : 1;
+          const step = Math.max(150, Math.round(strip.clientWidth * 0.65));
+          strip.scrollBy({ left: dir * step, behavior: 'smooth' });
+        }
+        break;
+      }
       case 'switch-tab': {
         const nextTab = target.getAttribute('data-tab');
         if (nextTab) {
           plannerState.activeTab = nextTab;
           plannerState.editor = null;
+          shouldCenterActiveTab = true;
           renderPlanner();
         }
         break;
@@ -4753,6 +4851,7 @@ function setupEventListeners() {
 
   window.addEventListener('popstate', syncMobileScreenFromHash);
   window.addEventListener('hashchange', syncMobileScreenFromHash);
+  window.addEventListener('resize', syncTabStripScrollState, { passive: true });
 }
 
 captureSheetIdFromUrl();
