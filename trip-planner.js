@@ -401,6 +401,18 @@ function formatShortViDate(iso) {
   return `${d}/${m}`;
 }
 
+function formatViDateWithWeekday(iso) {
+  if (!ISO_DATE_PATTERN.test(String(iso || ''))) {
+    return iso || '';
+  }
+  const dt = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(dt.getTime())) {
+    return formatViDate(iso);
+  }
+  const weekdays = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+  return `${weekdays[dt.getUTCDay()]}, ${formatViDate(iso)}`;
+}
+
 function countDays(startDate, endDate) {
   if (!ISO_DATE_PATTERN.test(startDate)) {
     return 1;
@@ -501,6 +513,7 @@ const plannerState = {
   isOpen: false,
   mobileScreen: 'list', // 'list' | 'detail' (used on <= 1024px viewports)
   activeTab: 'wallet', // 'wallet' | 'itinerary' | 'costs' | 'places' | 'handbook'
+  itineraryDayFilter: 'all', // 'all' | String(dayNumber)
   placeFilter: 'all',
   costFilter: 'all',
   costHeadcount: null, // null = infer from trip.travelers; number = user override (1..20)
@@ -3437,13 +3450,29 @@ function renderItineraryTabHtml() {
   const items = plannerState.trip.itinerary;
   const groups = new Map();
   items.forEach((item) => {
-    const key = `${item.dayNumber || 1}|${item.date || ''}`;
+    const dayNum = Number(item.dayNumber) || 1;
+    const key = String(dayNum);
     if (!groups.has(key)) {
-      groups.set(key, { dayNumber: item.dayNumber || 1, date: item.date || '', items: [] });
+      groups.set(key, { dayNumber: dayNum, date: item.date || '', items: [] });
     }
-    groups.get(key).items.push(item);
+    const bucket = groups.get(key);
+    if (!bucket.date && item.date) {
+      bucket.date = item.date;
+    }
+    bucket.items.push(item);
   });
   const sortedGroups = Array.from(groups.values()).sort((a, b) => a.dayNumber - b.dayNumber);
+
+  const activeDayFilter =
+    plannerState.itineraryDayFilter === 'all' ||
+    sortedGroups.some((g) => String(g.dayNumber) === String(plannerState.itineraryDayFilter))
+      ? String(plannerState.itineraryDayFilter)
+      : 'all';
+
+  const visibleGroups =
+    activeDayFilter === 'all'
+      ? sortedGroups
+      : sortedGroups.filter((g) => String(g.dayNumber) === activeDayFilter);
 
   return `
     <div class="tp-tab-section">
@@ -3461,6 +3490,42 @@ function renderItineraryTabHtml() {
       </div>
 
       ${renderItemEditorHtml('itinerary')}
+
+      ${
+        sortedGroups.length > 1
+          ? `
+            <div class="tp-tl-day-nav" role="group" aria-label="Lọc lịch trình theo ngày">
+              <button
+                type="button"
+                data-planner-action="set-itinerary-day"
+                data-day="all"
+                class="tp-tl-day-btn ${activeDayFilter === 'all' ? 'is-active' : ''}"
+                aria-pressed="${activeDayFilter === 'all' ? 'true' : 'false'}"
+              >
+                Tất cả (${sortedGroups.length} ngày)
+              </button>
+              ${sortedGroups
+                .map((g) => {
+                  const dayKey = String(g.dayNumber);
+                  const isActive = activeDayFilter === dayKey;
+                  const shortDate = g.date ? ` · ${formatShortViDate(g.date)}` : '';
+                  return `
+                    <button
+                      type="button"
+                      data-planner-action="set-itinerary-day"
+                      data-day="${dayKey}"
+                      class="tp-tl-day-btn ${isActive ? 'is-active' : ''}"
+                      aria-pressed="${isActive ? 'true' : 'false'}"
+                    >
+                      Ngày ${g.dayNumber}${escapeHtml(shortDate)}
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+          `
+          : ''
+      }
 
       ${
         sortedGroups.length === 0
@@ -3485,38 +3550,104 @@ function renderItineraryTabHtml() {
             </div>
           `
           : `
-            <div class="tp-day-groups">
-              ${sortedGroups
-                .map(
-                  (group) => `
-                    <div class="tp-day-group">
-                      <div class="tp-day-header">
-                        <span class="tp-day-title">Ngày ${group.dayNumber}</span>
-                        ${group.date ? `<span class="tp-day-date">${escapeHtml(formatViDate(group.date))}</span>` : ''}
-                      </div>
-                      <div class="tp-list">
+            <div class="tp-tl-days">
+              ${visibleGroups
+                .map((group) => {
+                  const daySubtotal = group.items.reduce(
+                    (sum, item) => sum + parseVndAmount(item.estimatedCost),
+                    0
+                  );
+                  return `
+                    <section class="tp-tl-day" aria-label="Lịch trình Ngày ${group.dayNumber}">
+                      <header class="tp-tl-day-head">
+                        <div class="tp-tl-day-ident">
+                          <h3 class="tp-tl-day-title">Ngày ${group.dayNumber}</h3>
+                          ${
+                            group.date
+                              ? `<span class="tp-tl-day-date">${escapeHtml(formatViDateWithWeekday(group.date))}</span>`
+                              : ''
+                          }
+                        </div>
+                        <div class="tp-tl-day-summary">
+                          <span>${group.items.length} hoạt động</span>
+                          ${
+                            daySubtotal > 0
+                              ? `<span aria-hidden="true">·</span><span class="tp-tl-day-subtotal">${escapeHtml(formatVnd(daySubtotal))}</span>`
+                              : ''
+                          }
+                        </div>
+                      </header>
+
+                      <div class="tp-tl-track">
                         ${group.items
                           .map((item) => {
-                            const meta = [item.timeSlot, item.location, item.estimatedCost].filter(Boolean);
+                            const timeLabel = String(item.timeSlot || '').trim() || 'Linh hoạt';
+                            const rawCost = String(item.estimatedCost || '').trim();
+                            const isFreeCost =
+                              Boolean(rawCost) &&
+                              (/miễn phí|free/i.test(rawCost) || parseVndAmount(rawCost) === 0);
+                            const costClass = !rawCost
+                              ? 'tp-tl-tag-cost is-empty'
+                              : isFreeCost
+                              ? 'tp-tl-tag-cost is-free'
+                              : 'tp-tl-tag-cost';
+                            const costLabel = rawCost || 'Chưa ước tính';
+
                             return `
-                              <article class="tp-item-row">
-                                <div class="tp-item-main">
-                                  <p class="tp-item-meta">${escapeHtml(meta.join(' · '))}</p>
-                                  <h4 class="tp-item-title">${escapeHtml(item.activity)}</h4>
-                                  ${item.notes ? `<p class="tp-item-note">${escapeHtml(item.notes)}</p>` : ''}
+                              <div class="tp-tl-stop">
+                                <div class="tp-tl-rail" aria-hidden="true">
+                                  <span class="tp-tl-dot"></span>
+                                  <span class="tp-tl-line"></span>
                                 </div>
-                                <div class="tp-row-actions">
-                                  <button type="button" data-planner-action="edit-item" data-tab="itinerary" data-item-id="${escapeHtml(item.id)}" class="tp-text-btn">Sửa</button>
-                                  <button type="button" data-planner-action="delete-item" data-tab="itinerary" data-item-id="${escapeHtml(item.id)}" class="tp-text-btn tp-text-danger">Xóa</button>
+                                <div class="tp-tl-card-wrap">
+                                  <article class="tp-tl-card">
+                                    <div class="tp-tl-top">
+                                      <div class="tp-tl-tags">
+                                        <span class="tp-tl-tag tp-tl-tag-time" title="Thời gian">
+                                          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2.25M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                          </svg>
+                                          <span>${escapeHtml(timeLabel)}</span>
+                                        </span>
+                                        <span class="tp-tl-tag ${costClass}" title="Giá tiền dự kiến">
+                                          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z" />
+                                          </svg>
+                                          <span>${escapeHtml(costLabel)}</span>
+                                        </span>
+                                      </div>
+
+                                      <div class="tp-tl-actions">
+                                        <button type="button" data-planner-action="edit-item" data-tab="itinerary" data-item-id="${escapeHtml(item.id)}" class="tp-text-btn">Sửa</button>
+                                        <button type="button" data-planner-action="delete-item" data-tab="itinerary" data-item-id="${escapeHtml(item.id)}" class="tp-text-btn tp-text-danger">Xóa</button>
+                                      </div>
+                                    </div>
+
+                                    <h4 class="tp-tl-activity">${escapeHtml(item.activity)}</h4>
+                                    ${
+                                      item.location
+                                        ? `
+                                          <p class="tp-tl-location">
+                                            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                                              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+                                            </svg>
+                                            <span>${escapeHtml(item.location)}</span>
+                                          </p>
+                                        `
+                                        : ''
+                                    }
+                                    ${item.notes ? `<p class="tp-tl-note">${escapeHtml(item.notes)}</p>` : ''}
+                                  </article>
                                 </div>
-                              </article>
+                              </div>
                             `;
                           })
                           .join('')}
                       </div>
-                    </div>
-                  `
-                )
+                    </section>
+                  `;
+                })
                 .join('')}
             </div>
           `
@@ -4158,6 +4289,7 @@ function showPlansPage(context = null) {
   applyPlannerContext(context);
   plannerState.isOpen = true;
   plannerState.editor = null;
+  plannerState.itineraryDayFilter = 'all';
   plannerState.costFilter = 'all';
   plannerState.costHeadcount = null;
 
@@ -4188,6 +4320,7 @@ function startNewTrip() {
   plannerState.showSetupForm = true;
   plannerState.editor = null;
   plannerState.notice = null;
+  plannerState.itineraryDayFilter = 'all';
   plannerState.costFilter = 'all';
   plannerState.costHeadcount = null;
   plannerState.isOpen = true;
@@ -4216,6 +4349,7 @@ function selectSavedTripById(tripId) {
     plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
     plannerState.editor = null;
     plannerState.notice = null;
+    plannerState.itineraryDayFilter = 'all';
     plannerState.costFilter = 'all';
     plannerState.costHeadcount = null;
     persistWorkspaceCache();
@@ -4428,6 +4562,11 @@ function setupEventListeners() {
           plannerState.editor = null;
           renderPlanner();
         }
+        break;
+      }
+      case 'set-itinerary-day': {
+        plannerState.itineraryDayFilter = target.getAttribute('data-day') || 'all';
+        renderPlanner();
         break;
       }
       case 'set-place-filter': {
