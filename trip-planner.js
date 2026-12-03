@@ -499,6 +499,7 @@ function cloneTrip(trip) {
 
 const plannerState = {
   isOpen: false,
+  mobileScreen: 'list', // 'list' | 'detail' (used on <= 1024px viewports)
   activeTab: 'wallet', // 'wallet' | 'itinerary' | 'costs' | 'places' | 'handbook'
   placeFilter: 'all',
   costFilter: 'all',
@@ -1607,10 +1608,19 @@ async function deleteTripFromSheetConfirmed(tripIdToDelete, tripTitle) {
     plannerState.sheet.lastSyncedAt = new Date().toISOString();
 
     if (plannerState.trip.tripId === tripIdToDelete) {
-      const bridgeCtx = window.LichNeDongBridge?.getTripContext?.() || {};
-      plannerState.trip = createEmptyTrip(bridgeCtx);
-      plannerState.isDirty = false;
-      plannerState.showSetupForm = true;
+      if (plannerState.savedTrips.length > 0) {
+        plannerState.trip = cloneTrip(plannerState.savedTrips[0]);
+        plannerState.isDirty = false;
+        plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
+      } else {
+        const bridgeCtx = window.LichNeDongBridge?.getTripContext?.() || {};
+        plannerState.trip = createEmptyTrip(bridgeCtx);
+        plannerState.isDirty = false;
+        plannerState.showSetupForm = true;
+      }
+      if (isMobilePlansViewport()) {
+        setMobileScreen('list', { syncHash: true, replaceHistory: true });
+      }
     }
 
     persistWorkspaceCache();
@@ -2675,16 +2685,6 @@ function renderSheetBarHtml() {
               : 'Lưu lên Sheet'
           }
         </button>
-        ${
-          isCurrentSavedOnSheet
-            ? `<button
-                type="button"
-                data-planner-action="prompt-delete-trip"
-                class="tp-btn-danger-ghost"
-                ${sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
-              >Xóa chuyến</button>`
-            : ''
-        }
         <button
           type="button"
           data-planner-action="copy-sync-link"
@@ -2698,40 +2698,143 @@ function renderSheetBarHtml() {
   `;
 }
 
-function renderTripSwitcherHtml() {
-  const { savedTrips, trip } = plannerState;
+function renderTripSidebarHtml() {
+  const { savedTrips, trip, isDirty } = plannerState;
   const tripExistsInSaved = savedTrips.some((t) => t.tripId === trip.tripId);
+  const showDraftCard =
+    !tripExistsInSaved &&
+    (savedTrips.length === 0 || hasTripContent(trip) || Boolean(trip.startDate) || isDirty);
 
-  const options = [];
-  if (!tripExistsInSaved) {
-    options.push(
-      `<option value="${escapeHtml(trip.tripId)}" selected>Bản nháp hiện tại · ${escapeHtml(trip.title)}</option>`
-    );
-  }
-  savedTrips.forEach((item) => {
-    const selected = item.tripId === trip.tripId ? 'selected' : '';
+  const renderTripCard = (item, options = {}) => {
+    const isActive = item.tripId === trip.tripId;
+    const isDraftCard = Boolean(options.isDraft);
+    const days = item.startDate ? countDays(item.startDate, item.endDate || item.startDate) : 0;
     const dateLabel = item.startDate
-      ? `${formatShortViDate(item.startDate)}${item.endDate && item.endDate !== item.startDate ? `–${formatShortViDate(item.endDate)}` : ''}`
-      : '';
-    options.push(
-      `<option value="${escapeHtml(item.tripId)}" ${selected}>${escapeHtml(item.title)}${dateLabel ? ` (${dateLabel})` : ''}</option>`
-    );
-  });
-  options.push('<option value="__NEW__">+ Tạo chuyến đi mới từ lịch đang chọn</option>');
+      ? `${formatShortViDate(item.startDate)}${item.endDate && item.endDate !== item.startDate ? `–${formatShortViDate(item.endDate)}` : ''}${days > 0 ? ` · ${days} ngày` : ''}`
+      : 'Chưa chọn ngày';
+    const metaText = [item.destinationName || '', dateLabel].filter(Boolean).join(' · ');
 
-  return `
-    <div class="tp-trip-switcher">
-      <label for="tp-trip-select" class="sr-only">Chọn chuyến đi</label>
-      <select id="tp-trip-select" data-planner-select="switch-trip" class="tp-select tp-trip-select">
-        ${options.join('')}
-      </select>
+    const costsList = Array.isArray(item.costs) ? item.costs : [];
+    const costSummary = costsList.length > 0 ? computeCostSummary(costsList, inferTravelerCount(item.travelers)) : null;
+    const secondaryLine =
+      costSummary && costSummary.grandTotal > 0
+        ? `${formatVnd(costSummary.grandTotal)} · ${costSummary.headcount} người`
+        : [
+            (item.wallet || []).length > 0 ? `${item.wallet.length} giấy tờ` : '',
+            (item.itinerary || []).length > 0 ? `${item.itinerary.length} lịch trình` : '',
+            (item.places || []).length > 0 ? `${item.places.length} địa điểm` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ') || (isDraftCard ? 'Bản nháp đang soạn' : 'Chưa có lịch trình');
+
+    const statusTag = isDraftCard
+      ? 'Nháp *'
+      : isActive && isDirty
+      ? 'Chưa lưu *'
+      : '';
+
+    return `
       <button
         type="button"
-        data-planner-action="toggle-setup-form"
-        class="tp-btn-secondary"
+        data-planner-action="select-saved-trip"
+        data-trip-id="${escapeHtml(item.tripId)}"
+        class="tp-trip-card ${isActive ? 'is-active' : ''}"
+        aria-pressed="${isActive ? 'true' : 'false'}"
       >
-        ${plannerState.showSetupForm ? 'Thu gọn form Gemini' : 'Tùy chỉnh & Tạo bằng Gemini'}
+        <div class="tp-trip-card-body">
+          <div class="tp-trip-card-title">
+            <span class="truncate">${escapeHtml(item.title || 'Chuyến đi chưa đặt tên')}</span>
+            ${statusTag ? `<span class="tp-trip-card-dirty">${escapeHtml(statusTag)}</span>` : ''}
+          </div>
+          <p class="tp-trip-card-meta truncate">${escapeHtml(metaText)}</p>
+          <p class="tp-trip-card-cost truncate">${escapeHtml(secondaryLine)}</p>
+        </div>
+        <span class="tp-trip-card-chevron" aria-hidden="true">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+          </svg>
+        </span>
       </button>
+    `;
+  };
+
+  const cardsHtml = [];
+  if (showDraftCard) {
+    cardsHtml.push(renderTripCard(trip, { isDraft: true }));
+  }
+  savedTrips.forEach((item) => {
+    cardsHtml.push(renderTripCard(item, { isDraft: false }));
+  });
+
+  return `
+    <aside class="tp-sidebar" aria-label="Danh sách chuyến đi">
+      <div class="tp-sidebar-head">
+        <h2 class="tp-sidebar-title">Chuyến đi của tôi</h2>
+        <span class="tp-sidebar-count">${savedTrips.length > 0 ? `${savedTrips.length} đã lưu` : 'Chưa lưu'}</span>
+      </div>
+
+      <div class="tp-trip-list">
+        ${cardsHtml.join('')}
+      </div>
+
+      ${
+        savedTrips.length === 0
+          ? `<p class="tp-sidebar-empty">Các chuyến đi sau khi bấm "Lưu lên Sheet" sẽ hiển thị thành danh sách tại đây để chuyển nhanh 1 chạm.</p>`
+          : ''
+      }
+
+      <div class="tp-sidebar-footer">
+        <button type="button" data-planner-action="new-trip" class="tp-btn-primary w-full justify-center">
+          + Tạo chuyến đi mới
+        </button>
+        <button type="button" data-planner-action="go-calendar" class="tp-text-btn text-center">
+          ← Chọn ngày trên Lịch né đông
+        </button>
+      </div>
+    </aside>
+  `;
+}
+
+function renderMobileBackBarHtml() {
+  const { sheet, user, isDirty, authLoading } = plannerState;
+  const quickActionHtml = sheet.id
+    ? `
+      <button
+        type="button"
+        data-planner-action="prompt-save-sheet"
+        class="${isDirty ? 'tp-btn-primary' : 'tp-btn-secondary'} shrink-0"
+        ${sheet.isBusy || authLoading ? 'disabled' : ''}
+      >
+        ${sheet.isBusy ? 'Đang lưu...' : isDirty ? 'Lưu Sheet *' : 'Lưu Sheet'}
+      </button>
+    `
+    : !user && !plannerState.authConfigError
+    ? `
+      <button
+        type="button"
+        data-planner-action="google-signin"
+        class="tp-btn-secondary shrink-0"
+        ${authLoading ? 'disabled' : ''}
+      >
+        ${authLoading ? 'Đang kết nối...' : 'Đăng nhập Sheet'}
+      </button>
+    `
+    : '';
+
+  return `
+    <div class="tp-mobile-back-bar">
+      <button
+        type="button"
+        data-planner-action="mobile-back-to-list"
+        class="tp-mobile-back-btn"
+        aria-label="Quay lại danh sách tổng các chuyến đi"
+      >
+        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+        </svg>
+        <span>Danh sách chuyến đi</span>
+      </button>
+      ${quickActionHtml}
     </div>
   `;
 }
@@ -3750,13 +3853,14 @@ function renderConfirmModalHtml() {
 }
 
 function syncHeaderTripCount() {
-  const badge = document.getElementById('header-trip-count');
-  if (!badge) {
-    return;
-  }
   const count = plannerState.savedTrips.length;
-  badge.textContent = String(count);
-  badge.hidden = count === 0;
+  const label = `(${count})`;
+  ['header-trip-count', 'mobile-trip-count'].forEach((id) => {
+    const badge = document.getElementById(id);
+    if (!badge) return;
+    badge.textContent = label;
+    badge.hidden = count === 0;
+  });
 }
 
 function renderPlanner() {
@@ -3772,14 +3876,27 @@ function renderPlanner() {
     return;
   }
 
-  const existingBody = root.querySelector('.tp-body');
-  const wasAlreadyOpen = Boolean(existingBody);
-  const prevScrollTop = existingBody ? existingBody.scrollTop : 0;
-
   const trip = plannerState.trip;
+  const isCurrentSavedOnSheet = plannerState.savedTrips.some((t) => t.tripId === trip.tripId);
+  const daysCount = trip.startDate ? countDays(trip.startDate, trip.endDate || trip.startDate) : 0;
   const dateRange = trip.startDate
-    ? `${formatViDate(trip.startDate)}${trip.endDate && trip.endDate !== trip.startDate ? ` – ${formatViDate(trip.endDate)}` : ''}`
-    : 'Chưa chọn ngày';
+    ? `${formatViDate(trip.startDate)}${trip.endDate && trip.endDate !== trip.startDate ? ` – ${formatViDate(trip.endDate)}` : ''}${daysCount > 0 ? ` (${daysCount} ngày)` : ''}`
+    : 'Chưa chọn ngày đi';
+  const costSummary =
+    Array.isArray(trip.costs) && trip.costs.length > 0
+      ? computeCostSummary(trip.costs, getEffectiveTravelerCount())
+      : null;
+
+  const metaParts = [
+    trip.destinationName,
+    dateRange,
+    trip.travelers,
+    trip.budgetLevel,
+    costSummary && costSummary.grandTotal > 0 ? `Dự kiến ${formatVnd(costSummary.grandTotal)}` : '',
+  ].filter(Boolean);
+
+  const showCalendarQuickStart =
+    plannerState.savedTrips.length === 0 && !hasTripContent(trip) && !trip.startDate;
 
   const tabs = [
     { id: 'wallet', label: `Ví giấy tờ (${trip.wallet.length})` },
@@ -3803,40 +3920,64 @@ function renderPlanner() {
   }
 
   root.innerHTML = `
-    <div class="tp-backdrop" data-backdrop="true" data-planner-action="close-planner" role="presentation">
-      <aside class="tp-drawer ${wasAlreadyOpen ? '' : 'is-entering'}" role="dialog" aria-modal="true" aria-labelledby="tp-drawer-heading">
-        <header class="tp-header">
-          <div class="min-w-0">
-            <h2 id="tp-drawer-heading" class="tp-title">${escapeHtml(trip.title || 'Lập kế hoạch chuyến đi')}</h2>
-            <p class="tp-meta">
-              ${escapeHtml(
-                [trip.destinationName, dateRange, trip.travelers, trip.budgetLevel].filter(Boolean).join(' · ')
-              )}
-            </p>
-          </div>
-          <button
-            type="button"
-            data-planner-action="close-planner"
-            class="flight-close-btn"
-            aria-label="Đóng không gian lập kế hoạch"
-          >
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </header>
+    <div class="tp-page-shell" data-mobile-screen="${plannerState.mobileScreen}">
+      ${renderSheetBarHtml()}
 
-        <div class="tp-body">
-          ${renderSheetBarHtml()}
-          ${renderTripSwitcherHtml()}
+      ${
+        plannerState.notice
+          ? `
+            <div id="tp-notice-banner" class="tp-notice tp-notice-${plannerState.notice.type}" role="status" aria-live="polite">
+              <span>${escapeHtml(plannerState.notice.message)}</span>
+              <button type="button" data-planner-action="dismiss-notice" class="tp-text-btn" aria-label="Đóng thông báo">Đóng</button>
+            </div>
+          `
+          : ''
+      }
+
+      <div class="tp-page-grid">
+        ${renderTripSidebarHtml()}
+
+        <div class="tp-detail-col">
+          ${renderMobileBackBarHtml()}
+
+          <section class="tp-detail-header" aria-labelledby="tp-drawer-heading">
+            <div class="min-w-0 flex-1">
+              <h2 id="tp-drawer-heading" class="tp-title">${escapeHtml(trip.title || 'Lập kế hoạch chuyến đi')}</h2>
+              <p class="tp-meta">${escapeHtml(metaParts.join(' · '))}</p>
+            </div>
+            <div class="tp-detail-actions">
+              <button
+                type="button"
+                data-planner-action="toggle-setup-form"
+                class="tp-btn-secondary"
+              >
+                ${plannerState.showSetupForm ? 'Thu gọn form Gemini' : 'Tùy chỉnh & Tạo bằng Gemini'}
+              </button>
+              ${
+                isCurrentSavedOnSheet
+                  ? `<button
+                      type="button"
+                      data-planner-action="prompt-delete-trip"
+                      class="tp-btn-danger-ghost"
+                      ${plannerState.sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
+                    >Xóa chuyến</button>`
+                  : ''
+              }
+            </div>
+          </section>
 
           ${
-            plannerState.notice
+            showCalendarQuickStart
               ? `
-                <div id="tp-notice-banner" class="tp-notice tp-notice-${plannerState.notice.type}" role="status" aria-live="polite">
-                  <span>${escapeHtml(plannerState.notice.message)}</span>
-                  <button type="button" data-planner-action="dismiss-notice" class="tp-text-btn" aria-label="Đóng thông báo">Đóng</button>
-                </div>
+                <section class="tp-empty-banner" aria-label="Gợi ý bắt đầu từ Lịch né đông">
+                  <div>
+                    <p class="tp-empty-banner-title">Chưa chọn ngày cho chuyến đi?</p>
+                    <p class="tp-empty-banner-sub">Bạn có thể nhập trực tiếp ngày đi ở khung Gemini bên dưới hoặc chọn khoảng ngày tránh cao điểm từ trang Lịch né đông.</p>
+                  </div>
+                  <button type="button" data-planner-action="go-calendar" class="tp-btn-secondary">
+                    Mở Lịch né đông →
+                  </button>
+                </section>
               `
               : ''
           }
@@ -3866,27 +4007,19 @@ function renderPlanner() {
             </div>
           </section>
         </div>
+      </div>
 
-        ${renderConfirmModalHtml()}
-      </aside>
+      ${renderConfirmModalHtml()}
     </div>
   `;
-
-  if (wasAlreadyOpen) {
-    const nextBody = root.querySelector('.tp-body');
-    if (nextBody) {
-      nextBody.scrollTop = prevScrollTop;
-    }
-  }
 }
 
-// --- Open / Close Public API ---
-function openPlanner(context = {}) {
+// --- Page Lifecycle & Trip Selection Public API ---
+function applyPlannerContext(context = null) {
   const bridgeContext = window.LichNeDongBridge?.getTripContext?.() || {};
-  const merged = { ...bridgeContext, ...context };
-  const hasExplicitDates = Boolean(merged.startDate);
+  const merged = context ? { ...bridgeContext, ...context } : { ...bridgeContext };
+  const hasExplicitDates = Boolean(context && merged.startDate);
 
-  // Check if an existing saved trip matches the selected dates & destination
   const existingMatch =
     hasExplicitDates && plannerState.savedTrips.length > 0
       ? plannerState.savedTrips.find(
@@ -3907,8 +4040,6 @@ function openPlanner(context = {}) {
     plannerState.isDirty = false;
     plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
   } else if (!hasExplicitDates) {
-    // Opened from the header "Kế hoạch của tôi" button without picking a calendar date:
-    // keep the restored active trip if it has content/edits, or load the latest saved trip.
     if (hasTripContent(plannerState.trip) || plannerState.isDirty) {
       plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
     } else if (plannerState.savedTrips.length > 0) {
@@ -3935,22 +4066,126 @@ function openPlanner(context = {}) {
       plannerState.trip.destinationAirport = merged.destinationAirport || plannerState.trip.destinationAirport;
     }
   }
+}
 
+function isMobilePlansViewport() {
+  return typeof window !== 'undefined' && window.matchMedia('(max-width: 1024px)').matches;
+}
+
+function setMobileScreen(screen, options = {}) {
+  const nextScreen = screen === 'detail' ? 'detail' : 'list';
+  plannerState.mobileScreen = nextScreen;
+
+  const { syncHash = true, replaceHistory = false } = options;
+  if (
+    syncHash &&
+    isMobilePlansViewport() &&
+    window.LichNeDongBridge?.getActivePage?.() === 'plans'
+  ) {
+    const targetHash = nextScreen === 'detail' ? '#/ke-hoach/chi-tiet' : '#/ke-hoach';
+    if (window.location.hash !== targetHash) {
+      const nextUrl = `${window.location.pathname}${window.location.search}${targetHash}`;
+      if (replaceHistory) {
+        window.history.replaceState(null, '', nextUrl);
+      } else {
+        window.history.pushState(null, '', nextUrl);
+      }
+    }
+  }
+}
+
+function showPlansPage(context = null) {
+  applyPlannerContext(context);
   plannerState.isOpen = true;
   plannerState.editor = null;
-  plannerState.notice = null;
   plannerState.costFilter = 'all';
   plannerState.costHeadcount = null;
-  document.body.classList.add('flight-drawer-open');
+
+  const currentHash = String(window.location.hash || '').toLowerCase();
+  const hasExplicitDates = Boolean(context && context.startDate);
+  if (hasExplicitDates) {
+    setMobileScreen('detail', { syncHash: true, replaceHistory: false });
+  } else if (currentHash.startsWith('#/ke-hoach/chi-tiet')) {
+    plannerState.mobileScreen = 'detail';
+  } else {
+    plannerState.mobileScreen = 'list';
+  }
+
   renderPlanner();
   initFirebaseAuth();
 }
 
-function closePlanner() {
+function hidePlansPage() {
   plannerState.isOpen = false;
   plannerState.confirmModal = null;
-  document.body.classList.remove('flight-drawer-open');
   renderPlanner();
+}
+
+function startNewTrip() {
+  const bridgeCtx = window.LichNeDongBridge?.getTripContext?.() || {};
+  plannerState.trip = createEmptyTrip(bridgeCtx);
+  plannerState.isDirty = false;
+  plannerState.showSetupForm = true;
+  plannerState.editor = null;
+  plannerState.notice = null;
+  plannerState.costFilter = 'all';
+  plannerState.costHeadcount = null;
+  plannerState.isOpen = true;
+  persistWorkspaceCache();
+  if (window.LichNeDongBridge?.getActivePage?.() !== 'plans') {
+    window.LichNeDongBridge?.navigateToPage?.('plans');
+  }
+  setMobileScreen('detail', { syncHash: true, replaceHistory: false });
+  renderPlanner();
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function selectSavedTripById(tripId) {
+  if (!tripId) {
+    return;
+  }
+
+  const isSameTrip = tripId === plannerState.trip.tripId;
+  if (!isSameTrip) {
+    const found = plannerState.savedTrips.find((t) => t.tripId === tripId);
+    if (!found) {
+      return;
+    }
+    plannerState.trip = cloneTrip(found);
+    plannerState.isDirty = false;
+    plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
+    plannerState.editor = null;
+    plannerState.notice = null;
+    plannerState.costFilter = 'all';
+    plannerState.costHeadcount = null;
+    persistWorkspaceCache();
+  } else if (!isMobilePlansViewport() || plannerState.mobileScreen === 'detail') {
+    return;
+  }
+
+  if (isMobilePlansViewport()) {
+    setMobileScreen('detail', { syncHash: true, replaceHistory: false });
+    renderPlanner();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  } else {
+    renderPlanner();
+  }
+}
+
+function openPlanner(context = {}) {
+  if (window.LichNeDongBridge?.navigateToPage && window.LichNeDongBridge?.getActivePage?.() !== 'plans') {
+    window.LichNeDongBridge.navigateToPage('plans', { plannerContext: context });
+    return;
+  }
+  showPlansPage(context);
+}
+
+function closePlanner() {
+  if (window.LichNeDongBridge?.navigateToPage && window.LichNeDongBridge?.getActivePage?.() === 'plans') {
+    window.LichNeDongBridge.navigateToPage('calendar');
+    return;
+  }
+  hidePlansPage();
 }
 
 // --- Event Listeners on #trip-planner-root ---
@@ -3964,11 +4199,26 @@ function setupEventListeners() {
 
     const action = target.getAttribute('data-planner-action');
     switch (action) {
-      case 'close-planner': {
-        if (target.hasAttribute('data-backdrop') && event.target !== target) {
-          break;
-        }
+      case 'close-planner':
+      case 'go-calendar': {
         closePlanner();
+        break;
+      }
+      case 'mobile-back-to-list': {
+        setMobileScreen('list', { syncHash: true, replaceHistory: true });
+        renderPlanner();
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        break;
+      }
+      case 'new-trip': {
+        startNewTrip();
+        break;
+      }
+      case 'select-saved-trip': {
+        const tripId = target.getAttribute('data-trip-id');
+        if (tripId) {
+          selectSavedTripById(tripId);
+        }
         break;
       }
       case 'cancel-confirm': {
@@ -4282,14 +4532,28 @@ function setupEventListeners() {
     if (event.key !== 'Escape' || !plannerState.isOpen) {
       return;
     }
-    event.preventDefault();
     if (plannerState.confirmModal) {
+      event.preventDefault();
       plannerState.confirmModal = null;
       renderPlanner();
-    } else {
-      closePlanner();
     }
   });
+
+  const syncMobileScreenFromHash = () => {
+    if (!plannerState.isOpen || window.LichNeDongBridge?.getActivePage?.() !== 'plans') {
+      return;
+    }
+    const hash = String(window.location.hash || '').toLowerCase();
+    const expectedScreen = hash.startsWith('#/ke-hoach/chi-tiet') ? 'detail' : 'list';
+    if (plannerState.mobileScreen !== expectedScreen) {
+      plannerState.mobileScreen = expectedScreen;
+      renderPlanner();
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+
+  window.addEventListener('popstate', syncMobileScreenFromHash);
+  window.addEventListener('hashchange', syncMobileScreenFromHash);
 }
 
 captureSheetIdFromUrl();
@@ -4299,5 +4563,13 @@ initFirebaseAuth();
 window.TripPlannerApp = {
   open: openPlanner,
   close: closePlanner,
+  onShow: showPlansPage,
+  onHide: hidePlansPage,
+  startNewTrip,
   isOpen: () => plannerState.isOpen,
 };
+
+// If the user landed directly on #/ke-hoach or opened a ?sheetId=... sync link, render the Plans page immediately
+if (window.LichNeDongBridge?.getActivePage?.() === 'plans') {
+  showPlansPage(null);
+}
