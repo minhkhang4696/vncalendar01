@@ -1,6 +1,8 @@
 import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import {
   getAuth,
+  setPersistence,
+  browserLocalPersistence,
   signInWithPopup,
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -14,6 +16,7 @@ const SCOPES = [
 const DEFAULT_SHEET_TITLE = 'Lịch Né Đông - Kế Hoạch Chuyến Đi';
 const LAST_SHEET_ID_PREFIX = 'lnd_sheet_id_';
 const LEGACY_SHEET_ID_KEY = 'lnd_last_spreadsheet_id';
+const WORKSPACE_CACHE_PREFIX = 'lnd_workspace_cache_v1_';
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const SHEET_TABS = {
@@ -559,6 +562,135 @@ function setNotice(type, message) {
   }
 }
 
+let workspaceCacheTimer = null;
+
+function hasTripContent(trip) {
+  if (!trip) return false;
+  return (
+    (trip.wallet || []).length > 0 ||
+    (trip.itinerary || []).length > 0 ||
+    (trip.places || []).length > 0 ||
+    (trip.handbook || []).length > 0 ||
+    (trip.costs || []).length > 0
+  );
+}
+
+function getWorkspaceCacheKey(uid) {
+  return uid ? `${WORKSPACE_CACHE_PREFIX}${uid}` : '';
+}
+
+function persistWorkspaceCache() {
+  const uid = plannerState.user?.uid;
+  if (!uid) return;
+  try {
+    // Store ONLY non-secret workspace data (trips + Sheet metadata).
+    // OAuth accessToken is strictly kept in memory and NEVER persisted.
+    const payload = {
+      savedTrips: (plannerState.savedTrips || []).map((t) => cloneTrip(t)),
+      activeTrip: cloneTrip(plannerState.trip),
+      isDirty: Boolean(plannerState.isDirty),
+      sheet: {
+        id: plannerState.sheet.id || '',
+        title: plannerState.sheet.title || '',
+        url: plannerState.sheet.url || '',
+        existingTabNames: Array.isArray(plannerState.sheet.existingTabNames)
+          ? [...plannerState.sheet.existingTabNames]
+          : [],
+        lastSyncedAt: plannerState.sheet.lastSyncedAt || '',
+      },
+      cachedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(getWorkspaceCacheKey(uid), JSON.stringify(payload));
+  } catch (err) {
+    console.warn('Workspace cache write skipped:', err?.message || err);
+  }
+}
+
+function scheduleWorkspaceCacheSave() {
+  if (workspaceCacheTimer) {
+    clearTimeout(workspaceCacheTimer);
+  }
+  workspaceCacheTimer = setTimeout(() => {
+    workspaceCacheTimer = null;
+    persistWorkspaceCache();
+  }, 300);
+}
+
+function clearWorkspaceCache(uid) {
+  if (!uid) return;
+  try {
+    localStorage.removeItem(getWorkspaceCacheKey(uid));
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function restoreWorkspaceCacheForUser(uid) {
+  if (!uid) return false;
+  let restored = false;
+  try {
+    const raw = localStorage.getItem(getWorkspaceCacheKey(uid));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed.savedTrips)) {
+        plannerState.savedTrips = parsed.savedTrips.map((t) => cloneTrip(t));
+        restored = true;
+      }
+      if (parsed.sheet && typeof parsed.sheet === 'object' && parsed.sheet.id) {
+        plannerState.sheet.id = String(parsed.sheet.id || '');
+        plannerState.sheet.title = String(parsed.sheet.title || DEFAULT_SHEET_TITLE);
+        plannerState.sheet.url =
+          String(parsed.sheet.url || '') ||
+          `https://docs.google.com/spreadsheets/d/${plannerState.sheet.id}/edit`;
+        plannerState.sheet.existingTabNames = Array.isArray(parsed.sheet.existingTabNames)
+          ? parsed.sheet.existingTabNames
+          : [];
+        plannerState.sheet.lastSyncedAt = String(parsed.sheet.lastSyncedAt || '');
+        plannerState.sheet.needsCreationPrompt = false;
+        restored = true;
+      }
+      if (
+        parsed.activeTrip &&
+        typeof parsed.activeTrip === 'object' &&
+        !plannerState.isDirty &&
+        !hasTripContent(plannerState.trip)
+      ) {
+        const cachedTrip = cloneTrip(parsed.activeTrip);
+        if (hasTripContent(cachedTrip) || parsed.isDirty || plannerState.savedTrips.some((t) => t.tripId === cachedTrip.tripId)) {
+          plannerState.trip = cachedTrip;
+          plannerState.isDirty = Boolean(parsed.isDirty);
+          plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
+          restored = true;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Workspace cache read skipped:', err?.message || err);
+  }
+
+  // Fallback: hydrate remembered Sheet ID if cache didn't have Sheet metadata yet
+  if (!plannerState.sheet.id) {
+    const rememberedId = localStorage.getItem(`${LAST_SHEET_ID_PREFIX}${uid}`) || localStorage.getItem(LEGACY_SHEET_ID_KEY) || '';
+    if (rememberedId) {
+      plannerState.sheet.id = rememberedId;
+      plannerState.sheet.title = DEFAULT_SHEET_TITLE;
+      plannerState.sheet.url = `https://docs.google.com/spreadsheets/d/${rememberedId}/edit`;
+      plannerState.sheet.needsCreationPrompt = false;
+    }
+  }
+
+  return restored;
+}
+
+function createGoogleProvider(loginHint = '') {
+  const provider = new GoogleAuthProvider();
+  SCOPES.forEach((scope) => provider.addScope(scope));
+  if (loginHint) {
+    provider.setCustomParameters({ login_hint: loginHint });
+  }
+  return provider;
+}
+
 async function initFirebaseAuth() {
   if (firebaseInitPromise) {
     return firebaseInitPromise;
@@ -582,21 +714,21 @@ async function initFirebaseAuth() {
 
       const app = getApps().length > 0 ? getApps()[0] : initializeApp(config);
       firebaseAuth = getAuth(app);
-      googleProvider = new GoogleAuthProvider();
-      SCOPES.forEach((scope) => googleProvider.addScope(scope));
+      await setPersistence(firebaseAuth, browserLocalPersistence).catch(() => {});
+      googleProvider = createGoogleProvider();
 
       onAuthStateChanged(firebaseAuth, (user) => {
         if (user) {
+          const prevUid = plannerState.user?.uid;
           plannerState.user = {
             uid: user.uid,
             displayName: user.displayName || user.email || 'Tài khoản Google',
             email: user.email || '',
           };
-          if (cachedAccessToken) {
-            plannerState.needsAuth = false;
-          } else if (!isSigningIn) {
-            cachedAccessToken = null;
-            plannerState.needsAuth = true;
+          plannerState.needsAuth = false;
+
+          if (!cachedAccessToken && !isSigningIn && prevUid !== user.uid) {
+            restoreWorkspaceCacheForUser(user.uid);
           }
         } else {
           plannerState.user = null;
@@ -620,26 +752,29 @@ async function initFirebaseAuth() {
   return firebaseInitPromise;
 }
 
-async function handleGoogleSignIn() {
+async function refreshSheetsTokenInteractive() {
+  if (cachedAccessToken) {
+    return true;
+  }
   if (isSigningIn) {
-    return;
+    return false;
   }
 
   let auth = firebaseAuth;
-  let provider = googleProvider;
-
-  if (!auth || !provider) {
+  if (!auth) {
     plannerState.authLoading = true;
     plannerState.notice = null;
     renderPlanner();
     auth = await initFirebaseAuth();
-    provider = googleProvider;
-    if (!auth || !provider) {
+    if (!auth) {
       plannerState.authLoading = false;
       setNotice('error', plannerState.authConfigError || 'Chưa sẵn sàng đăng nhập Google.');
-      return;
+      return false;
     }
   }
+
+  const loginHint = plannerState.user?.email || '';
+  const provider = createGoogleProvider(loginHint);
 
   isSigningIn = true;
   plannerState.authLoading = true;
@@ -665,29 +800,30 @@ async function handleGoogleSignIn() {
     plannerState.needsAuth = false;
     plannerState.authLoading = false;
     renderPlanner();
-
-    await discoverAppSpreadsheet();
+    return true;
   } catch (err) {
     const code = err?.code || '';
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
       setNotice(
         'info',
-        'Cửa sổ đăng nhập Google đã được đóng trước khi hoàn tất. Hãy nhấn lại "Sign in with Google" khi bạn sẵn sàng.'
+        'Cửa sổ xác nhận Google đã được đóng trước khi hoàn tất. Bạn có thể bấm lại khi muốn đồng bộ với Google Sheets.'
       );
     } else if (code === 'auth/popup-blocked') {
       setNotice(
         'error',
-        'Trình duyệt đang chặn cửa sổ đăng nhập (popup). Hãy cho phép popup cho trang này rồi nhấn lại "Sign in with Google".'
+        'Trình duyệt đang chặn cửa sổ xác nhận (popup). Hãy cho phép popup cho trang này rồi thử lại.'
       );
     } else if (code === 'auth/unauthorized-domain') {
+      const host = window.location.hostname || 'tên miền hiện tại';
       setNotice(
         'error',
-        'Tên miền hiện tại chưa được cấp phép đăng nhập Google. Vui lòng mở ứng dụng qua đường dẫn chính thức của AI Studio.'
+        `Tên miền "${host}" chưa được cấp phép đăng nhập Google. Vào Firebase Console → Authentication → Settings → Authorized domains và thêm "${host}".`
       );
     } else {
       console.warn('Google Sign-In failed:', code || err?.message || err);
       setNotice('error', err?.message || 'Đăng nhập Google chưa thành công. Vui lòng thử lại.');
     }
+    return false;
   } finally {
     isSigningIn = false;
     plannerState.authLoading = false;
@@ -695,7 +831,16 @@ async function handleGoogleSignIn() {
   }
 }
 
+async function handleGoogleSignIn() {
+  const ok = await refreshSheetsTokenInteractive();
+  if (!ok) {
+    return;
+  }
+  await discoverAppSpreadsheet();
+}
+
 async function handleGoogleSignOut() {
+  const prevUid = plannerState.user?.uid;
   try {
     if (firebaseAuth) {
       await signOut(firebaseAuth);
@@ -703,19 +848,28 @@ async function handleGoogleSignOut() {
   } catch (err) {
     console.error('Sign out error:', err);
   }
+  clearWorkspaceCache(prevUid);
   cachedAccessToken = null;
   plannerState.user = null;
   plannerState.needsAuth = true;
+  plannerState.savedTrips = [];
+  plannerState.sheet.id = '';
+  plannerState.sheet.title = '';
+  plannerState.sheet.url = '';
+  plannerState.sheet.existingTabNames = [];
+  plannerState.sheet.lastSyncedAt = '';
   plannerState.sheet.needsCreationPrompt = false;
   plannerState.sheet.discoveredFiles = [];
-  setNotice('info', 'Đã đăng xuất tài khoản Google. Dữ liệu đang mở vẫn được giữ trên màn hình.');
+  setNotice('info', 'Đã đăng xuất tài khoản Google và xóa bộ nhớ đệm cục bộ. Bản nháp đang mở vẫn được giữ trên màn hình.');
 }
 
 async function googleApiFetch(url, options = {}) {
   if (!cachedAccessToken) {
-    plannerState.needsAuth = true;
+    if (!plannerState.user) {
+      plannerState.needsAuth = true;
+    }
     renderPlanner();
-    throw new Error('Phiên Google Sheets cần đăng nhập lại. Vui lòng nhấn "Sign in with Google".');
+    throw new Error('Cần xác nhận lại kết nối Google Sheets. Hãy nhấn lại nút đồng bộ để tiếp tục.');
   }
 
   const response = await fetch(url, {
@@ -729,9 +883,11 @@ async function googleApiFetch(url, options = {}) {
 
   if (response.status === 401) {
     cachedAccessToken = null;
-    plannerState.needsAuth = true;
+    if (!plannerState.user) {
+      plannerState.needsAuth = true;
+    }
     renderPlanner();
-    throw new Error('Phiên kết nối Google đã hết hạn. Vui lòng nhấn "Sign in with Google" để tiếp tục đồng bộ.');
+    throw new Error('Phiên kết nối Google Sheets đã hết hạn (sau 60 phút). Hãy nhấn lại nút đồng bộ để tự động làm mới.');
   }
 
   const data = await response.json().catch(() => ({}));
@@ -891,6 +1047,7 @@ async function createAppSpreadsheetConfirmed() {
     plannerState.sheet.needsCreationPrompt = false;
     plannerState.sheet.lastSyncedAt = new Date().toISOString();
     plannerState.savedTrips = [];
+    persistWorkspaceCache();
     setNotice(
       'success',
       `Đã tạo file "${plannerState.sheet.title}" gồm ${TAB_NAMES.length} tab trong Google Drive của bạn. Nhấn "Lưu lên Sheet" khi muốn đẩy chuyến đi hiện tại.`
@@ -1144,6 +1301,8 @@ async function connectAndLoadSpreadsheet(spreadsheetId, options = {}) {
       plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
     }
 
+    persistWorkspaceCache();
+
     if (missingTabs.length > 0) {
       setNotice(
         'info',
@@ -1297,6 +1456,7 @@ async function saveCurrentTripToSheetConfirmed() {
       freshValues[TAB_NAMES[idx]] = entry.values;
     });
     plannerState.savedTrips = parseSavedTripsFromBatch(freshValues);
+    persistWorkspaceCache();
 
     setNotice(
       'success',
@@ -1376,6 +1536,7 @@ async function deleteTripFromSheetConfirmed(tripIdToDelete, tripTitle) {
       plannerState.showSetupForm = true;
     }
 
+    persistWorkspaceCache();
     setNotice('success', `Đã xóa chuyến đi "${tripTitle}" khỏi Google Sheet.`);
   } catch (err) {
     console.error('Delete trip from sheet failed:', err);
@@ -1731,6 +1892,7 @@ function applyGeneratedPlanData(data, sourceLabel = 'Gemini') {
         )})`
       : '';
 
+  persistWorkspaceCache();
   setNotice(
     'success',
     `Đã tạo ${rawItinerary.length} mốc lịch trình${costSummaryText}, ${rawPlaces.length} địa điểm và ${rawHandbook.length} mục cẩm nang từ ${sourceLabel} (Ví giấy tờ được giữ nguyên). Nhấn "Lưu lên Sheet" để đồng bộ.`
@@ -1844,6 +2006,7 @@ function handleImportCostsFromItinerary() {
   trip.costs = [...(trip.costs || []), ...imported];
   plannerState.isDirty = true;
   plannerState.costFilter = 'all';
+  persistWorkspaceCache();
   const summary = computeCostSummary(trip.costs, getEffectiveTravelerCount());
   setNotice(
     'success',
@@ -1900,6 +2063,7 @@ function appendExtractedWalletDocs(docs, sourceLabel = 'Gemini') {
   plannerState.walletJsonInput = '';
   plannerState.showManualWalletMode = false;
   plannerState.isDirty = true;
+  persistWorkspaceCache();
   setNotice(
     'success',
     `Đã trích xuất và nạp ${docs.length} mục vào Ví giấy tờ từ ${sourceLabel}. Bạn có thể bấm "Sửa" để tinh chỉnh hoặc "Lưu lên Sheet" để đồng bộ.`
@@ -1992,6 +2156,10 @@ function promptCreateSpreadsheet() {
     danger: false,
     onConfirm: async () => {
       plannerState.confirmModal = null;
+      if (!cachedAccessToken) {
+        const ok = await refreshSheetsTokenInteractive();
+        if (!ok) return;
+      }
       await createAppSpreadsheetConfirmed();
     },
   };
@@ -2025,19 +2193,27 @@ function promptSaveToSheet() {
     danger: false,
     onConfirm: async () => {
       plannerState.confirmModal = null;
+      if (!cachedAccessToken) {
+        const ok = await refreshSheetsTokenInteractive();
+        if (!ok) return;
+      }
       await saveCurrentTripToSheetConfirmed();
     },
   };
   renderPlanner();
 }
 
-function promptReloadFromSheet() {
+async function promptReloadFromSheet() {
   if (!plannerState.sheet.id) {
     return;
   }
 
   if (!plannerState.isDirty) {
-    connectAndLoadSpreadsheet(plannerState.sheet.id);
+    if (!cachedAccessToken) {
+      const ok = await refreshSheetsTokenInteractive();
+      if (!ok) return;
+    }
+    await connectAndLoadSpreadsheet(plannerState.sheet.id);
     return;
   }
 
@@ -2053,6 +2229,10 @@ function promptReloadFromSheet() {
     danger: true,
     onConfirm: async () => {
       plannerState.confirmModal = null;
+      if (!cachedAccessToken) {
+        const ok = await refreshSheetsTokenInteractive();
+        if (!ok) return;
+      }
       await connectAndLoadSpreadsheet(plannerState.sheet.id);
     },
   };
@@ -2078,6 +2258,10 @@ function promptDeleteCurrentTripFromSheet() {
     danger: true,
     onConfirm: async () => {
       plannerState.confirmModal = null;
+      if (!cachedAccessToken) {
+        const ok = await refreshSheetsTokenInteractive();
+        if (!ok) return;
+      }
       await deleteTripFromSheetConfirmed(trip.tripId, trip.title);
     },
   };
@@ -2234,6 +2418,7 @@ function saveItemEditor() {
   plannerState.editor = null;
   plannerState.isDirty = true;
   plannerState.notice = null;
+  persistWorkspaceCache();
   renderPlanner();
 }
 
@@ -2245,6 +2430,7 @@ function deleteItem(tab, itemId) {
     plannerState.editor = null;
   }
   plannerState.isDirty = true;
+  persistWorkspaceCache();
   renderPlanner();
 }
 
@@ -2277,10 +2463,10 @@ function renderGoogleSignInButtonHtml() {
 }
 
 function renderSheetBarHtml() {
-  const { sheet, needsAuth, user, isDirty, savedTrips, trip } = plannerState;
+  const { sheet, user, isDirty, savedTrips, trip } = plannerState;
   const isCurrentSavedOnSheet = savedTrips.some((t) => t.tripId === trip.tripId);
 
-  if (needsAuth) {
+  if (!user) {
     return `
       <section class="tp-sheet-bar" aria-label="Kết nối Google Sheets">
         <div class="tp-sheet-bar-info">
@@ -2289,7 +2475,7 @@ function renderSheetBarHtml() {
             ${
               plannerState.authConfigError
                 ? escapeHtml(plannerState.authConfigError)
-                : 'Đăng nhập Google để tạo 1 file Sheet chung gồm 5 tab (hỏi trước khi tạo) và chỉnh sửa trực tiếp ngay trên Google Sheets.'
+                : `Đăng nhập Google để tạo 1 file Sheet chung gồm ${TAB_NAMES.length} tab (hỏi trước khi tạo) và tự động giữ kế hoạch trên thiết bị này.`
             }
           </p>
         </div>
@@ -2300,13 +2486,13 @@ function renderSheetBarHtml() {
     `;
   }
 
-  if (sheet.needsCreationPrompt && !sheet.id) {
+  if (!sheet.id) {
     return `
       <section class="tp-sheet-bar tp-sheet-bar-setup" aria-label="Khởi tạo Google Sheet">
         <div class="tp-sheet-bar-top">
           <div>
-            <p class="tp-sheet-bar-title">Chưa có Google Sheet cho tài khoản ${escapeHtml(user?.email || user?.displayName || '')}</p>
-            <p class="tp-sheet-bar-meta">Bạn muốn tạo mới file "${escapeHtml(DEFAULT_SHEET_TITLE)}" gồm 5 tab hay liên kết một file Sheet có sẵn?</p>
+            <p class="tp-sheet-bar-title">Đã đăng nhập: ${escapeHtml(user.email || user.displayName || '')}</p>
+            <p class="tp-sheet-bar-meta">Bạn muốn tạo mới file "${escapeHtml(DEFAULT_SHEET_TITLE)}" gồm ${TAB_NAMES.length} tab hay liên kết một file Sheet có sẵn?</p>
           </div>
           <button type="button" data-planner-action="google-signout" class="tp-text-btn">Đăng xuất</button>
         </div>
@@ -2316,9 +2502,15 @@ function renderSheetBarHtml() {
             type="button"
             data-planner-action="prompt-create-sheet"
             class="tp-btn-primary"
-            ${sheet.isBusy ? 'disabled' : ''}
+            ${sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
           >
-            ${sheet.isBusy ? escapeHtml(sheet.busyLabel || 'Đang xử lý...') : 'Tạo Google Sheet mới (5 tab)'}
+            ${
+              sheet.isBusy
+                ? escapeHtml(sheet.busyLabel || 'Đang xử lý...')
+                : plannerState.authLoading
+                ? 'Đang xác nhận Google...'
+                : `Tạo Google Sheet mới (${TAB_NAMES.length} tab)`
+            }
           </button>
 
           <div class="tp-link-existing-row">
@@ -2334,7 +2526,7 @@ function renderSheetBarHtml() {
               type="button"
               data-planner-action="link-existing-sheet"
               class="tp-btn-secondary"
-              ${sheet.isBusy ? 'disabled' : ''}
+              ${sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
             >
               Liên kết
             </button>
@@ -2345,9 +2537,15 @@ function renderSheetBarHtml() {
   }
 
   const syncSummaryParts = [
-    user?.email || user?.displayName || '',
+    user.email || user.displayName || '',
     sheet.lastSyncedAt ? `Đồng bộ lúc ${formatTimestamp(sheet.lastSyncedAt)}` : '',
-    isDirty ? 'Có thay đổi chưa lưu lên Sheet' : isCurrentSavedOnSheet ? 'Đã khớp với Sheet' : 'Bản nháp mới',
+    isDirty
+      ? 'Có thay đổi chưa lưu lên Sheet'
+      : isCurrentSavedOnSheet
+      ? cachedAccessToken
+        ? 'Đã khớp với Sheet'
+        : 'Đã lưu sẵn trên thiết bị'
+      : 'Bản nháp mới',
   ].filter(Boolean);
 
   return `
@@ -2374,7 +2572,7 @@ function renderSheetBarHtml() {
           type="button"
           data-planner-action="prompt-reload-sheet"
           class="tp-btn-secondary"
-          ${sheet.isBusy ? 'disabled' : ''}
+          ${sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
           title="Đọc lại thay đổi bạn vừa sửa trực tiếp trên Google Sheets"
         >
           Tải từ Sheet
@@ -2383,9 +2581,17 @@ function renderSheetBarHtml() {
           type="button"
           data-planner-action="prompt-save-sheet"
           class="tp-btn-primary"
-          ${sheet.isBusy ? 'disabled' : ''}
+          ${sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
         >
-          ${sheet.isBusy ? 'Đang đồng bộ...' : isDirty ? 'Lưu lên Sheet *' : 'Lưu lên Sheet'}
+          ${
+            sheet.isBusy
+              ? 'Đang đồng bộ...'
+              : plannerState.authLoading
+              ? 'Đang xác nhận...'
+              : isDirty
+              ? 'Lưu lên Sheet *'
+              : 'Lưu lên Sheet'
+          }
         </button>
         ${
           isCurrentSavedOnSheet
@@ -2393,7 +2599,7 @@ function renderSheetBarHtml() {
                 type="button"
                 data-planner-action="prompt-delete-trip"
                 class="tp-btn-danger-ghost"
-                ${sheet.isBusy ? 'disabled' : ''}
+                ${sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
               >Xóa chuyến</button>`
             : ''
         }
@@ -3590,10 +3796,11 @@ function renderPlanner() {
 function openPlanner(context = {}) {
   const bridgeContext = window.LichNeDongBridge?.getTripContext?.() || {};
   const merged = { ...bridgeContext, ...context };
+  const hasExplicitDates = Boolean(merged.startDate);
 
   // Check if an existing saved trip matches the selected dates & destination
   const existingMatch =
-    merged.startDate && plannerState.savedTrips.length > 0
+    hasExplicitDates && plannerState.savedTrips.length > 0
       ? plannerState.savedTrips.find(
           (t) =>
             t.destinationId === merged.destinationId &&
@@ -3611,6 +3818,20 @@ function openPlanner(context = {}) {
     };
     plannerState.isDirty = false;
     plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
+  } else if (!hasExplicitDates) {
+    // Opened from the header "Kế hoạch của tôi" button without picking a calendar date:
+    // keep the restored active trip if it has content/edits, or load the latest saved trip.
+    if (hasTripContent(plannerState.trip) || plannerState.isDirty) {
+      plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
+    } else if (plannerState.savedTrips.length > 0) {
+      plannerState.trip = cloneTrip(plannerState.savedTrips[0]);
+      plannerState.isDirty = false;
+      plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
+    } else {
+      plannerState.trip = createEmptyTrip(merged);
+      plannerState.isDirty = false;
+      plannerState.showSetupForm = true;
+    }
   } else {
     const sameActiveContext =
       plannerState.trip.destinationId === merged.destinationId &&
@@ -3707,7 +3928,13 @@ function setupEventListeners() {
           setNotice('error', 'Vui lòng dán đường dẫn Google Sheets hợp lệ (hoặc ID bảng tính).');
           break;
         }
-        connectAndLoadSpreadsheet(parsedId);
+        (async () => {
+          if (!cachedAccessToken) {
+            const ok = await refreshSheetsTokenInteractive();
+            if (!ok) return;
+          }
+          await connectAndLoadSpreadsheet(parsedId);
+        })();
         break;
       }
       case 'prompt-reload-sheet': {
@@ -3866,6 +4093,7 @@ function setupEventListeners() {
     if (tripField) {
       plannerState.trip[tripField] = el.value;
       plannerState.isDirty = true;
+      scheduleWorkspaceCacheSave();
       if (tripField === 'title') {
         const heading = document.getElementById('tp-drawer-heading');
         if (heading) heading.textContent = el.value || 'Lập kế hoạch chuyến đi';
@@ -3904,6 +4132,7 @@ function setupEventListeners() {
         plannerState.editor = null;
         plannerState.costFilter = 'all';
         plannerState.costHeadcount = null;
+        persistWorkspaceCache();
         renderPlanner();
       } else {
         const found = plannerState.savedTrips.find((t) => t.tripId === val);
@@ -3914,6 +4143,7 @@ function setupEventListeners() {
           plannerState.editor = null;
           plannerState.costFilter = 'all';
           plannerState.costHeadcount = null;
+          persistWorkspaceCache();
           renderPlanner();
         }
       }
@@ -3930,6 +4160,7 @@ function setupEventListeners() {
         plannerState.costHeadcount = null;
       }
       plannerState.isDirty = true;
+      persistWorkspaceCache();
       renderPlanner();
       return;
     }
