@@ -616,12 +616,10 @@ function persistWorkspaceCache() {
   const uid = plannerState.user?.uid;
   if (!uid) return;
   try {
-    // Store ONLY non-secret workspace data (trips + Sheet metadata).
-    // OAuth accessToken is strictly kept in memory and NEVER persisted.
+    // Store ONLY non-secret synced workspace data (saved Sheet trips + Sheet metadata).
+    // Never persist unsaved drafts or OAuth accessToken.
     const payload = {
       savedTrips: (plannerState.savedTrips || []).map((t) => cloneTrip(t)),
-      activeTrip: cloneTrip(plannerState.trip),
-      isDirty: Boolean(plannerState.isDirty),
       sheet: {
         id: plannerState.sheet.id || '',
         title: plannerState.sheet.title || '',
@@ -661,10 +659,14 @@ function clearWorkspaceCache(uid) {
 function restoreWorkspaceCacheForUser(uid) {
   if (!uid) return false;
   let restored = false;
+  let hadLegacyDraft = false;
   try {
     const raw = localStorage.getItem(getWorkspaceCacheKey(uid));
     if (raw) {
       const parsed = JSON.parse(raw);
+      if (parsed && ('activeTrip' in parsed || 'isDirty' in parsed)) {
+        hadLegacyDraft = true;
+      }
       if (Array.isArray(parsed.savedTrips)) {
         plannerState.savedTrips = parsed.savedTrips.map((t) => cloneTrip(t));
         restored = true;
@@ -682,23 +684,27 @@ function restoreWorkspaceCacheForUser(uid) {
         plannerState.sheet.needsCreationPrompt = false;
         restored = true;
       }
+
+      // Always open a synced Sheet trip instead of restoring any previous session's unsaved draft
       if (
-        parsed.activeTrip &&
-        typeof parsed.activeTrip === 'object' &&
+        plannerState.savedTrips.length > 0 &&
         !plannerState.isDirty &&
-        !hasTripContent(plannerState.trip)
+        !hasTripContent(plannerState.trip) &&
+        !plannerState.trip.startDate
       ) {
-        const cachedTrip = cloneTrip(parsed.activeTrip);
-        if (hasTripContent(cachedTrip) || parsed.isDirty || plannerState.savedTrips.some((t) => t.tripId === cachedTrip.tripId)) {
-          plannerState.trip = cachedTrip;
-          plannerState.isDirty = Boolean(parsed.isDirty);
-          plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
-          restored = true;
-        }
+        plannerState.trip = cloneTrip(plannerState.savedTrips[0]);
+        plannerState.isDirty = false;
+        plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
+        restored = true;
       }
     }
   } catch (err) {
     console.warn('Workspace cache read skipped:', err?.message || err);
+  }
+
+  // Purge any legacy draft fields stored in localStorage from older versions
+  if (hadLegacyDraft) {
+    persistWorkspaceCache();
   }
 
   // Fallback: hydrate remembered Sheet ID (URL param > user localStorage > legacy localStorage > server default)
@@ -909,6 +915,9 @@ async function handleGoogleSignOut() {
   plannerState.user = null;
   plannerState.needsAuth = true;
   plannerState.savedTrips = [];
+  plannerState.trip = createEmptyTrip();
+  plannerState.isDirty = false;
+  plannerState.showSetupForm = true;
   plannerState.sheet.id = '';
   plannerState.sheet.title = '';
   plannerState.sheet.url = '';
@@ -916,7 +925,7 @@ async function handleGoogleSignOut() {
   plannerState.sheet.lastSyncedAt = '';
   plannerState.sheet.needsCreationPrompt = false;
   plannerState.sheet.discoveredFiles = [];
-  setNotice('info', 'Đã đăng xuất tài khoản Google và xóa bộ nhớ đệm cục bộ. Bản nháp đang mở vẫn được giữ trên màn hình.');
+  setNotice('info', 'Đã đăng xuất tài khoản Google và xóa bộ nhớ đệm cục bộ.');
 }
 
 async function googleApiFetch(url, options = {}) {
@@ -1375,6 +1384,10 @@ async function connectAndLoadSpreadsheet(spreadsheetId, options = {}) {
         destinationAirport: plannerState.trip.destinationAirport || matched.destinationAirport,
         holidayContext: plannerState.trip.holidayContext || matched.holidayContext,
       };
+      plannerState.isDirty = false;
+      plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
+    } else if (loadedTrips.length > 0 && !plannerState.isDirty && !hasTripContent(plannerState.trip)) {
+      plannerState.trip = cloneTrip(loadedTrips[0]);
       plannerState.isDirty = false;
       plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
     }
@@ -2690,8 +2703,8 @@ function renderSheetBarHtml() {
       : isCurrentSavedOnSheet
       ? cachedAccessToken
         ? 'Đã khớp với Sheet'
-        : 'Đã lưu sẵn trên thiết bị'
-      : 'Bản nháp mới',
+        : 'Đã đồng bộ từ Sheet'
+      : 'Chưa lưu lên Sheet',
   ].filter(Boolean);
 
   return `
@@ -2754,14 +2767,9 @@ function renderSheetBarHtml() {
 
 function renderTripSidebarHtml() {
   const { savedTrips, trip, isDirty } = plannerState;
-  const tripExistsInSaved = savedTrips.some((t) => t.tripId === trip.tripId);
-  const showDraftCard =
-    !tripExistsInSaved &&
-    (savedTrips.length === 0 || hasTripContent(trip) || Boolean(trip.startDate) || isDirty);
 
-  const renderTripCard = (item, options = {}) => {
+  const renderTripCard = (item) => {
     const isActive = item.tripId === trip.tripId;
-    const isDraftCard = Boolean(options.isDraft);
     const days = item.startDate ? countDays(item.startDate, item.endDate || item.startDate) : 0;
     const dateLabel = item.startDate
       ? `${formatShortViDate(item.startDate)}${item.endDate && item.endDate !== item.startDate ? `–${formatShortViDate(item.endDate)}` : ''}${days > 0 ? ` · ${days} ngày` : ''}`
@@ -2779,13 +2787,9 @@ function renderTripSidebarHtml() {
             (item.places || []).length > 0 ? `${item.places.length} địa điểm` : '',
           ]
             .filter(Boolean)
-            .join(' · ') || (isDraftCard ? 'Bản nháp đang soạn' : 'Chưa có lịch trình');
+            .join(' · ') || 'Chưa có lịch trình';
 
-    const statusTag = isDraftCard
-      ? 'Nháp *'
-      : isActive && isDirty
-      ? 'Chưa lưu *'
-      : '';
+    const statusTag = isActive && isDirty ? 'Chưa lưu *' : '';
 
     return `
       <button
@@ -2812,29 +2816,20 @@ function renderTripSidebarHtml() {
     `;
   };
 
-  const cardsHtml = [];
-  if (showDraftCard) {
-    cardsHtml.push(renderTripCard(trip, { isDraft: true }));
-  }
-  savedTrips.forEach((item) => {
-    cardsHtml.push(renderTripCard(item, { isDraft: false }));
-  });
+  // Only show trips synced from Google Sheets (never render unsaved drafts in the list)
+  const cardsHtml = savedTrips.map((item) => renderTripCard(item));
 
   return `
     <aside class="tp-sidebar" aria-label="Danh sách chuyến đi">
       <div class="tp-sidebar-head">
         <h2 class="tp-sidebar-title">Chuyến đi của tôi</h2>
-        <span class="tp-sidebar-count">${savedTrips.length > 0 ? `${savedTrips.length} đã lưu` : 'Chưa lưu'}</span>
-      </div>
-
-      <div class="tp-trip-list">
-        ${cardsHtml.join('')}
+        <span class="tp-sidebar-count">${savedTrips.length > 0 ? `${savedTrips.length} từ Sheet` : '0 chuyến đi'}</span>
       </div>
 
       ${
-        savedTrips.length === 0
-          ? `<p class="tp-sidebar-empty">Các chuyến đi sau khi bấm "Lưu lên Sheet" sẽ hiển thị thành danh sách tại đây để chuyển nhanh 1 chạm.</p>`
-          : ''
+        cardsHtml.length > 0
+          ? `<div class="tp-trip-list">${cardsHtml.join('')}</div>`
+          : `<p class="tp-sidebar-empty">Chưa có chuyến đi nào được đồng bộ từ Google Sheet. Hãy kết nối Sheet hoặc bấm "+ Tạo chuyến đi mới" rồi lưu lên Sheet.</p>`
       }
 
       <div class="tp-sidebar-footer">
