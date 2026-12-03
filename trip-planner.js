@@ -2857,9 +2857,9 @@ function renderTripSidebarHtml() {
   `;
 }
 
-function renderMobileBackBarHtml() {
-  const { sheet, user, isDirty, authLoading } = plannerState;
-  const quickActionHtml = sheet.id
+function renderMobileBackBarHtml(isCurrentSavedOnSheet = false) {
+  const { sheet, user, isDirty, authLoading, showSetupForm } = plannerState;
+  const saveActionHtml = sheet.id
     ? `
       <button
         type="button"
@@ -2867,7 +2867,7 @@ function renderMobileBackBarHtml() {
         class="${isDirty ? 'tp-btn-primary' : 'tp-btn-secondary'} shrink-0"
         ${sheet.isBusy || authLoading ? 'disabled' : ''}
       >
-        ${sheet.isBusy ? 'Đang lưu...' : isDirty ? 'Lưu Sheet *' : 'Lưu Sheet'}
+        ${sheet.isBusy ? 'Đang lưu...' : isDirty ? 'Lưu *' : 'Lưu Sheet'}
       </button>
     `
     : !user && !plannerState.authConfigError
@@ -2878,7 +2878,24 @@ function renderMobileBackBarHtml() {
         class="tp-btn-secondary shrink-0"
         ${authLoading ? 'disabled' : ''}
       >
-        ${authLoading ? 'Đang kết nối...' : 'Đăng nhập Sheet'}
+        ${authLoading ? 'Đang kết nối...' : 'Đăng nhập'}
+      </button>
+    `
+    : '';
+
+  const deleteActionHtml = isCurrentSavedOnSheet
+    ? `
+      <button
+        type="button"
+        data-planner-action="prompt-delete-trip"
+        class="tp-btn-danger-ghost tp-mobile-icon-btn shrink-0"
+        aria-label="Xóa chuyến đi này"
+        title="Xóa chuyến đi"
+        ${sheet.isBusy || authLoading ? 'disabled' : ''}
+      >
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+        </svg>
       </button>
     `
     : '';
@@ -2894,9 +2911,21 @@ function renderMobileBackBarHtml() {
         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
         </svg>
-        <span>Danh sách chuyến đi</span>
+        <span>Danh sách</span>
       </button>
-      ${quickActionHtml}
+
+      <div class="tp-mobile-top-actions">
+        <button
+          type="button"
+          data-planner-action="toggle-setup-form"
+          class="${showSetupForm ? 'tp-btn-dark' : 'tp-btn-secondary'} shrink-0"
+          aria-expanded="${showSetupForm ? 'true' : 'false'}"
+        >
+          ${showSetupForm ? 'Ẩn Gemini' : 'Gemini'}
+        </button>
+        ${deleteActionHtml}
+        ${saveActionHtml}
+      </div>
     </div>
   `;
 }
@@ -4074,6 +4103,13 @@ function renderPlanner() {
   const estimatedCostLabel =
     costSummary && costSummary.grandTotal > 0 ? `Dự kiến ${formatVnd(costSummary.grandTotal)}` : '';
 
+  const compactDateRange = trip.startDate
+    ? `${formatShortViDate(trip.startDate)}${trip.endDate && trip.endDate !== trip.startDate ? `–${formatShortViDate(trip.endDate)}` : ''}${daysCount > 0 ? ` (${daysCount}N)` : ''}`
+    : 'Chưa chọn ngày';
+  const compactMetaParts = [trip.destinationName, compactDateRange].filter(Boolean);
+  const compactCostLabel =
+    costSummary && costSummary.grandTotal > 0 ? formatVnd(costSummary.grandTotal) : '';
+
   const showCalendarQuickStart =
     plannerState.savedTrips.length === 0 && !hasTripContent(trip) && !trip.startDate;
 
@@ -4117,45 +4153,50 @@ function renderPlanner() {
         ${renderTripSidebarHtml()}
 
         <div class="tp-detail-col">
-          ${renderMobileBackBarHtml()}
+          <div class="tp-detail-sticky-head">
+            ${renderMobileBackBarHtml(isCurrentSavedOnSheet)}
 
-          <section class="tp-detail-header" aria-labelledby="tp-drawer-heading">
-            <div class="tp-detail-info">
-              <h2 id="tp-drawer-heading" class="tp-title">${escapeHtml(trip.title || 'Lập kế hoạch chuyến đi')}</h2>
-              <p class="tp-meta">${escapeHtml(primaryMetaParts.join(' · '))}</p>
-              ${
-                secondaryMetaParts.length > 0 || estimatedCostLabel
-                  ? `<p class="tp-meta-sub">${escapeHtml(secondaryMetaParts.join(' · '))}${
-                      secondaryMetaParts.length > 0 && estimatedCostLabel ? ' · ' : ''
-                    }${estimatedCostLabel ? `<span class="tp-meta-cost">${escapeHtml(estimatedCostLabel)}</span>` : ''}</p>`
-                  : ''
-              }
-            </div>
-            <div class="tp-detail-actions">
-              <button
-                type="button"
-                data-planner-action="toggle-setup-form"
-                class="tp-btn-secondary"
-              >
-                <span class="tp-label-desktop">${plannerState.showSetupForm ? 'Thu gọn form Gemini' : 'Tùy chỉnh & Tạo bằng Gemini'}</span>
-                <span class="tp-label-mobile">${plannerState.showSetupForm ? 'Thu gọn Gemini' : 'Tùy chỉnh & Gemini'}</span>
-              </button>
-              ${
-                isCurrentSavedOnSheet
-                  ? `<button
-                      type="button"
-                      data-planner-action="prompt-delete-trip"
-                      class="tp-btn-danger-ghost"
-                      aria-label="Xóa chuyến đi này"
-                      ${plannerState.sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
-                    >
-                      <span class="tp-label-desktop">Xóa chuyến</span>
-                      <span class="tp-label-mobile">Xóa</span>
-                    </button>`
-                  : ''
-              }
-            </div>
-          </section>
+            <section class="tp-detail-header" aria-labelledby="tp-drawer-heading">
+              <div class="tp-detail-info">
+                <h2 id="tp-drawer-heading" class="tp-title">${escapeHtml(trip.title || 'Lập kế hoạch chuyến đi')}</h2>
+                <p class="tp-meta">${escapeHtml(primaryMetaParts.join(' · '))}</p>
+                ${
+                  secondaryMetaParts.length > 0 || estimatedCostLabel
+                    ? `<p class="tp-meta-sub">${escapeHtml(secondaryMetaParts.join(' · '))}${
+                        secondaryMetaParts.length > 0 && estimatedCostLabel ? ' · ' : ''
+                      }${estimatedCostLabel ? `<span class="tp-meta-cost">${escapeHtml(estimatedCostLabel)}</span>` : ''}</p>`
+                    : ''
+                }
+                <p class="tp-meta-compact">${escapeHtml(compactMetaParts.join(' · '))}${
+                  compactMetaParts.length > 0 && compactCostLabel ? ' · ' : ''
+                }${compactCostLabel ? `<span class="tp-meta-cost">${escapeHtml(compactCostLabel)}</span>` : ''}</p>
+              </div>
+              <div class="tp-detail-actions">
+                <button
+                  type="button"
+                  data-planner-action="toggle-setup-form"
+                  class="tp-btn-secondary"
+                >
+                  <span class="tp-label-desktop">${plannerState.showSetupForm ? 'Thu gọn form Gemini' : 'Tùy chỉnh & Tạo bằng Gemini'}</span>
+                  <span class="tp-label-mobile">${plannerState.showSetupForm ? 'Thu gọn Gemini' : 'Tùy chỉnh & Gemini'}</span>
+                </button>
+                ${
+                  isCurrentSavedOnSheet
+                    ? `<button
+                        type="button"
+                        data-planner-action="prompt-delete-trip"
+                        class="tp-btn-danger-ghost"
+                        aria-label="Xóa chuyến đi này"
+                        ${plannerState.sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
+                      >
+                        <span class="tp-label-desktop">Xóa chuyến</span>
+                        <span class="tp-label-mobile">Xóa</span>
+                      </button>`
+                    : ''
+                }
+              </div>
+            </section>
+          </div>
 
           ${
             showCalendarQuickStart
