@@ -1663,6 +1663,35 @@ async function copyTextWithFallback(text) {
   }
 }
 
+function copyTextSyncForLink(text) {
+  let copiedSync = false;
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
+    copiedSync = Boolean(document.execCommand('copy'));
+    document.body.removeChild(textarea);
+  } catch {
+    copiedSync = false;
+  }
+
+  let asyncPromise = null;
+  if (!copiedSync && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    asyncPromise = navigator.clipboard
+      .writeText(text)
+      .then(() => true)
+      .catch(() => false);
+  }
+
+  return { copiedSync, asyncPromise };
+}
+
 function parseGeminiJsonResponse(rawText) {
   const trimmed = String(rawText || '').trim();
   if (!trimmed) {
@@ -1840,33 +1869,46 @@ function buildWalletExtractPrompt(rawText, trip) {
     .join('\n');
 }
 
-async function handleCopyPlanPrompt() {
+function handleCopyPlanPrompt(event = null) {
   const trip = plannerState.trip;
   if (!ISO_DATE_PATTERN.test(trip.startDate)) {
+    event?.preventDefault?.();
     setNotice('error', 'Vui lòng chọn ngày khởi hành hợp lệ trước khi tạo prompt cho Gemini.');
     return;
   }
 
   const promptText = buildTripPlanPrompt(trip);
-  const copied = await copyTextWithFallback(promptText);
-  if (copied) {
-    plannerState.planPromptCopied = true;
-    setNotice(
-      'success',
-      'Đã sao chép prompt chuẩn! Hãy mở Gemini, dán và gửi, sau đó sao chép khối JSON Gemini trả về dán vào Bước 2 bên dưới.'
-    );
-    setTimeout(() => {
-      if (plannerState.planPromptCopied) {
-        plannerState.planPromptCopied = false;
-        renderPlanner();
-      }
-    }, 2500);
+  const { copiedSync, asyncPromise } = copyTextSyncForLink(promptText);
+
+  const finalizeFeedback = (copied) => {
+    if (copied) {
+      plannerState.planPromptCopied = true;
+      setNotice(
+        'success',
+        'Đã sao chép prompt và mở Gemini! Hãy dán (Ctrl+V / Cmd+V) vào khung chat Gemini, sau đó sao chép khối JSON trả về dán vào Bước 2 bên dưới.'
+      );
+      setTimeout(() => {
+        if (plannerState.planPromptCopied) {
+          plannerState.planPromptCopied = false;
+          renderPlanner();
+        }
+      }, 2800);
+    } else {
+      plannerState.showPlanPromptPreview = true;
+      setNotice(
+        'info',
+        'Đã mở Gemini nhưng trình duyệt không cho sao chép tự động. Khung prompt đã được mở bên dưới — hãy bôi đen sao chép rồi dán vào Gemini.'
+      );
+    }
+  };
+
+  // Defer DOM re-render until after the native <a target="_blank"> click finishes bubbling
+  if (copiedSync) {
+    setTimeout(() => finalizeFeedback(true), 0);
+  } else if (asyncPromise) {
+    asyncPromise.then((ok) => setTimeout(() => finalizeFeedback(ok), 0));
   } else {
-    plannerState.showPlanPromptPreview = true;
-    setNotice(
-      'info',
-      'Trình duyệt không cho sao chép tự động. Khung prompt đã được mở bên dưới — hãy bôi đen sao chép rồi dán vào Gemini.'
-    );
+    setTimeout(() => finalizeFeedback(false), 0);
   }
 }
 
@@ -2101,29 +2143,41 @@ function handleImportCostsFromItinerary() {
   );
 }
 
-async function handleCopyWalletPrompt() {
+function handleCopyWalletPrompt(event = null) {
   const rawText = plannerState.extractInputText.trim();
   if (rawText.length < 10) {
+    event?.preventDefault?.();
     setNotice('error', 'Vui lòng dán nội dung vé máy bay hoặc xác nhận đặt phòng khách sạn (ít nhất 10 ký tự) trước khi tạo prompt.');
     return;
   }
 
   const promptText = buildWalletExtractPrompt(rawText, plannerState.trip);
-  const copied = await copyTextWithFallback(promptText);
-  if (copied) {
-    plannerState.walletPromptCopied = true;
-    setNotice(
-      'success',
-      'Đã sao chép prompt trích xuất giấy tờ! Hãy mở Gemini, dán và gửi, rồi dán khối JSON trả về vào Bước 2 bên dưới.'
-    );
-    setTimeout(() => {
-      if (plannerState.walletPromptCopied) {
-        plannerState.walletPromptCopied = false;
-        renderPlanner();
-      }
-    }, 2500);
+  const { copiedSync, asyncPromise } = copyTextSyncForLink(promptText);
+
+  const finalizeFeedback = (copied) => {
+    if (copied) {
+      plannerState.walletPromptCopied = true;
+      setNotice(
+        'success',
+        'Đã sao chép prompt trích xuất và mở Gemini! Hãy dán (Ctrl+V / Cmd+V) vào Gemini, rồi dán khối JSON trả về vào Bước 2 bên dưới.'
+      );
+      setTimeout(() => {
+        if (plannerState.walletPromptCopied) {
+          plannerState.walletPromptCopied = false;
+          renderPlanner();
+        }
+      }, 2800);
+    } else {
+      setNotice('error', 'Đã mở Gemini nhưng trình duyệt không cho phép sao chép tự động. Vui lòng thử lại hoặc bấm "+ Nhập tay giấy tờ".');
+    }
+  };
+
+  if (copiedSync) {
+    setTimeout(() => finalizeFeedback(true), 0);
+  } else if (asyncPromise) {
+    asyncPromise.then((ok) => setTimeout(() => finalizeFeedback(ok), 0));
   } else {
-    setNotice('error', 'Trình duyệt không cho phép sao chép tự động. Vui lòng thử lại hoặc bấm "+ Nhập tay giấy tờ".');
+    setTimeout(() => finalizeFeedback(false), 0);
   }
 }
 
@@ -2990,16 +3044,14 @@ function renderSetupFormHtml() {
                   </button>
                 </div>
                 <div class="tp-step-actions">
-                  <button type="button" data-planner-action="copy-plan-prompt" class="tp-btn-primary">
-                    ${plannerState.planPromptCopied ? 'Đã sao chép prompt ✓' : 'Sao chép prompt cho Gemini'}
-                  </button>
                   <a
                     href="https://gemini.google.com/app"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="tp-btn-secondary"
+                    data-planner-action="copy-plan-prompt"
+                    class="tp-btn-primary"
                   >
-                    Mở Google Gemini ↗
+                    ${plannerState.planPromptCopied ? 'Đã sao chép & mở Gemini ✓' : 'Sao chép prompt & Mở Gemini ↗'}
                   </a>
                 </div>
                 ${
@@ -3291,16 +3343,14 @@ function renderWalletTabHtml() {
             ? `
               <div class="tp-wallet-import-row">
                 <div class="tp-extract-actions">
-                  <button type="button" data-planner-action="copy-wallet-prompt" class="tp-btn-primary">
-                    ${plannerState.walletPromptCopied ? 'Đã sao chép prompt ✓' : '1. Sao chép prompt trích xuất'}
-                  </button>
                   <a
                     href="https://gemini.google.com/app"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="tp-btn-secondary"
+                    data-planner-action="copy-wallet-prompt"
+                    class="tp-btn-primary"
                   >
-                    Mở Gemini ↗
+                    ${plannerState.walletPromptCopied ? 'Đã sao chép & mở Gemini ✓' : '1. Sao chép prompt & Mở Gemini ↗'}
                   </a>
                 </div>
                 <textarea
@@ -3427,9 +3477,15 @@ function renderItineraryTabHtml() {
                 <button type="button" data-planner-action="generate-plan-api" class="tp-btn-dark" ${plannerState.isGeneratingPlan ? 'disabled' : ''}>
                   Tạo tự động bằng Gemini
                 </button>
-                <button type="button" data-planner-action="focus-plan-setup" class="tp-btn-secondary">
-                  Dùng prompt thủ công
-                </button>
+                <a
+                  href="https://gemini.google.com/app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-planner-action="focus-plan-setup"
+                  class="tp-btn-secondary"
+                >
+                  Sao chép prompt & Mở Gemini ↗
+                </a>
               </div>
             </div>
           `
@@ -4321,7 +4377,7 @@ function setupEventListeners() {
         break;
       }
       case 'copy-plan-prompt': {
-        handleCopyPlanPrompt();
+        handleCopyPlanPrompt(event);
         break;
       }
       case 'toggle-plan-prompt-preview': {
@@ -4341,7 +4397,7 @@ function setupEventListeners() {
       case 'focus-plan-setup': {
         plannerState.showSetupForm = true;
         plannerState.showManualPlanMode = true;
-        handleCopyPlanPrompt();
+        handleCopyPlanPrompt(event);
         break;
       }
       case 'extract-wallet-api': {
@@ -4354,7 +4410,7 @@ function setupEventListeners() {
         break;
       }
       case 'copy-wallet-prompt': {
-        handleCopyWalletPrompt();
+        handleCopyWalletPrompt(event);
         break;
       }
       case 'import-wallet-json': {
