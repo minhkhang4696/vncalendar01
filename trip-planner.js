@@ -3938,13 +3938,10 @@ function renderPlanner() {
       ? computeCostSummary(trip.costs, getEffectiveTravelerCount())
       : null;
 
-  const metaParts = [
-    trip.destinationName,
-    dateRange,
-    trip.travelers,
-    trip.budgetLevel,
-    costSummary && costSummary.grandTotal > 0 ? `Dự kiến ${formatVnd(costSummary.grandTotal)}` : '',
-  ].filter(Boolean);
+  const primaryMetaParts = [trip.destinationName, dateRange].filter(Boolean);
+  const secondaryMetaParts = [trip.travelers, trip.budgetLevel].filter(Boolean);
+  const estimatedCostLabel =
+    costSummary && costSummary.grandTotal > 0 ? `Dự kiến ${formatVnd(costSummary.grandTotal)}` : '';
 
   const showCalendarQuickStart =
     plannerState.savedTrips.length === 0 && !hasTripContent(trip) && !trip.startDate;
@@ -3992,9 +3989,16 @@ function renderPlanner() {
           ${renderMobileBackBarHtml()}
 
           <section class="tp-detail-header" aria-labelledby="tp-drawer-heading">
-            <div class="min-w-0 flex-1">
+            <div class="tp-detail-info">
               <h2 id="tp-drawer-heading" class="tp-title">${escapeHtml(trip.title || 'Lập kế hoạch chuyến đi')}</h2>
-              <p class="tp-meta">${escapeHtml(metaParts.join(' · '))}</p>
+              <p class="tp-meta">${escapeHtml(primaryMetaParts.join(' · '))}</p>
+              ${
+                secondaryMetaParts.length > 0 || estimatedCostLabel
+                  ? `<p class="tp-meta-sub">${escapeHtml(secondaryMetaParts.join(' · '))}${
+                      secondaryMetaParts.length > 0 && estimatedCostLabel ? ' · ' : ''
+                    }${estimatedCostLabel ? `<span class="tp-meta-cost">${escapeHtml(estimatedCostLabel)}</span>` : ''}</p>`
+                  : ''
+              }
             </div>
             <div class="tp-detail-actions">
               <button
@@ -4002,7 +4006,8 @@ function renderPlanner() {
                 data-planner-action="toggle-setup-form"
                 class="tp-btn-secondary"
               >
-                ${plannerState.showSetupForm ? 'Thu gọn form Gemini' : 'Tùy chỉnh & Tạo bằng Gemini'}
+                <span class="tp-label-desktop">${plannerState.showSetupForm ? 'Thu gọn form Gemini' : 'Tùy chỉnh & Tạo bằng Gemini'}</span>
+                <span class="tp-label-mobile">${plannerState.showSetupForm ? 'Thu gọn Gemini' : 'Tùy chỉnh & Gemini'}</span>
               </button>
               ${
                 isCurrentSavedOnSheet
@@ -4010,8 +4015,12 @@ function renderPlanner() {
                       type="button"
                       data-planner-action="prompt-delete-trip"
                       class="tp-btn-danger-ghost"
+                      aria-label="Xóa chuyến đi này"
                       ${plannerState.sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
-                    >Xóa chuyến</button>`
+                    >
+                      <span class="tp-label-desktop">Xóa chuyến</span>
+                      <span class="tp-label-mobile">Xóa</span>
+                    </button>`
                   : ''
               }
             </div>

@@ -1825,12 +1825,21 @@
       background: var(--surface);
     }
 
+    .tp-detail-info {
+      min-width: 0;
+      flex: 1 1 280px;
+    }
+
     .tp-detail-actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
       flex-shrink: 0;
+    }
+
+    .tp-label-mobile {
+      display: none;
     }
 
     .tp-title {
@@ -1843,11 +1852,24 @@
     }
 
     .tp-meta {
-      margin-top: 0.28rem;
+      margin-top: 0.3rem;
       color: var(--muted);
       font-size: 0.8rem;
       font-variant-numeric: tabular-nums;
       line-height: 1.45;
+    }
+
+    .tp-meta-sub {
+      margin-top: 0.18rem;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.45;
+    }
+
+    .tp-meta-cost {
+      color: #365214;
+      font-weight: 700;
     }
 
     .tp-empty-banner {
@@ -2004,12 +2026,55 @@
       }
 
       .tp-page-shell[data-mobile-screen="detail"] .tp-detail-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.7rem;
         padding: 0.95rem 1rem;
         border-radius: 1rem;
       }
 
+      .tp-page-shell[data-mobile-screen="detail"] .tp-detail-info {
+        flex: none;
+        width: 100%;
+      }
+
       .tp-page-shell[data-mobile-screen="detail"] .tp-title {
-        font-size: 1.15rem;
+        font-size: 1.08rem;
+        line-height: 1.3;
+      }
+
+      .tp-page-shell[data-mobile-screen="detail"] .tp-meta,
+      .tp-page-shell[data-mobile-screen="detail"] .tp-meta-sub {
+        font-size: 0.78rem;
+      }
+
+      .tp-page-shell[data-mobile-screen="detail"] .tp-detail-actions {
+        width: 100%;
+        flex-wrap: nowrap;
+        padding-top: 0.65rem;
+        border-top: 1px solid var(--line);
+        gap: 0.5rem;
+      }
+
+      .tp-page-shell[data-mobile-screen="detail"] .tp-detail-actions .tp-btn-secondary {
+        flex: 1 1 auto;
+        min-height: 40px;
+        font-size: 0.78rem;
+      }
+
+      .tp-page-shell[data-mobile-screen="detail"] .tp-detail-actions .tp-btn-danger-ghost {
+        flex: 0 0 auto;
+        min-height: 40px;
+        padding: 0.45rem 0.78rem;
+        font-size: 0.78rem;
+      }
+
+      .tp-label-desktop {
+        display: none;
+      }
+
+      .tp-label-mobile {
+        display: inline;
       }
     }
 
