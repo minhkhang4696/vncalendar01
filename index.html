@@ -3577,20 +3577,6 @@
           <div class="header-actions">
             <!-- Trang Lịch: Bộ chuyển đổi năm -->
             <div id="year-switcher" class="flex items-center gap-1 bg-slate-100 p-1.5 rounded-2xl"></div>
-
-            <!-- Trang Kế hoạch: Nút tạo chuyến đi mới -->
-            <button
-              id="header-new-trip-btn"
-              type="button"
-              data-action="start-new-trip"
-              class="header-planner-btn"
-              hidden
-            >
-              <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-              </svg>
-              <span>Chuyến đi mới</span>
-            </button>
           </div>
         </div>
       </div>
@@ -6634,14 +6620,12 @@
         const calendarPageEl = document.getElementById('calendar-page');
         const plansPageEl = document.getElementById('plans-page');
         const yearSwitcherEl = document.getElementById('year-switcher');
-        const newTripBtnEl = document.getElementById('header-new-trip-btn');
         const mobileDestDivider = document.getElementById('mobile-destination-divider');
         const mobileDestPicker = document.getElementById('mobile-destination-picker');
 
         if (calendarPageEl) calendarPageEl.hidden = nextPage !== 'calendar';
         if (plansPageEl) plansPageEl.hidden = nextPage !== 'plans';
         if (yearSwitcherEl) yearSwitcherEl.hidden = nextPage !== 'calendar';
-        if (newTripBtnEl) newTripBtnEl.hidden = nextPage !== 'plans';
         if (mobileDestDivider) mobileDestDivider.hidden = nextPage !== 'calendar';
         if (mobileDestPicker) mobileDestPicker.hidden = nextPage !== 'calendar';
 
@@ -6850,13 +6834,6 @@
             navigateToPage(targetPage, {
               scrollToTop: isBrandClick && activePage === 'calendar',
             });
-            break;
-          }
-          case 'start-new-trip': {
-            navigateToPage('plans');
-            if (window.TripPlannerApp && typeof window.TripPlannerApp.startNewTrip === 'function') {
-              window.TripPlannerApp.startNewTrip();
-            }
             break;
           }
           case 'open-trip-planner': {
