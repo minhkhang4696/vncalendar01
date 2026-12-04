@@ -2092,6 +2092,11 @@ async function saveCurrentTripToSheetConfirmed() {
     const updatedTabNames = await ensureRequiredTabs(meta.id, meta.existingTabNames);
     plannerState.sheet.existingTabNames = updatedTabNames;
 
+    if (Number.isFinite(Number(plannerState.costHeadcount)) && Number(plannerState.costHeadcount) >= 1) {
+      const syncedCount = Math.min(20, Math.max(1, Math.round(Number(plannerState.costHeadcount))));
+      plannerState.trip.travelers = `${syncedCount} người`;
+    }
+
     const existingValuesByTab = await readAllTabsFromSheet(meta.id, updatedTabNames);
     const currentTripRowsByTab = serializeTripToTabRows(plannerState.trip);
     const activeTripId = plannerState.trip.tripId;
@@ -2131,6 +2136,7 @@ async function saveCurrentTripToSheetConfirmed() {
     );
 
     plannerState.trip.updatedAt = new Date().toISOString();
+    plannerState.costHeadcount = null;
     plannerState.isDirty = false;
     plannerState.sheet.lastSyncedAt = plannerState.trip.updatedAt;
 
@@ -2919,10 +2925,15 @@ function promptSaveToSheet() {
   }
 
   const trip = plannerState.trip;
+  if (Number.isFinite(Number(plannerState.costHeadcount)) && Number(plannerState.costHeadcount) >= 1) {
+    const syncedCount = Math.min(20, Math.max(1, Math.round(Number(plannerState.costHeadcount))));
+    trip.travelers = `${syncedCount} người`;
+  }
+  const travelersLabel = formatSavedTravelersLabel(trip.travelers, getEffectiveTravelerCount());
   const missingTabs = TAB_NAMES.filter((t) => !plannerState.sheet.existingTabNames.includes(t));
   const details = [
     `File đích: ${plannerState.sheet.title}`,
-    `Chuyến đi: ${trip.title} (Mã: ${trip.tripId})`,
+    `Chuyến đi: ${trip.title}${travelersLabel ? ` · ${travelersLabel}` : ''} (Mã: ${trip.tripId})`,
     `Dữ liệu cập nhật: Ví giấy tờ (${trip.wallet.length} mục) · Lịch trình (${trip.itinerary.length} mốc) · Chi phí (${(trip.costs || []).length} khoản) · Địa điểm (${trip.places.length} điểm) · Cẩm nang (${trip.handbook.length} mục)`,
     'Các chuyến đi khác đã lưu trong cùng file Sheet sẽ được giữ nguyên.',
   ];
@@ -3648,9 +3659,15 @@ function renderSetupFormHtml() {
         <div class="tp-field">
           <label for="tp-travelers" class="tp-label">Số người</label>
           <select id="tp-travelers" data-trip-field="travelers" class="tp-select">
-            ${TRAVELER_OPTIONS.map(
-              (opt) => `<option value="${escapeHtml(opt)}" ${trip.travelers === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`
-            ).join('')}
+            ${(
+              trip.travelers && !TRAVELER_OPTIONS.includes(trip.travelers)
+                ? [trip.travelers, ...TRAVELER_OPTIONS]
+                : TRAVELER_OPTIONS
+            )
+              .map(
+                (opt) => `<option value="${escapeHtml(opt)}" ${trip.travelers === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`
+              )
+              .join('')}
           </select>
         </div>
 
@@ -5509,8 +5526,13 @@ function setupEventListeners() {
         const delta = Number.parseInt(target.getAttribute('data-delta'), 10) || 0;
         const current = getEffectiveTravelerCount();
         const next = Math.min(20, Math.max(1, current + delta));
-        plannerState.costHeadcount = next;
-        renderPlanner();
+        if (next !== current || plannerState.trip.travelers !== `${next} người`) {
+          plannerState.costHeadcount = next;
+          plannerState.trip.travelers = `${next} người`;
+          plannerState.isDirty = true;
+          persistWorkspaceCache();
+          renderPlanner();
+        }
         break;
       }
       case 'import-costs-from-itinerary': {
