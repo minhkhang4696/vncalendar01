@@ -6355,37 +6355,45 @@ function renderExpenseModalHtml(trip) {
           }
 
           <div class="exp-amount-panel">
-            <div class="exp-field-label">
-              <span>Số tiền <span class="exp-req-mark" aria-hidden="true">*</span></span>
-              <span class="exp-field-hint">Chọn nhanh bên dưới</span>
+            <div class="exp-field">
+              <label class="exp-field-label" for="exp-currency-select">
+                <span>Loại tiền tệ <span class="exp-req-mark" aria-hidden="true">*</span></span>
+              </label>
+              <select
+                id="exp-currency-select"
+                data-expense-field="currency"
+                aria-label="Chọn loại tiền tệ"
+                class="exp-select"
+              >
+                ${CURRENCY_CODES.map(
+                  (code) =>
+                    `<option value="${code}" ${code === currencyMeta.code ? 'selected' : ''}>${escapeHtml(
+                      `${CURRENCIES[code].label} · ${CURRENCIES[code].symbol}`
+                    )}</option>`
+                ).join('')}
+              </select>
             </div>
 
-            <div class="exp-amount-group">
-              <div class="exp-amount-currency-wrap">
-                <select
-                  data-expense-field="currency"
-                  aria-label="Chọn loại tiền tệ"
-                  class="exp-amount-currency-select"
-                >
-                  ${CURRENCY_CODES.map(
-                    (code) => `<option value="${code}" ${code === currencyMeta.code ? 'selected' : ''}>${code} ${CURRENCIES[code].symbol}</option>`
-                  ).join('')}
-                </select>
-                <svg class="exp-amount-currency-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 8l4 4 4-4" />
-                </svg>
+            <div class="exp-field">
+              <label class="exp-field-label" for="exp-amount-input">
+                <span>Số tiền <span class="exp-req-mark" aria-hidden="true">*</span></span>
+                <span class="exp-field-hint">Chọn nhanh bên dưới</span>
+              </label>
+
+              <div class="exp-amount-group">
+                <span class="exp-amount-prefix" aria-hidden="true">${escapeHtml(currencyMeta.symbol)}</span>
+                <input
+                  id="exp-amount-input"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  step="any"
+                  value="${escapeHtml(modal.amountOriginal)}"
+                  data-expense-field="amountOriginal"
+                  placeholder="0"
+                  class="exp-amount-input"
+                />
               </div>
-              <input
-                id="exp-amount-input"
-                type="number"
-                inputmode="decimal"
-                min="0"
-                step="any"
-                value="${escapeHtml(modal.amountOriginal)}"
-                data-expense-field="amountOriginal"
-                placeholder="0"
-                class="exp-amount-input"
-              />
             </div>
 
             <div class="exp-quick-row">
