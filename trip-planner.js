@@ -601,10 +601,51 @@ function inferTravelerCount(travelersLabel) {
   return 2;
 }
 
+function getTripYearLabel(item) {
+  const extractYear = (dateStr) => {
+    const match = String(dateStr || '').trim().match(/^(\d{4})-/);
+    return match ? match[1] : '';
+  };
+  let startYear = extractYear(item?.startDate);
+  const endYear = extractYear(item?.endDate);
+  if (!startYear && Array.isArray(item?.itinerary)) {
+    const firstDated = item.itinerary.find((entry) => extractYear(entry?.date));
+    if (firstDated) {
+      startYear = extractYear(firstDated.date);
+    }
+  }
+  if (!startYear && endYear) {
+    startYear = endYear;
+  }
+  if (!startYear) {
+    return '';
+  }
+  if (endYear && endYear !== startYear) {
+    return `${startYear}–${endYear}`;
+  }
+  return startYear;
+}
+
+function appendTripYear(baseLabel, item) {
+  const cleanBase = String(baseLabel || '').trim();
+  if (!cleanBase) {
+    return '';
+  }
+  const yearLabel = getTripYearLabel(item);
+  if (!yearLabel) {
+    return cleanBase;
+  }
+  const primaryYear = yearLabel.slice(0, 4);
+  if (new RegExp(`\\b${primaryYear}\\b`).test(cleanBase)) {
+    return cleanBase;
+  }
+  return `${cleanBase} ${yearLabel}`;
+}
+
 function getTripCityDisplayLabel(item) {
   const city = String(item?.city || '').trim();
   if (city) {
-    return city;
+    return appendTripYear(city, item);
   }
   const rawTitle = String(item?.title || '').trim();
   if (rawTitle) {
@@ -613,11 +654,12 @@ function getTripCityDisplayLabel(item) {
       .replace(/\s*[-–—|:]\s*(lịch trình|kế hoạch|du lịch).*$/i, '')
       .trim();
     if (stripped) {
-      return stripped;
+      return appendTripYear(stripped, item);
     }
-    return rawTitle;
+    return appendTripYear(rawTitle, item);
   }
-  return String(item?.destinationName || '').trim() || 'Chuyến đi chưa đặt tên';
+  const fallback = String(item?.destinationName || '').trim();
+  return fallback ? appendTripYear(fallback, item) : 'Chuyến đi chưa đặt tên';
 }
 
 function formatSavedTravelersLabel(travelersValue, fallbackCount = 0) {
@@ -4889,14 +4931,14 @@ function renderPlanner() {
         <div class="tp-detail-col">
           <div class="tp-detail-sticky-head">
             ${renderMobileBackBarHtml(isCurrentSavedOnSheet, {
-              title: trip.title || 'Lập kế hoạch chuyến đi',
+              title: trip.title ? appendTripYear(trip.title, trip) : 'Lập kế hoạch chuyến đi',
               metaText: compactMetaParts.join(' · '),
               costText: compactCostLabel,
             })}
 
             <section class="tp-detail-header" aria-labelledby="tp-drawer-heading">
               <div class="tp-detail-info">
-                <h2 id="tp-drawer-heading" class="tp-title">${escapeHtml(trip.title || 'Lập kế hoạch chuyến đi')}</h2>
+                <h2 id="tp-drawer-heading" class="tp-title">${escapeHtml(trip.title ? appendTripYear(trip.title, trip) : 'Lập kế hoạch chuyến đi')}</h2>
                 <p class="tp-meta">${escapeHtml(primaryMetaParts.join(' · '))}</p>
                 ${
                   secondaryMetaParts.length > 0 || estimatedCostLabel
@@ -5599,8 +5641,11 @@ function setupEventListeners() {
       plannerState.isDirty = true;
       scheduleWorkspaceCacheSave();
       if (tripField === 'title') {
+        const displayTitle = el.value ? appendTripYear(el.value, plannerState.trip) : 'Lập kế hoạch chuyến đi';
         const heading = document.getElementById('tp-drawer-heading');
-        if (heading) heading.textContent = el.value || 'Lập kế hoạch chuyến đi';
+        if (heading) heading.textContent = displayTitle;
+        const mobileTitle = root.querySelector('.tp-mobile-bar-title');
+        if (mobileTitle) mobileTitle.textContent = displayTitle;
       }
       return;
     }
@@ -6146,7 +6191,7 @@ function renderBudgetEditorHtml(trip, plannedCostTotal) {
   return `
     <section class="exp-budget-editor" aria-label="Thiết lập ngân sách chuyến đi">
       <div class="exp-budget-editor-head">
-        <h3 class="exp-budget-editor-title">Thiết lập ngân sách cho "${escapeHtml(trip.title)}"</h3>
+        <h3 class="exp-budget-editor-title">Thiết lập ngân sách cho "${escapeHtml(appendTripYear(trip.title, trip))}"</h3>
         <button type="button" data-expense-action="close-budget-editor" class="tp-text-btn">Đóng</button>
       </div>
 
@@ -6286,7 +6331,7 @@ function renderExpenseModalHtml(trip) {
               <h3 id="exp-modal-heading" class="exp-modal-title">${
                 isEdit ? 'Chỉnh sửa khoản chi' : 'Ghi nhận chi tiêu'
               }</h3>
-              <p class="exp-modal-sub truncate">${escapeHtml(trip.title)} · ${escapeHtml(trip.destinationName)}</p>
+              <p class="exp-modal-sub truncate">${escapeHtml(appendTripYear(trip.title, trip))} · ${escapeHtml(trip.destinationName)}</p>
             </div>
           </div>
           <button
