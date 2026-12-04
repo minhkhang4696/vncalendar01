@@ -4631,7 +4631,7 @@ function renderCostsTabHtml() {
             </div>
           `
           : `
-            <div class="tp-list">
+            <div class="tp-list tp-cost-list">
               ${visibleItems
                 .map((item) => {
                   const basisLabel = item.pricingBasis === 'per_group' ? 'Cả đoàn / Dùng chung' : 'Theo người';
