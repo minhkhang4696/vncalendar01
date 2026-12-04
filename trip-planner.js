@@ -1035,6 +1035,8 @@ const plannerState = {
   showPlanPromptPreview: false,
   showManualPlanMode: false,
   showManualWalletMode: false,
+  showWalletExtractor: null, // null = auto (open when empty, collapsed when wallet has items)
+  walletExtractorTripId: '',
   copiedCodeId: '',
 
   // Active trip being viewed/edited
@@ -2963,6 +2965,8 @@ function appendExtractedWalletDocs(docs, sourceLabel = 'Gemini') {
   plannerState.extractInputText = '';
   plannerState.walletJsonInput = '';
   plannerState.showManualWalletMode = false;
+  plannerState.walletExtractorTripId = String(plannerState.trip.id || '');
+  plannerState.showWalletExtractor = false;
   plannerState.isDirty = true;
   persistWorkspaceCache();
   setNotice(
@@ -3011,6 +3015,8 @@ async function handleExtractWalletViaApi() {
   } catch (err) {
     plannerState.isExtractingDoc = false;
     plannerState.showManualWalletMode = true;
+    plannerState.walletExtractorTripId = String(plannerState.trip.id || '');
+    plannerState.showWalletExtractor = true;
     setNotice(
       'error',
       `${err.message || 'Không thể trích xuất giấy tờ tự động.'} Bạn có thể dùng chế độ sao chép prompt thủ công đã mở ngay bên dưới.`
@@ -4148,16 +4154,901 @@ function renderItemEditorHtml(tab) {
   `;
 }
 
+const WALLET_ICON_SVGS = {
+  flight:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>',
+  hotel:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/></svg>',
+  insurance:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+  other:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>',
+  calendar:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+  pin:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
+  luggage:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="7" width="12" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><line x1="9" y1="11" x2="9" y2="16"/><line x1="15" y1="11" x2="15" y2="16"/></svg>',
+  copy:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  check:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+  planeSmall:
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" transform="rotate(90 12 12)"/></svg>',
+  chevron:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>',
+};
+
+function getWalletDocMeta(docType) {
+  if (docType === 'Vé máy bay') {
+    return {
+      iconSvg: WALLET_ICON_SVGS.flight,
+      label: 'Vé máy bay',
+      codeLabel: 'Mã đặt chỗ',
+      typeKey: 'flight',
+    };
+  }
+  if (docType === 'Khách sạn') {
+    return {
+      iconSvg: WALLET_ICON_SVGS.hotel,
+      label: 'Khách sạn',
+      codeLabel: 'Mã đặt phòng',
+      typeKey: 'hotel',
+    };
+  }
+  if (docType === 'Bảo hiểm') {
+    return {
+      iconSvg: WALLET_ICON_SVGS.insurance,
+      label: 'Bảo hiểm',
+      codeLabel: 'Số hợp đồng',
+      typeKey: 'insurance',
+    };
+  }
+  return {
+    iconSvg: WALLET_ICON_SVGS.other,
+    label: docType || 'Giấy tờ',
+    codeLabel: 'Mã đặt chỗ',
+    typeKey: 'other',
+  };
+}
+
+function escapeRegExpText(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function deduplicateWalletTitleAndProvider(rawTitle, rawProvider) {
+  const title = String(rawTitle || '').trim();
+  const provider = String(rawProvider || '').trim();
+  if (!provider) {
+    return { cleanTitle: title, headerProvider: '' };
+  }
+  if (!title) {
+    return { cleanTitle: provider, headerProvider: '' };
+  }
+
+  const lowerTitle = title.toLowerCase();
+  const lowerProvider = provider.toLowerCase();
+  if (lowerTitle === lowerProvider) {
+    return { cleanTitle: title, headerProvider: '' };
+  }
+
+  const prefixRe = new RegExp(`^${escapeRegExpText(provider)}\\s*[·\\-–—:|/]\\s*`, 'i');
+  if (prefixRe.test(title)) {
+    const stripped = title.replace(prefixRe, '').trim();
+    return { cleanTitle: stripped || title, headerProvider: provider };
+  }
+
+  if (lowerTitle.includes(lowerProvider)) {
+    return { cleanTitle: title, headerProvider: '' };
+  }
+
+  return { cleanTitle: title, headerProvider: provider };
+}
+
+function extractTerminalLabel(segment) {
+  const text = String(segment || '').trim();
+  if (!text) return '';
+
+  const explicit = text.match(/\b(?:Terminal|Term\.?|Nhà ga|Ga)\s*([A-Za-z0-9]{1,3})\b/i);
+  if (explicit) {
+    return `Terminal ${explicit[1].toUpperCase()}`;
+  }
+  const domesticIntl = text.match(/\b(Ga quốc tế|Ga nội địa)\b/i);
+  if (domesticIntl) {
+    return domesticIntl[1];
+  }
+  const shortT = text.match(/\bT([1-9][A-Za-z]?)\b/);
+  if (shortT) {
+    return `Terminal ${shortT[1].toUpperCase()}`;
+  }
+  return '';
+}
+
+function extractShortAirportCity(segment, iataCode) {
+  const text = String(segment || '').trim();
+  if (!text) return '';
+  let cleaned = text
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\b(?:Terminal|Term\.?|Nhà ga|Ga)\s*[A-Za-z0-9]{1,3}\b/gi, '')
+    .replace(/\bT[1-9][A-Za-z]?\b/g, '')
+    .replace(iataCode ? new RegExp(`\\b${escapeRegExpText(iataCode)}\\b`, 'g') : /$^/, '')
+    .replace(/^[\s·,\-–—]+|[\s·,\-–—]+$/g, '')
+    .trim();
+  if (cleaned.length > 26) {
+    cleaned = `${cleaned.slice(0, 24).trim()}…`;
+  }
+  return cleaned;
+}
+
+function extractFlightDurationAndType(rawText) {
+  const source = String(rawText || '').trim();
+  if (!source) {
+    return { duration: '', flightType: '', remainder: '' };
+  }
+
+  let working = source;
+  let duration = '';
+  let flightType = '';
+
+  const hmMatch = working.match(
+    /(\d{1,2})\s*(?:giờ|g|h)\s*(?:(\d{1,2})\s*(?:phút|p|m))?\b/i
+  );
+  if (hmMatch) {
+    const hrs = Number(hmMatch[1]);
+    const mins = hmMatch[2] !== undefined ? Number(hmMatch[2]) : null;
+    duration = mins !== null && mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+    working = working.replace(hmMatch[0], ' ');
+  } else {
+    const mOnlyMatch = working.match(/(\d{1,3})\s*(?:phút|p|m)\b/i);
+    if (mOnlyMatch) {
+      duration = `${Number(mOnlyMatch[1])}m`;
+      working = working.replace(mOnlyMatch[0], ' ');
+    }
+  }
+
+  const directMatch = working.match(
+    /\b(?:chuyến\s+bay\s+thẳng|bay\s+thẳng|thẳng|direct(?:\s+flight)?|non[\s-]?stop)\b/i
+  );
+  if (directMatch) {
+    flightType = 'Bay thẳng';
+    working = working.replace(directMatch[0], ' ');
+  } else {
+    const stopsMatch = working.match(
+      /(\d+)\s*(?:điểm\s+dừng|chặng\s+dừng|trạm\s+dừng|lần\s+(?:trung\s+chuyển|quá\s+cảnh)|stops?)\b/i
+    );
+    const transitMatch = working.match(
+      /\b(?:chuyến\s+bay\s+trung\s+chuyển|bay\s+trung\s+chuyển|trung\s+chuyển|quá\s+cảnh|transit|layover|connecting)\b/i
+    );
+    if (stopsMatch) {
+      flightType = `${stopsMatch[1]} điểm dừng`;
+      working = working.replace(stopsMatch[0], ' ');
+      if (transitMatch) {
+        working = working.replace(transitMatch[0], ' ');
+      }
+    } else if (transitMatch) {
+      flightType = /quá\s+cảnh|layover/i.test(transitMatch[0]) ? 'Quá cảnh' : 'Trung chuyển';
+      working = working.replace(transitMatch[0], ' ');
+    }
+  }
+
+  const remainder = working
+    .replace(
+      /\b(?:tổng\s+thời\s+gian\s+bay|thời\s+gian\s+bay|hình\s+thức\s+bay|loại\s+chuyến\s+bay|loại\s+bay|flight\s+duration|duration)\s*[:\-]?\s*/gi,
+      ''
+    )
+    .replace(/[()[\]{}.,;·|/\-–—+]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return { duration, flightType, remainder };
+}
+
+function parseWalletBaggageEntry(rawEntry, seenCarryOn = false) {
+  const entry = String(rawEntry || '').trim();
+  if (!entry) return null;
+
+  const isCarry = /(?:xách tay|carry[\s-]?on|cabin)/i.test(entry);
+  const isChecked =
+    !isCarry && /(?:ký gửi|kí gửi|checked|hành lý|baggage|luggage)/i.test(entry);
+
+  const weightMatch = entry.match(
+    /(?:(\d+)\s*(?:[×x]|kiện|túi|pcs?)\s*)?(\d+(?:[.,]\d+)?)\s*kg/i
+  );
+  const pieceMatch = !weightMatch ? entry.match(/(\d+)\s*(?:kiện|túi|pcs?)/i) : null;
+
+  const formatDetailVal = () => {
+    if (weightMatch) {
+      const qty = weightMatch[1] ? `${weightMatch[1]} × ` : '';
+      return `${qty}${weightMatch[2]} kg`;
+    }
+    if (pieceMatch) {
+      return `${pieceMatch[1]} kiện`;
+    }
+    return 'Bao gồm';
+  };
+
+  const formatSummaryVal = () => {
+    if (weightMatch) {
+      const qty = weightMatch[1] && Number(weightMatch[1]) > 1 ? `${weightMatch[1]}×` : '';
+      return `${qty}${weightMatch[2]}kg`;
+    }
+    if (pieceMatch) {
+      return `${pieceMatch[1]} kiện`;
+    }
+    return '';
+  };
+
+  if (isCarry) {
+    const shortVal = formatSummaryVal();
+    return {
+      type: 'carry',
+      label: 'Hành lý xách tay',
+      value: formatDetailVal(),
+      summary: shortVal ? `Xách tay ${shortVal}` : 'Xách tay',
+    };
+  }
+
+  if (isChecked || (seenCarryOn && (weightMatch || pieceMatch))) {
+    const shortVal = formatSummaryVal();
+    return {
+      type: 'checked',
+      label: 'Hành lý ký gửi',
+      value: formatDetailVal(),
+      summary: shortVal ? `Ký gửi ${shortVal}` : 'Ký gửi',
+    };
+  }
+
+  return {
+    type: 'other',
+    label: entry,
+    value: '',
+    summary: entry,
+  };
+}
+
+function parseWalletBaggageClause(rawClause) {
+  const parts = String(rawClause || '')
+    .split(/\s*(?:[,;+&|•·]|\bvà\b)\s*/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const items = [];
+  let seenCarryOn = false;
+  parts.forEach((part) => {
+    const parsed = parseWalletBaggageEntry(part, seenCarryOn);
+    if (parsed) {
+      if (parsed.type === 'carry') seenCarryOn = true;
+      items.push(parsed);
+    }
+  });
+  return items;
+}
+
+function parseWalletNotesData(rawNotes, isFlight) {
+  const notes = String(rawNotes || '').trim();
+  if (!notes) {
+    return {
+      passengers: [],
+      passengerCountLabel: '',
+      hasPassengerList: false,
+      baggageHeading: 'Hành lý',
+      baggageItems: [],
+      baggageLabel: '',
+      flightDuration: '',
+      flightType: '',
+      otherItems: [],
+      inlineNote: '',
+      hasHiddenNotes: false,
+    };
+  }
+
+  let remaining = notes;
+  const passengers = [];
+  const paxRegex = /(?:Hành khách|Passengers?)\s*:\s*([^\n.]+)(?:\.|\n|$)/i;
+  const paxMatch = remaining.match(paxRegex);
+  if (paxMatch) {
+    const rawList = paxMatch[1]
+      .split(/\s*,\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    rawList.forEach((entry) => {
+      const roleMatch = entry.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+      if (roleMatch && roleMatch[1].trim()) {
+        passengers.push({
+          name: roleMatch[1].trim(),
+          role: roleMatch[2].trim(),
+        });
+      } else {
+        passengers.push({
+          name: entry,
+          role: '',
+        });
+      }
+    });
+    remaining = remaining.replace(paxMatch[0], '\n');
+  }
+
+  const hasPassengerList = passengers.length > 0;
+  const passengerCountLabel =
+    passengers.length >= 1 && passengers.length <= 12 ? `${passengers.length} hành khách` : '';
+
+  let baggageHeading = 'Hành lý';
+  let baggageItems = [];
+  const bagExplicitRegex =
+    /(Hành lý(?:\s+mỗi khách)?|Baggage(?:\s+allowance)?)\s*[:\-]\s*((?:[^\n.;|]|\.(?=\d))+)(?:\.(?=\s|$)|[;|\n]|$)/i;
+  const bagExplicitMatch = remaining.match(bagExplicitRegex);
+  if (bagExplicitMatch) {
+    if (/mỗi khách/i.test(bagExplicitMatch[1])) {
+      baggageHeading = 'Hành lý mỗi khách';
+    }
+    baggageItems = parseWalletBaggageClause(bagExplicitMatch[2]);
+    remaining = remaining.replace(bagExplicitMatch[0], '\n');
+  } else {
+    const bagImplicitRegex =
+      /(Hành lý(?:\s+mỗi khách)?\s+(?:xách tay|ký gửi|kí gửi|\d+)(?:[^\n.;|]|\.(?=\d))*)(?:\.(?=\s|$)|[;|\n]|$)/i;
+    const bagImplicitMatch = remaining.match(bagImplicitRegex);
+    if (bagImplicitMatch) {
+      if (/mỗi khách/i.test(bagImplicitMatch[1])) {
+        baggageHeading = 'Hành lý mỗi khách';
+      }
+      baggageItems = parseWalletBaggageClause(
+        bagImplicitMatch[1].replace(/^Hành lý(?:\s+mỗi khách)?\s+/i, '')
+      );
+      remaining = remaining.replace(bagImplicitMatch[0], '\n');
+    } else if (isFlight) {
+      const bagStandaloneRegex =
+        /((?:(?:xách tay|ký gửi|kí gửi|carry[\s-]?on|checked)(?:[^\n.;|]|\.(?=\d))*|\d+(?:[.,]\d+)?\s*kg\s*(?:xách tay|ký gửi|kí gửi)(?:[^\n.;|]|\.(?=\d))*))(?:\.(?=\s|$)|[;|\n]|$)/i;
+      const bagStandaloneMatch = remaining.match(bagStandaloneRegex);
+      if (bagStandaloneMatch) {
+        baggageItems = parseWalletBaggageClause(bagStandaloneMatch[1]);
+        remaining = remaining.replace(bagStandaloneMatch[0], '\n');
+      }
+    }
+  }
+
+  const baggageLabel = baggageItems
+    .map((b) => b.summary)
+    .filter(Boolean)
+    .join(' · ');
+
+  let flightDuration = '';
+  let flightType = '';
+  const otherItems = [];
+
+  const cleanedRemaining = remaining
+    .split(/\n+/)
+    .flatMap((line) => line.split(/\s*;\s*|\.\s+(?=[A-ZÀ-Ỹ0-9])/))
+    .map((s) => s.replace(/^[\s.,;·\-–—]+|[\s.,;·\-–—]+$/g, '').trim())
+    .filter(Boolean);
+
+  cleanedRemaining.forEach((segment) => {
+    const kvMatch = segment.match(/^([A-Za-zÀ-ỹ0-9\s/&-]{2,34})\s*:\s*(.+)$/);
+    if (kvMatch && !/^\d{1,2}$/.test(kvMatch[1].trim())) {
+      const key = kvMatch[1].trim();
+      const val = kvMatch[2].trim();
+      if (
+        isFlight &&
+        /^(?:tổng\s+thời\s+gian\s+bay|thời\s+gian\s+bay|hình\s+thức\s+bay|loại\s+chuyến\s+bay|loại\s+bay|duration|flight\s+type)$/i.test(
+          key
+        )
+      ) {
+        const extracted = extractFlightDurationAndType(val);
+        if (extracted.duration && !flightDuration) flightDuration = extracted.duration;
+        if (extracted.flightType && !flightType) flightType = extracted.flightType;
+        if (extracted.remainder) {
+          otherItems.push({ label: key, value: extracted.remainder });
+        }
+        return;
+      }
+      otherItems.push({ label: key, value: val });
+      return;
+    }
+
+    if (isFlight) {
+      const extracted = extractFlightDurationAndType(segment);
+      if (extracted.duration || extracted.flightType) {
+        if (extracted.duration && !flightDuration) flightDuration = extracted.duration;
+        if (extracted.flightType && !flightType) flightType = extracted.flightType;
+        if (!extracted.remainder) {
+          return;
+        }
+      }
+    }
+
+    otherItems.push({ label: '', value: segment });
+  });
+
+  const hasStructuredOnly =
+    isFlight && (baggageItems.length > 0 || Boolean(flightDuration) || Boolean(flightType));
+  const hasHiddenNotes = hasPassengerList
+    ? true
+    : hasStructuredOnly
+      ? otherItems.length > 0
+      : !(notes.length <= 92 && !notes.includes('\n'));
+
+  const inlineNote =
+    !hasPassengerList && !hasStructuredOnly && notes.length <= 92 && !notes.includes('\n')
+      ? notes
+      : '';
+
+  return {
+    passengers,
+    passengerCountLabel,
+    hasPassengerList,
+    baggageHeading,
+    baggageItems,
+    baggageLabel,
+    flightDuration,
+    flightType,
+    otherItems,
+    inlineNote,
+    hasHiddenNotes,
+  };
+}
+
+function parseFlightWalletInfo(item, cleanTitle, notesData) {
+  const title = String(cleanTitle || item.title || '').trim();
+  const routeRaw = String(item.locationOrRoute || '').trim();
+  const dateRaw = String(item.dateTime || '').trim();
+
+  // Flight number (e.g. VN300, OZ732, JX712), excluding units like KG/LB
+  let flightNumber = '';
+  const fnMatch = `${title} ${routeRaw}`.match(/\b([A-Z]{2}\s?\d{2,4})\b/);
+  if (fnMatch) {
+    const candidate = fnMatch[1].replace(/\s+/g, '');
+    if (!/^(?:KG|LB|AM|PM)/i.test(candidate)) {
+      flightNumber = candidate;
+    }
+  }
+
+  // Extract IATA origin & destination codes
+  let fromCode = '';
+  let toCode = '';
+  const directPair = `${title} ${routeRaw}`.match(/\b([A-Z]{3})\b\s*(?:→|->|=>|–|—|-)\s*\b([A-Z]{3})\b/);
+  if (directPair) {
+    fromCode = directPair[1];
+    toCode = directPair[2];
+  }
+
+  const routeSegments = routeRaw ? routeRaw.split(/\s*(?:→|->|=>)\s*/) : [];
+  const leftSeg = routeSegments.length >= 2 ? routeSegments[0].trim() : '';
+  const rightSeg = routeSegments.length >= 2 ? routeSegments[routeSegments.length - 1].trim() : '';
+
+  if ((!fromCode || !toCode) && leftSeg && rightSeg) {
+    const leftCode = leftSeg.match(/\(([A-Z]{3})\b/) || leftSeg.match(/\b([A-Z]{3})\b/);
+    const rightCode = rightSeg.match(/\(([A-Z]{3})\b/) || rightSeg.match(/\b([A-Z]{3})\b/);
+    if (leftCode && rightCode) {
+      fromCode = leftCode[1];
+      toCode = rightCode[1];
+    }
+  }
+
+  const fromTerminal = extractTerminalLabel(leftSeg);
+  const toTerminal = extractTerminalLabel(rightSeg);
+  const fromSub = fromTerminal || extractShortAirportCity(leftSeg, fromCode);
+  const toSub = toTerminal || extractShortAirportCity(rightSeg, toCode);
+
+  // Extract time range, next-day offset, duration, flight type, and clean date
+  let depTime = '';
+  let arrTime = '';
+  let nextDayBadge = '';
+  let duration = '';
+  let flightType = '';
+  let dateLabel = dateRaw;
+
+  const timeRangeMatch = dateRaw.match(
+    /(\d{1,2}:\d{2})\s*(?:[-–—~→]|->)\s*(\d{1,2}:\d{2})(?:\s*\(?(\+\d+)\s*(?:ngày|d)?\)?)?/i
+  );
+  if (timeRangeMatch) {
+    depTime = timeRangeMatch[1].padStart(5, '0');
+    arrTime = timeRangeMatch[2].padStart(5, '0');
+    if (timeRangeMatch[3]) {
+      nextDayBadge = timeRangeMatch[3];
+    }
+    dateLabel = dateLabel.replace(timeRangeMatch[0], ' ');
+  }
+
+  const parenMatch = dateLabel.match(
+    /\(([^)]*(?:\d+\s*(?:h|g|giờ|m|p|phút)|bay thẳng|trung chuyển|quá cảnh|điểm dừng|direct|non[\s-]?stop|stop|\+\d)[^)]*)\)/i
+  );
+  if (parenMatch) {
+    const rawMeta = parenMatch[1].trim();
+    const plusMatch = rawMeta.match(/(\+\d+)\s*(?:ngày|d)?/i);
+    if (plusMatch && !nextDayBadge) {
+      nextDayBadge = plusMatch[1];
+    }
+    const parsedMeta = extractFlightDurationAndType(rawMeta);
+    if (parsedMeta.duration) duration = parsedMeta.duration;
+    if (parsedMeta.flightType) flightType = parsedMeta.flightType;
+    dateLabel = dateLabel.replace(parenMatch[0], ' ');
+  }
+
+  if (!duration && notesData?.flightDuration) {
+    duration = notesData.flightDuration;
+  }
+  if (!flightType && notesData?.flightType) {
+    flightType = notesData.flightType;
+  }
+
+  dateLabel = dateLabel
+    .replace(/\s*[·|]\s*[·|]\s*/g, ' · ')
+    .replace(/^[\s·,|,\-–—]+|[\s·,|,\-–—]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  const isStructured = Boolean(fromCode && toCode);
+  const hasVerboseLocation = Boolean(
+    isStructured &&
+      routeRaw &&
+      (routeRaw.length > 42 || /\([^)]{6,}\)/.test(routeRaw))
+  );
+
+  return {
+    isStructured,
+    flightNumber,
+    fromCode,
+    toCode,
+    fromSub,
+    toSub,
+    depTime,
+    arrTime,
+    nextDayBadge,
+    dateLabel,
+    duration,
+    flightType,
+    hasVerboseLocation,
+  };
+}
+
+function renderWalletMoreDetailsHtml(showHiddenNotes, notesData) {
+  const sections = [];
+
+  if (showHiddenNotes && notesData) {
+    if (notesData.passengers.length > 0) {
+      sections.push(`
+        <div class="tp-wallet-more-section">
+          <div class="tp-wallet-more-section-head">
+            <span class="tp-wallet-more-label">Hành khách (${notesData.passengers.length})</span>
+          </div>
+          <div class="tp-wallet-more-list">
+            ${notesData.passengers
+              .map(
+                (pax) => `
+                  <div class="tp-wallet-more-kv-row">
+                    <span class="tp-wallet-more-primary">${escapeHtml(pax.name)}</span>
+                    ${
+                      pax.role
+                        ? `<span class="tp-wallet-more-meta">${escapeHtml(pax.role)}</span>`
+                        : ''
+                    }
+                  </div>
+                `
+              )
+              .join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    if (notesData.baggageItems.length > 0) {
+      sections.push(`
+        <div class="tp-wallet-more-section">
+          <div class="tp-wallet-more-section-head">
+            <span class="tp-wallet-more-label">${escapeHtml(notesData.baggageHeading)}</span>
+          </div>
+          <div class="tp-wallet-more-list">
+            ${notesData.baggageItems
+              .map(
+                (bag) => `
+                  <div class="tp-wallet-more-kv-row">
+                    <span class="tp-wallet-more-key">${escapeHtml(bag.label)}</span>
+                    ${
+                      bag.value
+                        ? `<span class="tp-wallet-more-val">${escapeHtml(bag.value)}</span>`
+                        : ''
+                    }
+                  </div>
+                `
+              )
+              .join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    if (notesData.otherItems.length > 0) {
+      const otherHeading =
+        notesData.passengers.length > 0 || notesData.baggageItems.length > 0
+          ? 'Ghi chú khác'
+          : 'Ghi chú';
+      sections.push(`
+        <div class="tp-wallet-more-section">
+          <div class="tp-wallet-more-section-head">
+            <span class="tp-wallet-more-label">${escapeHtml(otherHeading)}</span>
+          </div>
+          <div class="tp-wallet-more-list">
+            ${notesData.otherItems
+              .map((entry) =>
+                entry.label
+                  ? `
+                    <div class="tp-wallet-more-note-kv">
+                      <span class="tp-wallet-more-key">${escapeHtml(entry.label)}</span>
+                      <span class="tp-wallet-more-text">${escapeHtml(entry.value)}</span>
+                    </div>
+                  `
+                  : `<p class="tp-wallet-more-text">${escapeHtml(entry.value)}</p>`
+              )
+              .join('')}
+          </div>
+        </div>
+      `);
+    }
+  }
+
+  return sections.join('');
+}
+
+function renderWalletCardHtml(item) {
+  const meta = getWalletDocMeta(item.docType);
+  const isFlight = meta.typeKey === 'flight';
+  const isCopied = plannerState.copiedCodeId === item.id;
+  const { cleanTitle, headerProvider } = deduplicateWalletTitleAndProvider(item.title, item.provider);
+  const notesData = parseWalletNotesData(item.notes, isFlight);
+  const flight = isFlight ? parseFlightWalletInfo(item, cleanTitle, notesData) : null;
+  const isStructuredFlight = Boolean(isFlight && flight?.isStructured);
+
+  const headerPrimary = isStructuredFlight
+    ? headerProvider || flight.flightNumber || meta.label
+    : meta.label;
+  const headerSecondaryParts = [];
+  if (isStructuredFlight) {
+    if (flight.flightNumber && !headerPrimary.includes(flight.flightNumber)) {
+      headerSecondaryParts.push(flight.flightNumber);
+    }
+  } else {
+    if (headerProvider) headerSecondaryParts.push(headerProvider);
+    if (flight?.flightNumber && !headerSecondaryParts.some((p) => p.includes(flight.flightNumber))) {
+      headerSecondaryParts.push(flight.flightNumber);
+    }
+  }
+
+  const showHiddenNotes = Boolean(notesData.hasHiddenNotes && item.notes);
+  const moreDetailsHtml = renderWalletMoreDetailsHtml(showHiddenNotes, notesData);
+  const hasMoreDetails = Boolean(moreDetailsHtml);
+
+  let moreSummaryLabel = 'Xem chi tiết';
+  if (notesData.hasPassengerList && notesData.baggageItems.length > 0) {
+    moreSummaryLabel = 'Chi tiết hành khách & hành lý';
+  } else if (notesData.hasPassengerList) {
+    moreSummaryLabel = 'Chi tiết hành khách';
+  } else if (showHiddenNotes) {
+    moreSummaryLabel = 'Xem ghi chú chi tiết';
+  }
+
+  const hasFlightFacts = Boolean(notesData.baggageLabel || notesData.passengerCountLabel);
+
+  const bodyHtml = isStructuredFlight
+    ? `
+      ${
+        flight.dateLabel
+          ? `
+            <div class="tp-wallet-schedule-row">
+              <span class="tp-wallet-date">${escapeHtml(flight.dateLabel)}</span>
+            </div>
+          `
+          : ''
+      }
+      <div class="tp-wallet-flight-box">
+        <div class="tp-wallet-leg">
+          <span class="tp-wallet-iata">${escapeHtml(flight.fromCode)}</span>
+          ${
+            flight.depTime
+              ? `<span class="tp-wallet-time">${escapeHtml(flight.depTime)}</span>`
+              : ''
+          }
+          ${
+            flight.fromSub
+              ? `<span class="tp-wallet-terminal">${escapeHtml(flight.fromSub)}</span>`
+              : ''
+          }
+        </div>
+        <div class="tp-wallet-flight-mid">
+          ${
+            flight.duration
+              ? `<span class="tp-wallet-mid-duration">${escapeHtml(flight.duration)}</span>`
+              : ''
+          }
+          <div class="tp-wallet-mid-track" aria-hidden="true">
+            <span class="tp-wallet-flight-line"></span>
+            <span class="tp-wallet-flight-plane">${WALLET_ICON_SVGS.planeSmall}</span>
+            <span class="tp-wallet-flight-line"></span>
+          </div>
+          ${
+            flight.flightType
+              ? `<span class="tp-wallet-mid-type">${escapeHtml(flight.flightType)}</span>`
+              : ''
+          }
+        </div>
+        <div class="tp-wallet-leg is-right">
+          <span class="tp-wallet-iata">${escapeHtml(flight.toCode)}</span>
+          ${
+            flight.arrTime
+              ? `
+                <span class="tp-wallet-time">
+                  ${escapeHtml(flight.arrTime)}${
+                    flight.nextDayBadge
+                      ? `<sup class="tp-wallet-nextday">${escapeHtml(flight.nextDayBadge)}</sup>`
+                      : ''
+                  }
+                </span>
+              `
+              : ''
+          }
+          ${
+            flight.toSub
+              ? `<span class="tp-wallet-terminal">${escapeHtml(flight.toSub)}</span>`
+              : ''
+          }
+        </div>
+      </div>
+      ${
+        hasFlightFacts
+          ? `
+            <div class="tp-wallet-fact-line">
+              ${
+                notesData.baggageLabel
+                  ? `
+                    <span class="tp-wallet-fact-main">
+                      <span class="tp-wallet-mini-icon">${WALLET_ICON_SVGS.luggage}</span>
+                      <span>${escapeHtml(notesData.baggageLabel)}</span>
+                    </span>
+                  `
+                  : '<span></span>'
+              }
+              ${
+                notesData.passengerCountLabel
+                  ? `<span class="tp-wallet-fact-pax">${escapeHtml(notesData.passengerCountLabel)}</span>`
+                  : ''
+              }
+            </div>
+          `
+          : notesData.inlineNote
+            ? `<p class="tp-wallet-inline-note">${escapeHtml(notesData.inlineNote)}</p>`
+            : ''
+      }
+    `
+    : `
+      <h4 class="tp-wallet-doc-title">${escapeHtml(cleanTitle || item.title || 'Giấy tờ chuyến đi')}</h4>
+      <div class="tp-wallet-kv">
+        ${
+          item.dateTime
+            ? `
+              <div class="tp-wallet-kv-row is-primary">
+                <span class="tp-wallet-mini-icon">${WALLET_ICON_SVGS.calendar}</span>
+                <span>${escapeHtml(item.dateTime)}</span>
+              </div>
+            `
+            : ''
+        }
+        ${
+          item.locationOrRoute
+            ? `
+              <div class="tp-wallet-kv-row">
+                <span class="tp-wallet-mini-icon">${WALLET_ICON_SVGS.pin}</span>
+                <span>${escapeHtml(item.locationOrRoute)}</span>
+              </div>
+            `
+            : ''
+        }
+        ${
+          notesData.inlineNote
+            ? `<p class="tp-wallet-inline-note">${escapeHtml(notesData.inlineNote)}</p>`
+            : ''
+        }
+      </div>
+    `;
+
+  return `
+    <article class="tp-wallet-card is-${meta.typeKey}">
+      <div class="tp-wallet-head">
+        <div class="tp-wallet-type">
+          <span class="tp-wallet-type-icon">${meta.iconSvg}</span>
+          <span class="tp-wallet-type-primary">${escapeHtml(headerPrimary)}</span>
+          ${
+            headerSecondaryParts.length > 0
+              ? `<span class="tp-wallet-type-sub">· ${escapeHtml(headerSecondaryParts.join(' · '))}</span>`
+              : ''
+          }
+        </div>
+        <div class="tp-row-actions">
+          <button type="button" data-planner-action="edit-item" data-tab="wallet" data-item-id="${escapeHtml(item.id)}" class="tp-text-btn">Sửa</button>
+          <button type="button" data-planner-action="delete-item" data-tab="wallet" data-item-id="${escapeHtml(item.id)}" class="tp-text-btn tp-text-danger">Xóa</button>
+        </div>
+      </div>
+
+      <div class="tp-wallet-card-main">
+        ${bodyHtml}
+      </div>
+
+      ${
+        item.bookingCode
+          ? `
+            <div class="tp-wallet-code-bar">
+              <div class="tp-wallet-code-meta">
+                <span class="tp-wallet-code-label">${escapeHtml(meta.codeLabel)}</span>
+                <span class="tp-wallet-code-val">${escapeHtml(item.bookingCode)}</span>
+              </div>
+              <button
+                type="button"
+                data-planner-action="copy-code"
+                data-code="${escapeHtml(item.bookingCode)}"
+                data-item-id="${escapeHtml(item.id)}"
+                class="tp-wallet-copy-btn ${isCopied ? 'is-copied' : ''}"
+              >
+                <span class="tp-wallet-copy-icon">${isCopied ? WALLET_ICON_SVGS.check : WALLET_ICON_SVGS.copy}</span>
+                <span>${isCopied ? 'Đã chép' : 'Chép mã'}</span>
+              </button>
+            </div>
+          `
+          : ''
+      }
+
+      ${
+        hasMoreDetails
+          ? `
+            <details class="tp-wallet-more">
+              <summary class="tp-wallet-more-summary">
+                <span>${escapeHtml(moreSummaryLabel)}</span>
+                <span class="tp-wallet-more-chevron">${WALLET_ICON_SVGS.chevron}</span>
+              </summary>
+              <div class="tp-wallet-more-body">
+                ${moreDetailsHtml}
+              </div>
+            </details>
+          `
+          : ''
+      }
+    </article>
+  `;
+}
+
+function isWalletExtractorExpanded() {
+  if (plannerState.isExtractingDoc) {
+    return true;
+  }
+  const currentTripKey = String(plannerState.trip.id || '');
+  const explicit =
+    plannerState.walletExtractorTripId === currentTripKey
+      ? plannerState.showWalletExtractor
+      : null;
+  if (explicit !== null) {
+    return Boolean(explicit);
+  }
+  return plannerState.trip.wallet.length === 0;
+}
+
 function renderWalletTabHtml() {
   const items = plannerState.trip.wallet;
-  return `
-    <div class="tp-tab-section">
+  const isExtractorOpen = isWalletExtractorExpanded();
+
+  const extractorHtml = isExtractorOpen
+    ? `
       <div class="tp-extract-box">
         <div class="tp-extract-head">
-          <div>
+          <div class="tp-extract-head-copy">
             <h4 class="tp-sub-heading">Trích xuất Ví giấy tờ bằng Google Gemini</h4>
             <p class="tp-panel-sub">Dán nội dung vé máy bay hoặc xác nhận khách sạn để tự động tách mã đặt chỗ, giờ bay và địa chỉ — hoặc chuyển sang chế độ sao chép prompt dự phòng.</p>
           </div>
+          <button
+            type="button"
+            data-planner-action="toggle-wallet-extractor"
+            class="tp-extract-collapse-btn"
+            aria-expanded="true"
+            title="Thu gọn khung trích xuất"
+          >
+            <span>Thu gọn</span>
+            <span aria-hidden="true">▴</span>
+          </button>
         </div>
         <textarea
           rows="3"
@@ -4218,6 +5109,30 @@ function renderWalletTabHtml() {
             : ''
         }
       </div>
+    `
+    : `
+      <div class="tp-wallet-toolbar">
+        <button
+          type="button"
+          data-planner-action="toggle-wallet-extractor"
+          class="tp-wallet-extract-toggle"
+          aria-expanded="false"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+          </svg>
+          <span>Trích xuất bằng Gemini</span>
+          <span class="tp-wallet-extract-caret" aria-hidden="true">▾</span>
+        </button>
+        <button type="button" data-planner-action="open-editor" data-tab="wallet" class="tp-btn-secondary">
+          + Nhập tay giấy tờ
+        </button>
+      </div>
+    `;
+
+  return `
+    <div class="tp-tab-section">
+      ${extractorHtml}
 
       ${renderItemEditorHtml('wallet')}
 
@@ -4226,56 +5141,12 @@ function renderWalletTabHtml() {
           ? `
             <div class="tp-empty">
               <p class="tp-empty-title">Ví giấy tờ chưa có mục nào</p>
-              <p class="tp-empty-sub">Sau khi đặt vé hoặc khách sạn, hãy dán nội dung xác nhận ở khung trên để Gemini trích xuất, hoặc bấm "+ Nhập tay giấy tờ".</p>
+              <p class="tp-empty-sub">Sau khi đặt vé hoặc khách sạn, hãy dùng mục "Trích xuất bằng Gemini" để dán nội dung xác nhận, hoặc bấm "+ Nhập tay giấy tờ".</p>
             </div>
           `
           : `
-            <div class="tp-list">
-              ${items
-                .map((item) => {
-                  const metaParts = [item.docType, item.provider, item.dateTime].filter(Boolean);
-                  const isCopied = plannerState.copiedCodeId === item.id;
-                  return `
-                    <article class="tp-item-row">
-                      <div class="tp-item-main">
-                        <p class="tp-item-meta">${escapeHtml(metaParts.join(' · '))}</p>
-                        <h4 class="tp-item-title">${escapeHtml(item.title)}</h4>
-                        ${
-                          item.locationOrRoute
-                            ? `<p class="tp-item-detail">${escapeHtml(item.locationOrRoute)}</p>`
-                            : ''
-                        }
-                        ${item.notes ? `<p class="tp-item-note">${escapeHtml(item.notes)}</p>` : ''}
-                      </div>
-                      <div class="tp-item-aside">
-                        ${
-                          item.bookingCode
-                            ? `
-                              <div class="tp-code-box">
-                                <span class="tp-code-label">Mã đặt chỗ</span>
-                                <div class="tp-code-row">
-                                  <span class="tp-code-val">${escapeHtml(item.bookingCode)}</span>
-                                  <button
-                                    type="button"
-                                    data-planner-action="copy-code"
-                                    data-code="${escapeHtml(item.bookingCode)}"
-                                    data-item-id="${escapeHtml(item.id)}"
-                                    class="tp-text-btn"
-                                  >${isCopied ? 'Đã chép' : 'Chép'}</button>
-                                </div>
-                              </div>
-                            `
-                            : ''
-                        }
-                        <div class="tp-row-actions">
-                          <button type="button" data-planner-action="edit-item" data-tab="wallet" data-item-id="${escapeHtml(item.id)}" class="tp-text-btn">Sửa</button>
-                          <button type="button" data-planner-action="delete-item" data-tab="wallet" data-item-id="${escapeHtml(item.id)}" class="tp-text-btn tp-text-danger">Xóa</button>
-                        </div>
-                      </div>
-                    </article>
-                  `;
-                })
-                .join('')}
+            <div class="tp-wallet-list">
+              ${items.map((item) => renderWalletCardHtml(item)).join('')}
             </div>
           `
       }
@@ -5532,6 +6403,13 @@ function setupEventListeners() {
       }
       case 'extract-wallet-api': {
         handleExtractWalletViaApi();
+        break;
+      }
+      case 'toggle-wallet-extractor': {
+        const currentlyOpen = isWalletExtractorExpanded();
+        plannerState.walletExtractorTripId = String(plannerState.trip.id || '');
+        plannerState.showWalletExtractor = !currentlyOpen;
+        renderPlanner();
         break;
       }
       case 'toggle-manual-wallet-mode': {

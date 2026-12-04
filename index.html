@@ -3130,6 +3130,78 @@
       background: #fafbf7;
     }
 
+    .tp-extract-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+
+    .tp-extract-head-copy {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .tp-extract-collapse-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-shrink: 0;
+      min-height: 2rem;
+      padding: 0.32rem 0.68rem;
+      border: 1px solid #d5ddca;
+      border-radius: 0.55rem;
+      background: #ffffff;
+      color: #42493b;
+      font-size: 0.75rem;
+      font-weight: 650;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+
+    .tp-extract-collapse-btn:hover {
+      border-color: #b7c3a6;
+      background: #f3f6ec;
+      color: var(--ink);
+    }
+
+    .tp-wallet-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .tp-wallet-extract-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.42rem;
+      min-height: 2.35rem;
+      padding: 0.45rem 0.85rem;
+      border: 1px dashed #bcc7ac;
+      border-radius: 0.65rem;
+      background: #fafbf7;
+      color: var(--ink);
+      font-size: 0.8rem;
+      font-weight: 650;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .tp-wallet-extract-toggle:hover {
+      border-color: #8f9e7a;
+      background: #f2f5ea;
+    }
+
+    .tp-wallet-extract-caret {
+      color: #5b6352;
+      font-size: 0.72rem;
+      margin-left: 0.05rem;
+    }
+
     .tp-sub-heading {
       color: var(--ink);
       font-size: 0.84rem;
@@ -3257,6 +3329,652 @@
       align-items: center;
       gap: 0.25rem;
       flex: 0 0 auto;
+    }
+
+    /* --- Tab Ví giấy tờ (Thẻ vé máy bay & giấy tờ tối giản, tập trung thông tin chính) --- */
+    .tp-wallet-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .tp-wallet-card {
+      border: 1px solid #d2dbc3;
+      border-radius: 1.05rem;
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(23, 25, 19, 0.05);
+      overflow: hidden;
+    }
+
+    .tp-wallet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding: 0.56rem 1rem;
+      background: #f5f8ef;
+      border-bottom: 1px solid #e7eddc;
+    }
+
+    .tp-wallet-type {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.36rem;
+      min-width: 0;
+      line-height: 1.3;
+    }
+
+    .tp-wallet-type-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      flex: 0 0 auto;
+      color: #465d18;
+    }
+
+    .tp-wallet-type-icon svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .tp-wallet-type-primary {
+      color: var(--ink);
+      font-size: 0.81rem;
+      font-weight: 750;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tp-wallet-type-sub {
+      color: #4f6323;
+      font-size: 0.75rem;
+      font-weight: 700;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
+    .tp-wallet-card-main {
+      padding: 0.9rem 1rem 0.88rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.72rem;
+      background: #ffffff;
+    }
+
+    .tp-wallet-schedule-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .tp-wallet-date {
+      color: #434c39;
+      font-size: 0.79rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+    }
+
+    .tp-wallet-flight-box {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(88px, auto) minmax(0, 1fr);
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.1rem 0 0.08rem;
+    }
+
+    .tp-wallet-leg {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.18rem;
+      min-width: 0;
+    }
+
+    .tp-wallet-leg.is-right {
+      align-items: flex-end;
+      text-align: right;
+    }
+
+    .tp-wallet-iata {
+      color: var(--ink);
+      font-size: 1.52rem;
+      font-weight: 850;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+    }
+
+    .tp-wallet-time {
+      color: #1f2419;
+      font-size: 1.04rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .tp-wallet-nextday {
+      margin-left: 0.14rem;
+      color: #465d18;
+      font-size: 0.64rem;
+      font-weight: 800;
+      vertical-align: super;
+    }
+
+    .tp-wallet-terminal {
+      color: #465d18;
+      font-size: 0.74rem;
+      font-weight: 650;
+      line-height: 1.25;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tp-wallet-flight-mid {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.24rem;
+      min-width: 88px;
+      text-align: center;
+    }
+
+    .tp-wallet-mid-duration {
+      color: #252b1f;
+      font-size: 0.73rem;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+
+    .tp-wallet-mid-track {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.28rem;
+      width: 100%;
+      min-width: 72px;
+      color: #7d8968;
+    }
+
+    .tp-wallet-mid-type {
+      color: #555f4a;
+      font-size: 0.69rem;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .tp-wallet-flight-line {
+      flex: 1 1 auto;
+      height: 1px;
+      border-top: 1.5px dashed #c7d2b5;
+    }
+
+    .tp-wallet-flight-plane {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      color: #465d18;
+      flex: 0 0 auto;
+    }
+
+    .tp-wallet-flight-plane svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .tp-wallet-fact-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.3rem 0.75rem;
+      padding-top: 0.66rem;
+      border-top: 1px solid #edf1e6;
+      font-size: 0.77rem;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.4;
+    }
+
+    .tp-wallet-fact-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      color: #282f22;
+      font-weight: 650;
+    }
+
+    .tp-wallet-fact-pax {
+      color: #57604c;
+      font-size: 0.74rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .tp-wallet-fact-line .tp-wallet-mini-icon {
+      margin-top: 0;
+    }
+
+    .tp-wallet-doc-title {
+      color: var(--ink);
+      font-size: 0.98rem;
+      font-weight: 800;
+      line-height: 1.32;
+      letter-spacing: -0.01em;
+    }
+
+    .tp-wallet-kv {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .tp-wallet-kv-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.46rem;
+      color: #363d2f;
+      font-size: 0.82rem;
+      font-weight: 550;
+      line-height: 1.42;
+    }
+
+    .tp-wallet-kv-row.is-primary {
+      color: var(--ink);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tp-wallet-mini-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      margin-top: 0.14rem;
+      flex: 0 0 auto;
+      color: #4f6620;
+    }
+
+    .tp-wallet-mini-icon svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .tp-wallet-inline-note {
+      color: #4e5645;
+      font-size: 0.77rem;
+      line-height: 1.45;
+    }
+
+    .tp-wallet-code-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.72rem 1rem;
+      border-top: 1.5px dashed #d3dcc3;
+      background: #f6f9f0;
+    }
+
+    .tp-wallet-code-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      min-width: 0;
+    }
+
+    .tp-wallet-code-label {
+      color: #555f4a;
+      font-size: 0.65rem;
+      font-weight: 750;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+
+    .tp-wallet-code-val {
+      color: var(--ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.08rem;
+      font-weight: 850;
+      letter-spacing: 0.08em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .tp-wallet-copy-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.36rem;
+      min-height: 38px;
+      padding: 0 0.88rem;
+      border: 1px solid #171913;
+      border-radius: 0.64rem;
+      background: #171913;
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 750;
+      cursor: pointer;
+      flex: 0 0 auto;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+    }
+
+    .tp-wallet-copy-btn:hover {
+      background: #2b2f24;
+      border-color: #2b2f24;
+    }
+
+    .tp-wallet-copy-btn:active {
+      transform: scale(0.98);
+    }
+
+    .tp-wallet-copy-btn.is-copied {
+      background: #ddf66b;
+      border-color: #b7d740;
+      color: #171913;
+    }
+
+    .tp-wallet-copy-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 13px;
+      height: 13px;
+    }
+
+    .tp-wallet-copy-icon svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .tp-wallet-more {
+      margin: 0;
+      border: none;
+      border-top: 1px solid #e6ecdb;
+      border-radius: 0;
+      background: #ffffff;
+      box-shadow: none;
+      overflow: hidden;
+    }
+
+    .tp-wallet-more-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      min-height: 42px;
+      padding: 0.54rem 1rem;
+      background: #ffffff;
+      color: #262d20;
+      font-size: 0.77rem;
+      font-weight: 700;
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+      transition: background 140ms ease, color 140ms ease;
+    }
+
+    .tp-wallet-more-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .tp-wallet-more-summary:hover {
+      background: #fafcf7;
+      color: var(--ink);
+    }
+
+    .tp-wallet-more[open] .tp-wallet-more-summary {
+      border-bottom: 1px solid #edf1e6;
+    }
+
+    .tp-wallet-more-chevron {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      color: #465d18;
+      transition: transform 160ms ease;
+    }
+
+    .tp-wallet-more-chevron svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .tp-wallet-more[open] .tp-wallet-more-chevron {
+      transform: rotate(180deg);
+    }
+
+    .tp-wallet-more-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+      padding: 0.85rem 1rem 0.96rem;
+      background: #ffffff;
+    }
+
+    .tp-wallet-more-section {
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+    }
+
+    .tp-wallet-more-section + .tp-wallet-more-section {
+      padding-top: 0.85rem;
+      border-top: 1px solid #e6ebde;
+    }
+
+    .tp-wallet-more-section-head {
+      padding-bottom: 0;
+      border-bottom: none;
+      margin-bottom: 0.46rem;
+    }
+
+    .tp-wallet-more-label {
+      display: block;
+      color: #3f5515;
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .tp-wallet-more-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tp-wallet-more-airport-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.14rem;
+      padding: 0.48rem 0;
+    }
+
+    .tp-wallet-more-airport-row:first-child {
+      padding-top: 0;
+    }
+
+    .tp-wallet-more-airport-row:last-child {
+      padding-bottom: 0;
+    }
+
+    .tp-wallet-more-airport-row + .tp-wallet-more-airport-row {
+      border-top: 1px dashed #e2e8d7;
+    }
+
+    .tp-wallet-more-airport-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .tp-wallet-more-role {
+      color: #4e5744;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .tp-wallet-more-code {
+      color: var(--ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .tp-wallet-more-primary {
+      color: var(--ink);
+      font-size: 0.83rem;
+      font-weight: 700;
+      line-height: 1.42;
+    }
+
+    .tp-wallet-more-sub {
+      color: #424a39;
+      font-size: 0.76rem;
+      font-weight: 550;
+      line-height: 1.4;
+    }
+
+    .tp-wallet-more-kv-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.42rem 0;
+    }
+
+    .tp-wallet-more-kv-row:first-child {
+      padding-top: 0;
+    }
+
+    .tp-wallet-more-kv-row:last-child {
+      padding-bottom: 0;
+    }
+
+    .tp-wallet-more-kv-row + .tp-wallet-more-kv-row {
+      border-top: 1px solid #eef2e7;
+    }
+
+    .tp-wallet-more-meta {
+      color: #4e5744;
+      font-size: 0.75rem;
+      font-weight: 600;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
+    .tp-wallet-more-key {
+      color: #3a4232;
+      font-size: 0.8rem;
+      font-weight: 600;
+      line-height: 1.42;
+    }
+
+    .tp-wallet-more-val {
+      color: var(--ink);
+      font-size: 0.82rem;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
+    .tp-wallet-more-note-kv {
+      display: flex;
+      flex-direction: column;
+      gap: 0.12rem;
+      padding: 0.4rem 0;
+    }
+
+    .tp-wallet-more-note-kv:first-child {
+      padding-top: 0;
+    }
+
+    .tp-wallet-more-note-kv:last-child {
+      padding-bottom: 0;
+    }
+
+    .tp-wallet-more-note-kv + .tp-wallet-more-note-kv {
+      border-top: 1px solid #eef2e7;
+    }
+
+    .tp-wallet-more-text {
+      color: #23281d;
+      font-size: 0.8rem;
+      line-height: 1.5;
+    }
+
+    .tp-wallet-more-list > .tp-wallet-more-text {
+      padding: 0.38rem 0;
+    }
+
+    .tp-wallet-more-list > .tp-wallet-more-text:first-child {
+      padding-top: 0;
+    }
+
+    .tp-wallet-more-list > .tp-wallet-more-text:last-child {
+      padding-bottom: 0;
+    }
+
+    .tp-wallet-more-list > .tp-wallet-more-text + .tp-wallet-more-text {
+      border-top: 1px solid #eef2e7;
+    }
+
+    @media (max-width: 520px) {
+      .tp-wallet-head {
+        padding: 0.52rem 0.85rem;
+      }
+
+      .tp-wallet-card-main {
+        padding: 0.82rem 0.85rem 0.8rem;
+      }
+
+      .tp-wallet-flight-box {
+        grid-template-columns: minmax(0, 1fr) minmax(78px, auto) minmax(0, 1fr);
+        gap: 0.4rem;
+      }
+
+      .tp-wallet-flight-mid {
+        min-width: 78px;
+      }
+
+      .tp-wallet-iata {
+        font-size: 1.38rem;
+      }
+
+      .tp-wallet-time {
+        font-size: 0.98rem;
+      }
+
+      .tp-wallet-code-bar {
+        padding: 0.68rem 0.85rem;
+      }
+
+      .tp-wallet-more-summary {
+        padding: 0.5rem 0.85rem;
+      }
+
+      .tp-wallet-more-body {
+        padding: 0.78rem 0.85rem 0.88rem;
+      }
     }
 
     /* --- Tab Lịch trình (Timeline theo từng ngày) --- */
