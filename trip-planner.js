@@ -81,6 +81,28 @@ const SHEET_TABS = {
     'pricing_basis',
     'notes',
   ],
+  TripBudgets: [
+    'trip_id',
+    'budget_vnd',
+    'default_currency',
+    'exchange_rate',
+    'notes',
+    'updated_at',
+  ],
+  ActualExpenses: [
+    'trip_id',
+    'expense_id',
+    'expense_date',
+    'category',
+    'title',
+    'currency',
+    'amount_original',
+    'exchange_rate',
+    'amount_vnd',
+    'payment_method',
+    'notes',
+    'created_at',
+  ],
 };
 
 const TAB_NAMES = Object.keys(SHEET_TABS);
@@ -180,6 +202,299 @@ const COST_BASIS_OPTIONS = [
   { value: 'per_person', label: 'Theo người' },
   { value: 'per_group', label: 'Cả đoàn / Dùng chung' },
 ];
+
+const EXPENSE_CATEGORIES = [
+  'Ăn uống ẩm thực',
+  'Di chuyển',
+  'Lưu trú / Khách sạn',
+  'Tham quan & Trải nghiệm',
+  'Mua sắm & Quà',
+  'Vé máy bay',
+  'Visa, SIM & Khác',
+];
+
+const EXPENSE_CATEGORY_COLORS = {
+  'Ăn uống ẩm thực': '#c97b18',
+  'Di chuyển': '#2d6a7a',
+  'Lưu trú / Khách sạn': '#506e24',
+  'Tham quan & Trải nghiệm': '#7b5c9e',
+  'Mua sắm & Quà': '#b45309',
+  'Vé máy bay': '#171913',
+  'Visa, SIM & Khác': '#6b7280',
+};
+
+const PAYMENT_METHODS = [
+  'Tiền mặt (ngoại tệ)',
+  'Tiền mặt (VNĐ)',
+  'Thẻ tín dụng / Debit',
+  'Ví điện tử / QR',
+  'Chuyển khoản',
+];
+
+const DESTINATION_CURRENCY_MAP = {
+  all: 'VND',
+  vn: 'VND',
+  th: 'THB',
+  jp: 'JPY',
+  kr: 'KRW',
+  tw: 'TWD',
+  sg: 'SGD',
+  my: 'MYR',
+  bali: 'IDR',
+  id: 'IDR',
+  cn: 'CNY',
+  eu: 'EUR',
+};
+
+const CURRENCIES = {
+  VND: {
+    code: 'VND',
+    symbol: 'đ',
+    label: 'VNĐ (Việt Nam)',
+    fallbackRate: 1,
+    quickChips: [
+      { label: '+10k', add: 10000 },
+      { label: '+20k', add: 20000 },
+      { label: '+50k', add: 50000 },
+      { label: '+100k', add: 100000 },
+      { label: '+200k', add: 200000 },
+      { label: '+500k', add: 500000 },
+      { label: '+1tr', add: 1000000 },
+    ],
+  },
+  THB: {
+    code: 'THB',
+    symbol: '฿',
+    label: 'THB (Baht Thái)',
+    fallbackRate: 750,
+    quickChips: [
+      { label: '+1 ฿', add: 1 },
+      { label: '+2 ฿', add: 2 },
+      { label: '+5 ฿', add: 5 },
+      { label: '+10 ฿', add: 10 },
+      { label: '+50 ฿', add: 50 },
+      { label: '+100 ฿', add: 100 },
+      { label: '+200 ฿', add: 200 },
+      { label: '+500 ฿', add: 500 },
+      { label: '+1.000 ฿', add: 1000 },
+    ],
+  },
+  JPY: {
+    code: 'JPY',
+    symbol: '¥',
+    label: 'JPY (Yên Nhật)',
+    fallbackRate: 168,
+    quickChips: [
+      { label: '+100 ¥', add: 100 },
+      { label: '+200 ¥', add: 200 },
+      { label: '+500 ¥', add: 500 },
+      { label: '+1.000 ¥', add: 1000 },
+      { label: '+2.000 ¥', add: 2000 },
+      { label: '+5.000 ¥', add: 5000 },
+      { label: '+10.000 ¥', add: 10000 },
+    ],
+  },
+  KRW: {
+    code: 'KRW',
+    symbol: '₩',
+    label: 'KRW (Won Hàn)',
+    fallbackRate: 18.2,
+    quickChips: [
+      { label: '+1.000 ₩', add: 1000 },
+      { label: '+2.000 ₩', add: 2000 },
+      { label: '+5.000 ₩', add: 5000 },
+      { label: '+10.000 ₩', add: 10000 },
+      { label: '+20.000 ₩', add: 20000 },
+      { label: '+50.000 ₩', add: 50000 },
+      { label: '+100.000 ₩', add: 100000 },
+    ],
+  },
+  TWD: {
+    code: 'TWD',
+    symbol: 'NT$',
+    label: 'TWD (Đài tệ)',
+    fallbackRate: 790,
+    quickChips: [
+      { label: '+10', add: 10 },
+      { label: '+50', add: 50 },
+      { label: '+100', add: 100 },
+      { label: '+200', add: 200 },
+      { label: '+500', add: 500 },
+      { label: '+1.000', add: 1000 },
+    ],
+  },
+  SGD: {
+    code: 'SGD',
+    symbol: 'S$',
+    label: 'SGD (Đô Sing)',
+    fallbackRate: 19200,
+    quickChips: [
+      { label: '+1', add: 1 },
+      { label: '+2', add: 2 },
+      { label: '+5', add: 5 },
+      { label: '+10', add: 10 },
+      { label: '+20', add: 20 },
+      { label: '+50', add: 50 },
+      { label: '+100', add: 100 },
+    ],
+  },
+  MYR: {
+    code: 'MYR',
+    symbol: 'RM',
+    label: 'MYR (Ringgit)',
+    fallbackRate: 5750,
+    quickChips: [
+      { label: '+1', add: 1 },
+      { label: '+5', add: 5 },
+      { label: '+10', add: 10 },
+      { label: '+20', add: 20 },
+      { label: '+50', add: 50 },
+      { label: '+100', add: 100 },
+      { label: '+200', add: 200 },
+    ],
+  },
+  IDR: {
+    code: 'IDR',
+    symbol: 'Rp',
+    label: 'IDR (Rupiah)',
+    fallbackRate: 1.6,
+    quickChips: [
+      { label: '+10k', add: 10000 },
+      { label: '+20k', add: 20000 },
+      { label: '+50k', add: 50000 },
+      { label: '+100k', add: 100000 },
+      { label: '+200k', add: 200000 },
+      { label: '+500k', add: 500000 },
+    ],
+  },
+  CNY: {
+    code: 'CNY',
+    symbol: '¥',
+    label: 'CNY (Nhân dân tệ)',
+    fallbackRate: 3550,
+    quickChips: [
+      { label: '+5 ¥', add: 5 },
+      { label: '+10 ¥', add: 10 },
+      { label: '+20 ¥', add: 20 },
+      { label: '+50 ¥', add: 50 },
+      { label: '+100 ¥', add: 100 },
+      { label: '+200 ¥', add: 200 },
+      { label: '+500 ¥', add: 500 },
+    ],
+  },
+  EUR: {
+    code: 'EUR',
+    symbol: '€',
+    label: 'EUR (Euro)',
+    fallbackRate: 27500,
+    quickChips: [
+      { label: '+1 €', add: 1 },
+      { label: '+2 €', add: 2 },
+      { label: '+5 €', add: 5 },
+      { label: '+10 €', add: 10 },
+      { label: '+20 €', add: 20 },
+      { label: '+50 €', add: 50 },
+      { label: '+100 €', add: 100 },
+    ],
+  },
+  USD: {
+    code: 'USD',
+    symbol: '$',
+    label: 'USD (Đô Mỹ)',
+    fallbackRate: 25400,
+    quickChips: [
+      { label: '+1 $', add: 1 },
+      { label: '+2 $', add: 2 },
+      { label: '+5 $', add: 5 },
+      { label: '+10 $', add: 10 },
+      { label: '+20 $', add: 20 },
+      { label: '+50 $', add: 50 },
+      { label: '+100 $', add: 100 },
+    ],
+  },
+};
+
+const CURRENCY_CODES = Object.keys(CURRENCIES);
+
+function getCurrencyMeta(code) {
+  const upper = String(code || 'VND').trim().toUpperCase();
+  return CURRENCIES[upper] || CURRENCIES.VND;
+}
+
+function getDefaultCurrencyForDestination(destinationId, destinationName = '') {
+  const id = String(destinationId || '').trim().toLowerCase();
+  if (DESTINATION_CURRENCY_MAP[id]) {
+    return DESTINATION_CURRENCY_MAP[id];
+  }
+  const name = String(destinationName || '').toLowerCase();
+  if (/thái|bangkok|phuket|chiang mai/.test(name)) return 'THB';
+  if (/nhật|tokyo|osaka|kyoto/.test(name)) return 'JPY';
+  if (/hàn|seoul|busan|jeju/.test(name)) return 'KRW';
+  if (/đài loan|đài bắc|taipei/.test(name)) return 'TWD';
+  if (/singapore/.test(name)) return 'SGD';
+  if (/malaysia|kuala lumpur/.test(name)) return 'MYR';
+  if (/bali|indonesia/.test(name)) return 'IDR';
+  if (/trung quốc|thượng hải|bắc kinh/.test(name)) return 'CNY';
+  if (/châu âu|paris|pháp|ý|đức|thụy sĩ/.test(name)) return 'EUR';
+  return 'VND';
+}
+
+function normalizeExpenseCategory(raw) {
+  const text = String(raw || '').trim();
+  if (EXPENSE_CATEGORIES.includes(text)) {
+    return text;
+  }
+  const lower = text.toLowerCase();
+  if (/ăn|ẩm thực|uống|quán|nhà hàng|cafe|cà phê|trà/.test(lower)) return 'Ăn uống ẩm thực';
+  if (/di chuyển|grab|taxi|tàu|metro|xe|bus|sân bay/.test(lower)) return 'Di chuyển';
+  if (/lưu trú|khách sạn|hotel|resort|homestay|phòng/.test(lower)) return 'Lưu trú / Khách sạn';
+  if (/tham quan|vé vào|trải nghiệm|tour|vui chơi|bảo tàng/.test(lower)) return 'Tham quan & Trải nghiệm';
+  if (/mua sắm|quà|shopping|siêu thị|mỹ phẩm/.test(lower)) return 'Mua sắm & Quà';
+  if (/máy bay|flight|vé bay/.test(lower)) return 'Vé máy bay';
+  return 'Visa, SIM & Khác';
+}
+
+function parseDecimalAmount(raw) {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw >= 0 ? raw : 0;
+  }
+  const cleaned = String(raw ?? '')
+    .trim()
+    .replace(/\s+/g, '')
+    .replace(/,/g, '.');
+  if (!cleaned) return 0;
+  const num = Number.parseFloat(cleaned);
+  return Number.isFinite(num) && num >= 0 ? num : 0;
+}
+
+function formatOriginalAmount(amount, currencyCode) {
+  const meta = getCurrencyMeta(currencyCode);
+  const num = Number(amount);
+  const safe = Number.isFinite(num) && num >= 0 ? num : 0;
+  const formatted = Number.isInteger(safe)
+    ? VND_FORMATTER.format(safe)
+    : new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(safe);
+  return meta.code === 'VND' ? `${formatted} đ` : `${formatted} ${meta.symbol}`;
+}
+
+function computeConvertedVnd(amountOriginal, currencyCode, exchangeRate) {
+  const amt = parseDecimalAmount(amountOriginal);
+  if (amt <= 0) return 0;
+  const code = getCurrencyMeta(currencyCode).code;
+  if (code === 'VND') {
+    return Math.round(amt);
+  }
+  const rate = parseDecimalAmount(exchangeRate) || getCurrencyMeta(code).fallbackRate;
+  return Math.round(amt * rate);
+}
+
+function getTodayIsoDate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 const VND_FORMATTER = new Intl.NumberFormat('vi-VN');
 
@@ -284,6 +599,37 @@ function inferTravelerCount(travelersLabel) {
     }
   }
   return 2;
+}
+
+function getTripCityDisplayLabel(item) {
+  const city = String(item?.city || '').trim();
+  if (city) {
+    return city;
+  }
+  const rawTitle = String(item?.title || '').trim();
+  if (rawTitle) {
+    const stripped = rawTitle
+      .replace(/\s+\d+\s*(ngày|n\d+đ|đêm).*$/i, '')
+      .replace(/\s*[-–—|:]\s*(lịch trình|kế hoạch|du lịch).*$/i, '')
+      .trim();
+    if (stripped) {
+      return stripped;
+    }
+    return rawTitle;
+  }
+  return String(item?.destinationName || '').trim() || 'Chuyến đi chưa đặt tên';
+}
+
+function formatSavedTravelersLabel(travelersValue, fallbackCount = 0) {
+  const raw = String(travelersValue || '').trim();
+  if (raw) {
+    return /^\d+$/.test(raw) ? `${raw} người` : raw;
+  }
+  const count = Number(fallbackCount);
+  if (Number.isFinite(count) && count >= 1) {
+    return `${Math.round(count)} người`;
+  }
+  return '';
 }
 
 function getEffectiveTravelerCount() {
@@ -495,10 +841,17 @@ function createEmptyTrip(context = {}) {
     places: [],
     handbook: [],
     costs: [],
+    budgetVnd: 0,
+    budgetCurrency: getDefaultCurrencyForDestination(destinationId, destinationName),
+    budgetExchangeRate: 0,
+    budgetNotes: '',
+    actualExpenses: [],
   };
 }
 
 function cloneTrip(trip) {
+  const defaultCurrency =
+    trip.budgetCurrency || getDefaultCurrencyForDestination(trip.destinationId, trip.destinationName);
   return {
     ...trip,
     wallet: (trip.wallet || []).map((item) => ({ ...item })),
@@ -506,6 +859,11 @@ function cloneTrip(trip) {
     places: (trip.places || []).map((item) => ({ ...item })),
     handbook: (trip.handbook || []).map((item) => ({ ...item })),
     costs: (trip.costs || []).map((item) => ({ ...item })),
+    budgetVnd: parseVndAmount(trip.budgetVnd),
+    budgetCurrency: defaultCurrency,
+    budgetExchangeRate: parseDecimalAmount(trip.budgetExchangeRate),
+    budgetNotes: String(trip.budgetNotes || ''),
+    actualExpenses: (trip.actualExpenses || []).map((item) => ({ ...item })),
   };
 }
 
@@ -553,6 +911,7 @@ const plannerState = {
     isBusy: false,
     busyLabel: '',
     needsCreationPrompt: false,
+    isExpanded: false,
     linkInput: '',
     discoveredFiles: [],
   },
@@ -564,15 +923,63 @@ const plannerState = {
 
   // Custom confirmation dialog (never window.confirm)
   confirmModal: null, // { title, description, details: string[], confirmLabel, danger?: boolean, onConfirm: async () => void }
+
+  // Expense Tracker page state (Tab 3: Chi tiêu)
+  expenses: {
+    isOpen: false,
+    selectedTripId: '',
+    activeTab: 'history', // 'history' | 'breakdown' | 'budget'
+    categoryFilter: 'all',
+    showBudgetEditor: false,
+    budgetDraft: {
+      budgetVnd: '',
+      currency: 'VND',
+      exchangeRate: '',
+      notes: '',
+    },
+    modal: null,
+    fxCache: {},
+  },
 };
 
+const NOTICE_AUTO_DISMISS_MS = 5000;
+let noticeAutoDismissTimer = null;
+
+function clearNoticeTimer() {
+  if (noticeAutoDismissTimer) {
+    clearTimeout(noticeAutoDismissTimer);
+    noticeAutoDismissTimer = null;
+  }
+}
+
 function setNotice(type, message) {
-  plannerState.notice = message ? { type, message } : null;
+  clearNoticeTimer();
+  const nextNotice = message ? { type, message } : null;
+  plannerState.notice = nextNotice;
   renderPlanner();
   if (message && type === 'error') {
     requestAnimationFrame(() => {
       document.getElementById('tp-notice-banner')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
+  } else if (nextNotice && type === 'success') {
+    noticeAutoDismissTimer = setTimeout(() => {
+      noticeAutoDismissTimer = null;
+      if (plannerState.notice !== nextNotice) {
+        return;
+      }
+      plannerState.notice = null;
+      const banners = document.querySelectorAll('#tp-notice-banner');
+      if (banners.length > 0) {
+        banners.forEach((banner) => {
+          banner.classList.add('is-leaving');
+          setTimeout(() => {
+            if (!plannerState.notice && banner.isConnected) {
+              banner.remove();
+            }
+          }, 220);
+        });
+      }
+    }, NOTICE_AUTO_DISMISS_MS);
   }
 }
 
@@ -1228,6 +1635,8 @@ function parseSavedTripsFromBatch(valueRangesByTab) {
   const placeRows = parseTableRows(valueRangesByTab.Places, SHEET_TABS.Places);
   const handbookRows = parseTableRows(valueRangesByTab.Handbook, SHEET_TABS.Handbook);
   const costRows = parseTableRows(valueRangesByTab.Costs, SHEET_TABS.Costs);
+  const budgetRows = parseTableRows(valueRangesByTab.TripBudgets, SHEET_TABS.TripBudgets);
+  const actualExpenseRows = parseTableRows(valueRangesByTab.ActualExpenses, SHEET_TABS.ActualExpenses);
 
   const byTripId = new Map();
 
@@ -1235,11 +1644,13 @@ function parseSavedTripsFromBatch(valueRangesByTab) {
     if (!row.trip_id) {
       return;
     }
+    const destId = row.destination_id || 'vn';
+    const destName = row.destination_name || 'Việt Nam';
     byTripId.set(row.trip_id, {
       tripId: row.trip_id,
-      title: row.title || row.city || row.destination_name || 'Chuyến đi chưa đặt tên',
-      destinationId: row.destination_id || 'vn',
-      destinationName: row.destination_name || 'Việt Nam',
+      title: row.title || row.city || destName || 'Chuyến đi chưa đặt tên',
+      destinationId: destId,
+      destinationName: destName,
       city: row.city || '',
       startDate: row.start_date || '',
       endDate: row.end_date || row.start_date || '',
@@ -1257,6 +1668,11 @@ function parseSavedTripsFromBatch(valueRangesByTab) {
       places: [],
       handbook: [],
       costs: [],
+      budgetVnd: 0,
+      budgetCurrency: getDefaultCurrencyForDestination(destId, destName),
+      budgetExchangeRate: 0,
+      budgetNotes: '',
+      actualExpenses: [],
     });
   });
 
@@ -1324,6 +1740,48 @@ function parseSavedTripsFromBatch(valueRangesByTab) {
       amountVnd: parseVndAmount(row.amount_vnd),
       pricingBasis: normalizePricingBasis(row.pricing_basis),
       notes: row.notes || '',
+    });
+  });
+
+  budgetRows.forEach((row) => {
+    const trip = byTripId.get(row.trip_id);
+    if (!trip) return;
+    trip.budgetVnd = parseVndAmount(row.budget_vnd);
+    if (row.default_currency) {
+      trip.budgetCurrency = getCurrencyMeta(row.default_currency).code;
+    }
+    trip.budgetExchangeRate = parseDecimalAmount(row.exchange_rate);
+    trip.budgetNotes = row.notes || '';
+  });
+
+  actualExpenseRows.forEach((row) => {
+    const trip = byTripId.get(row.trip_id);
+    if (!trip) return;
+    const currency = getCurrencyMeta(row.currency || trip.budgetCurrency).code;
+    const amountOriginal = parseDecimalAmount(row.amount_original);
+    const exchangeRate =
+      currency === 'VND' ? 1 : parseDecimalAmount(row.exchange_rate) || getCurrencyMeta(currency).fallbackRate;
+    const amountVnd = parseVndAmount(row.amount_vnd) || computeConvertedVnd(amountOriginal, currency, exchangeRate);
+    trip.actualExpenses.push({
+      id: row.expense_id || createId('exp'),
+      expenseDate: row.expense_date || '',
+      category: normalizeExpenseCategory(row.category),
+      title: row.title || 'Khoản chi',
+      currency,
+      amountOriginal,
+      exchangeRate,
+      amountVnd,
+      paymentMethod: row.payment_method || PAYMENT_METHODS[0],
+      notes: row.notes || '',
+      createdAt: row.created_at || '',
+    });
+  });
+
+  byTripId.forEach((trip) => {
+    trip.actualExpenses.sort((a, b) => {
+      const dateCmp = String(b.expenseDate || '').localeCompare(String(a.expenseDate || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
     });
   });
 
@@ -1496,7 +1954,128 @@ function serializeTripToTabRows(trip) {
       normalizePricingBasis(item.pricingBasis),
       item.notes || '',
     ]),
+    TripBudgets:
+      parseVndAmount(trip.budgetVnd) > 0 || trip.budgetNotes || parseDecimalAmount(trip.budgetExchangeRate) > 0
+        ? [
+            [
+              trip.tripId,
+              String(parseVndAmount(trip.budgetVnd)),
+              getCurrencyMeta(trip.budgetCurrency || getDefaultCurrencyForDestination(trip.destinationId, trip.destinationName)).code,
+              String(parseDecimalAmount(trip.budgetExchangeRate) || ''),
+              trip.budgetNotes || '',
+              updatedAt,
+            ],
+          ]
+        : [],
+    ActualExpenses: (trip.actualExpenses || []).map((item) => {
+      const code = getCurrencyMeta(item.currency || trip.budgetCurrency).code;
+      const orig = parseDecimalAmount(item.amountOriginal);
+      const rate = code === 'VND' ? 1 : parseDecimalAmount(item.exchangeRate) || getCurrencyMeta(code).fallbackRate;
+      const vnd = parseVndAmount(item.amountVnd) || computeConvertedVnd(orig, code, rate);
+      return [
+        trip.tripId,
+        item.id || createId('exp'),
+        item.expenseDate || '',
+        normalizeExpenseCategory(item.category),
+        item.title || '',
+        code,
+        String(orig),
+        String(rate),
+        String(vnd),
+        item.paymentMethod || PAYMENT_METHODS[0],
+        item.notes || '',
+        item.createdAt || updatedAt,
+      ];
+    }),
   };
+}
+
+async function saveTripExpensesToSheetConfirmed(updatedTrip, successMessage) {
+  if (!plannerState.sheet.id || !updatedTrip?.tripId) {
+    return false;
+  }
+
+  plannerState.sheet.isBusy = true;
+  plannerState.sheet.busyLabel = 'Đang đồng bộ chi tiêu lên Google Sheets...';
+  renderPlanner();
+
+  try {
+    if (!cachedAccessToken) {
+      const ok = await refreshSheetsTokenInteractive();
+      if (!ok) {
+        return false;
+      }
+    }
+
+    const meta = await fetchSpreadsheetMetadata(plannerState.sheet.id);
+    const updatedTabNames = await ensureRequiredTabs(meta.id, meta.existingTabNames);
+    plannerState.sheet.existingTabNames = updatedTabNames;
+
+    const targetTabs = ['TripBudgets', 'ActualExpenses'];
+    const existingValuesByTab = await readAllTabsFromSheet(meta.id, updatedTabNames);
+    const serialized = serializeTripToTabRows(updatedTrip);
+    const targetTripId = updatedTrip.tripId;
+
+    const nextBatchData = targetTabs.map((tabName) => {
+      const cols = SHEET_TABS[tabName];
+      const existingRecords = parseTableRows(existingValuesByTab[tabName], cols);
+      const preservedOtherRows = existingRecords
+        .filter((rec) => rec.trip_id && rec.trip_id !== targetTripId)
+        .map((rec) => cols.map((col) => rec[col] ?? ''));
+      return {
+        range: `'${tabName}'!A1`,
+        values: [cols, ...preservedOtherRows, ...serialized[tabName]],
+      };
+    });
+
+    await googleApiFetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(meta.id)}/values:batchClear`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          ranges: targetTabs.map((tabName) => `'${tabName}'!A1:Z2000`),
+        }),
+      }
+    );
+
+    await googleApiFetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(meta.id)}/values:batchUpdate`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          valueInputOption: 'USER_ENTERED',
+          data: nextBatchData,
+        }),
+      }
+    );
+
+    // Keep in-memory savedTrips & active planner trip perfectly aligned
+    plannerState.savedTrips = plannerState.savedTrips.map((t) =>
+      t.tripId === targetTripId ? cloneTrip(updatedTrip) : t
+    );
+    if (plannerState.trip?.tripId === targetTripId) {
+      plannerState.trip.budgetVnd = updatedTrip.budgetVnd;
+      plannerState.trip.budgetCurrency = updatedTrip.budgetCurrency;
+      plannerState.trip.budgetExchangeRate = updatedTrip.budgetExchangeRate;
+      plannerState.trip.budgetNotes = updatedTrip.budgetNotes;
+      plannerState.trip.actualExpenses = (updatedTrip.actualExpenses || []).map((item) => ({ ...item }));
+    }
+    plannerState.sheet.lastSyncedAt = new Date().toISOString();
+    persistWorkspaceCache();
+
+    plannerState.expenses.modal = null;
+    plannerState.expenses.showBudgetEditor = false;
+    setNotice('success', successMessage || `Đã lưu dữ liệu chi tiêu lên Google Sheet "${plannerState.sheet.title}".`);
+    return true;
+  } catch (err) {
+    console.error('Save expenses to sheet failed:', err);
+    setNotice('error', `Không thể lưu chi tiêu lên Google Sheets: ${err.message}`);
+    return false;
+  } finally {
+    plannerState.sheet.isBusy = false;
+    plannerState.sheet.busyLabel = '';
+    renderPlanner();
+  }
 }
 
 async function saveCurrentTripToSheetConfirmed() {
@@ -2634,25 +3213,29 @@ function renderGoogleSignInButtonHtml() {
   `;
 }
 
-function renderSheetBarHtml() {
+function renderSheetBarHtml(options = {}) {
+  const { hideSaveTripBtn = false } = options;
   const { sheet, user, isDirty, savedTrips, trip } = plannerState;
   const isCurrentSavedOnSheet = savedTrips.some((t) => t.tripId === trip.tripId);
 
   if (!user) {
     return `
       <section class="tp-sheet-bar" aria-label="Kết nối Google Sheets">
-        <div class="tp-sheet-bar-info">
-          <p class="tp-sheet-bar-title">Lưu & đồng bộ hai chiều với Google Sheets</p>
-          <p class="tp-sheet-bar-meta">
-            ${
-              plannerState.authConfigError
-                ? escapeHtml(plannerState.authConfigError)
-                : `Đăng nhập Google để tạo 1 file Sheet chung gồm ${TAB_NAMES.length} tab (hỏi trước khi tạo) và tự động giữ kế hoạch trên thiết bị này.`
-            }
-          </p>
-        </div>
-        <div class="tp-sheet-bar-actions">
-          ${renderGoogleSignInButtonHtml()}
+        <div class="tp-sheet-bar-row">
+          <div class="tp-sheet-bar-info">
+            <span class="tp-sheet-dot is-idle" aria-hidden="true"></span>
+            <div class="min-w-0">
+              <p class="tp-sheet-bar-title truncate">Google Sheets · Chưa kết nối</p>
+              ${
+                plannerState.authConfigError
+                  ? `<p class="tp-sheet-bar-meta">${escapeHtml(plannerState.authConfigError)}</p>`
+                  : ''
+              }
+            </div>
+          </div>
+          <div class="tp-sheet-bar-actions">
+            ${renderGoogleSignInButtonHtml()}
+          </div>
         </div>
       </section>
     `;
@@ -2662,9 +3245,9 @@ function renderSheetBarHtml() {
     return `
       <section class="tp-sheet-bar tp-sheet-bar-setup" aria-label="Khởi tạo Google Sheet">
         <div class="tp-sheet-bar-top">
-          <div>
-            <p class="tp-sheet-bar-title">Đã đăng nhập: ${escapeHtml(user.email || user.displayName || '')}</p>
-            <p class="tp-sheet-bar-meta">Bạn muốn tạo mới file "${escapeHtml(DEFAULT_SHEET_TITLE)}" gồm ${TAB_NAMES.length} tab hay liên kết một file Sheet có sẵn?</p>
+          <div class="tp-sheet-bar-info">
+            <span class="tp-sheet-dot is-idle" aria-hidden="true"></span>
+            <span class="tp-sheet-bar-title truncate">${escapeHtml(user.email || user.displayName || 'Đã đăng nhập Google')}</span>
           </div>
           <button type="button" data-planner-action="google-signout" class="tp-text-btn">Đăng xuất</button>
         </div>
@@ -2673,15 +3256,15 @@ function renderSheetBarHtml() {
           <button
             type="button"
             data-planner-action="prompt-create-sheet"
-            class="tp-btn-primary"
+            class="tp-sheet-chip-btn is-primary"
             ${sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
           >
             ${
               sheet.isBusy
                 ? escapeHtml(sheet.busyLabel || 'Đang xử lý...')
                 : plannerState.authLoading
-                ? 'Đang xác nhận Google...'
-                : `Tạo Google Sheet mới (${TAB_NAMES.length} tab)`
+                ? 'Đang xác nhận...'
+                : 'Tạo Sheet mới'
             }
           </button>
 
@@ -2693,11 +3276,12 @@ function renderSheetBarHtml() {
               placeholder="Hoặc dán link / ID Google Sheet có sẵn..."
               aria-label="Link hoặc ID Google Sheet có sẵn"
               class="tp-input"
+              style="min-height:1.95rem;padding:0.25rem 0.6rem;font-size:0.78rem;"
             />
             <button
               type="button"
               data-planner-action="link-existing-sheet"
-              class="tp-btn-secondary"
+              class="tp-sheet-chip-btn"
               ${sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
             >
               Liên kết
@@ -2708,72 +3292,109 @@ function renderSheetBarHtml() {
     `;
   }
 
+  const showDirtyDot = !hideSaveTripBtn && isDirty;
   const syncSummaryParts = [
     user.email || user.displayName || '',
-    sheet.lastSyncedAt ? `Đồng bộ lúc ${formatTimestamp(sheet.lastSyncedAt)}` : '',
-    isDirty
-      ? 'Có thay đổi chưa lưu lên Sheet'
+    sheet.lastSyncedAt ? `Đồng bộ ${formatTimestamp(sheet.lastSyncedAt)}` : '',
+    hideSaveTripBtn
+      ? `${savedTrips.length} chuyến đi`
+      : isDirty
+      ? 'Có thay đổi chưa lưu'
       : isCurrentSavedOnSheet
-      ? cachedAccessToken
-        ? 'Đã khớp với Sheet'
-        : 'Đã đồng bộ từ Sheet'
-      : 'Chưa lưu lên Sheet',
+      ? 'Đã khớp Sheet'
+      : 'Chưa lưu chuyến này',
   ].filter(Boolean);
 
   return `
     <section class="tp-sheet-bar" aria-label="Quản lý đồng bộ Google Sheets">
-      <div class="tp-sheet-bar-info min-w-0">
-        <div class="tp-sheet-title-row">
-          <span class="tp-sheet-bar-title truncate">${escapeHtml(sheet.title || DEFAULT_SHEET_TITLE)}</span>
-          ${
-            sheet.url
-              ? `<a
-                  href="${escapeHtml(sanitizeHttpsUrl(sheet.url))}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="tp-sheet-open-link"
-                >Mở Google Sheet ↗</a>`
-              : ''
-          }
+      <div class="tp-sheet-bar-row">
+        <div class="tp-sheet-bar-info">
+          <span class="tp-sheet-dot ${showDirtyDot ? 'is-dirty' : ''}" aria-hidden="true"></span>
+          <button
+            type="button"
+            data-planner-action="toggle-sheet-bar"
+            class="tp-sheet-title-btn"
+            aria-expanded="${sheet.isExpanded ? 'true' : 'false'}"
+            title="Nhấn để xem chi tiết liên kết Google Sheet"
+          >
+            <span class="truncate">${escapeHtml(sheet.title || DEFAULT_SHEET_TITLE)}</span>
+          </button>
         </div>
-        <p class="tp-sheet-bar-meta">${escapeHtml(syncSummaryParts.join(' · '))}</p>
+
+        <div class="tp-sheet-bar-actions">
+          <button
+            type="button"
+            data-planner-action="prompt-reload-sheet"
+            class="tp-sheet-chip-btn"
+            ${sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
+            title="Tải lại dữ liệu mới nhất từ Google Sheets"
+          >
+            ${sheet.isBusy ? 'Đang tải...' : 'Tải lại'}
+          </button>
+          ${
+            hideSaveTripBtn
+              ? ''
+              : `<button
+                  type="button"
+                  data-planner-action="prompt-save-sheet"
+                  class="tp-sheet-chip-btn is-primary"
+                  ${sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
+                >
+                  ${
+                    sheet.isBusy
+                      ? 'Đang lưu...'
+                      : plannerState.authLoading
+                      ? 'Đang xác nhận...'
+                      : isDirty
+                      ? 'Lưu *'
+                      : 'Lưu'
+                  }
+                </button>`
+          }
+          <button
+            type="button"
+            data-planner-action="toggle-sheet-bar"
+            class="tp-sheet-expand-btn"
+            aria-expanded="${sheet.isExpanded ? 'true' : 'false'}"
+            aria-label="${sheet.isExpanded ? 'Thu gọn thông tin Google Sheet' : 'Mở rộng tùy chọn Google Sheet'}"
+            title="${sheet.isExpanded ? 'Thu gọn' : 'Tùy chọn Sheet'}"
+          >
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+            </svg>
+          </button>
+        </div>
       </div>
 
-      <div class="tp-sheet-bar-actions">
-        <button
-          type="button"
-          data-planner-action="prompt-reload-sheet"
-          class="tp-btn-secondary"
-          ${sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
-          title="Đọc lại thay đổi bạn vừa sửa trực tiếp trên Google Sheets"
-        >
-          Tải từ Sheet
-        </button>
-        <button
-          type="button"
-          data-planner-action="prompt-save-sheet"
-          class="tp-btn-primary"
-          ${sheet.isBusy || plannerState.authLoading ? 'disabled' : ''}
-        >
-          ${
-            sheet.isBusy
-              ? 'Đang đồng bộ...'
-              : plannerState.authLoading
-              ? 'Đang xác nhận...'
-              : isDirty
-              ? 'Lưu lên Sheet *'
-              : 'Lưu lên Sheet'
-          }
-        </button>
-        <button
-          type="button"
-          data-planner-action="copy-sync-link"
-          class="tp-text-btn"
-          title="Sao chép đường dẫn mở sẵn đúng file Google Sheet này trên iPhone hoặc thiết bị khác"
-        >Link sang máy khác</button>
-        <button type="button" data-planner-action="open-sheet-setup" class="tp-text-btn">Đổi Sheet</button>
-        <button type="button" data-planner-action="google-signout" class="tp-text-btn">Đăng xuất</button>
-      </div>
+      ${
+        sheet.isExpanded
+          ? `
+            <div class="tp-sheet-drawer">
+              <p class="tp-sheet-bar-meta" style="margin-top:0;">${escapeHtml(syncSummaryParts.join(' · '))}</p>
+              <div class="tp-sheet-drawer-links">
+                ${
+                  sheet.url
+                    ? `<a
+                        href="${escapeHtml(sanitizeHttpsUrl(sheet.url))}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="tp-sheet-open-link"
+                      >Mở Sheet ↗</a>`
+                    : ''
+                }
+                <button
+                  type="button"
+                  data-planner-action="copy-sync-link"
+                  class="tp-text-btn"
+                  title="Sao chép đường dẫn mở sẵn đúng file Google Sheet này trên thiết bị khác"
+                >Link máy khác</button>
+                <button type="button" data-planner-action="open-sheet-setup" class="tp-text-btn">Đổi Sheet</button>
+                <button type="button" data-planner-action="google-signout" class="tp-text-btn">Đăng xuất</button>
+              </div>
+            </div>
+          `
+          : ''
+      }
     </section>
   `;
 }
@@ -2783,6 +3404,7 @@ function renderTripSidebarHtml() {
 
   const renderTripCard = (item) => {
     const isActive = item.tripId === trip.tripId;
+    const cityLabel = getTripCityDisplayLabel(item);
     const days = item.startDate ? countDays(item.startDate, item.endDate || item.startDate) : 0;
     const dateLabel = item.startDate
       ? `${formatShortViDate(item.startDate)}${item.endDate && item.endDate !== item.startDate ? `–${formatShortViDate(item.endDate)}` : ''}${days > 0 ? ` · ${days} ngày` : ''}`
@@ -2791,10 +3413,12 @@ function renderTripSidebarHtml() {
 
     const costsList = Array.isArray(item.costs) ? item.costs : [];
     const costSummary = costsList.length > 0 ? computeCostSummary(costsList, inferTravelerCount(item.travelers)) : null;
+    const travelersLabel = formatSavedTravelersLabel(item.travelers, costSummary?.travelerCount);
     const secondaryLine =
       costSummary && costSummary.grandTotal > 0
-        ? `${formatVnd(costSummary.grandTotal)} · ${costSummary.headcount} người`
+        ? [formatVnd(costSummary.grandTotal), travelersLabel].filter(Boolean).join(' · ')
         : [
+            travelersLabel,
             (item.wallet || []).length > 0 ? `${item.wallet.length} giấy tờ` : '',
             (item.itinerary || []).length > 0 ? `${item.itinerary.length} lịch trình` : '',
             (item.places || []).length > 0 ? `${item.places.length} địa điểm` : '',
@@ -2814,7 +3438,7 @@ function renderTripSidebarHtml() {
       >
         <div class="tp-trip-card-body">
           <div class="tp-trip-card-title">
-            <span class="truncate">${escapeHtml(item.title || 'Chuyến đi chưa đặt tên')}</span>
+            <span class="truncate">${escapeHtml(cityLabel)}</span>
             ${statusTag ? `<span class="tp-trip-card-dirty">${escapeHtml(statusTag)}</span>` : ''}
           </div>
           <p class="tp-trip-card-meta truncate">${escapeHtml(metaText)}</p>
@@ -2857,8 +3481,8 @@ function renderTripSidebarHtml() {
   `;
 }
 
-function renderMobileBackBarHtml(isCurrentSavedOnSheet = false) {
-  const { sheet, user, isDirty, authLoading, showSetupForm } = plannerState;
+function renderMobileBackBarHtml(isCurrentSavedOnSheet = false, compactInfo = null) {
+  const { sheet, user, isDirty, authLoading, showSetupForm, trip } = plannerState;
   const saveActionHtml = sheet.id
     ? `
       <button
@@ -2866,8 +3490,9 @@ function renderMobileBackBarHtml(isCurrentSavedOnSheet = false) {
         data-planner-action="prompt-save-sheet"
         class="${isDirty ? 'tp-btn-primary' : 'tp-btn-secondary'} shrink-0"
         ${sheet.isBusy || authLoading ? 'disabled' : ''}
+        title="Lưu kế hoạch lên Google Sheets"
       >
-        ${sheet.isBusy ? 'Đang lưu...' : isDirty ? 'Lưu *' : 'Lưu Sheet'}
+        ${sheet.isBusy ? 'Lưu...' : isDirty ? 'Lưu *' : 'Lưu'}
       </button>
     `
     : !user && !plannerState.authConfigError
@@ -2878,7 +3503,7 @@ function renderMobileBackBarHtml(isCurrentSavedOnSheet = false) {
         class="tp-btn-secondary shrink-0"
         ${authLoading ? 'disabled' : ''}
       >
-        ${authLoading ? 'Đang kết nối...' : 'Đăng nhập'}
+        ${authLoading ? '...' : 'Đăng nhập'}
       </button>
     `
     : '';
@@ -2900,28 +3525,43 @@ function renderMobileBackBarHtml(isCurrentSavedOnSheet = false) {
     `
     : '';
 
+  const titleText = compactInfo?.title || trip.title || 'Lập kế hoạch chuyến đi';
+  const metaText = compactInfo?.metaText || '';
+  const costText = compactInfo?.costText || '';
+
   return `
     <div class="tp-mobile-back-bar">
       <button
         type="button"
         data-planner-action="mobile-back-to-list"
-        class="tp-mobile-back-btn"
-        aria-label="Quay lại danh sách tổng các chuyến đi"
+        class="tp-mobile-back-btn tp-mobile-icon-btn"
+        aria-label="Quay lại danh sách chuyến đi"
+        title="Danh sách chuyến đi"
       >
         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
         </svg>
-        <span>Danh sách</span>
       </button>
+
+      <div class="tp-mobile-title-block">
+        <p class="tp-mobile-bar-title">${escapeHtml(titleText)}</p>
+        <p class="tp-mobile-bar-meta">${escapeHtml(metaText)}${
+          metaText && costText ? ' · ' : ''
+        }${costText ? `<span class="tp-meta-cost">${escapeHtml(costText)}</span>` : ''}</p>
+      </div>
 
       <div class="tp-mobile-top-actions">
         <button
           type="button"
           data-planner-action="toggle-setup-form"
-          class="${showSetupForm ? 'tp-btn-dark' : 'tp-btn-secondary'} shrink-0"
+          class="${showSetupForm ? 'tp-btn-dark' : 'tp-btn-secondary'} tp-mobile-icon-btn shrink-0"
           aria-expanded="${showSetupForm ? 'true' : 'false'}"
+          aria-label="${showSetupForm ? 'Ẩn tùy chỉnh Gemini' : 'Tùy chỉnh & Tạo bằng Gemini'}"
+          title="${showSetupForm ? 'Ẩn tùy chỉnh Gemini' : 'Tùy chỉnh & Tạo bằng Gemini'}"
         >
-          ${showSetupForm ? 'Ẩn Gemini' : 'Gemini'}
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
+          </svg>
         </button>
         ${deleteActionHtml}
         ${saveActionHtml}
@@ -3503,54 +4143,130 @@ function renderItineraryTabHtml() {
       ? sortedGroups
       : sortedGroups.filter((g) => String(g.dayNumber) === activeDayFilter);
 
+  const dayOrder = ['all', ...sortedGroups.map((g) => String(g.dayNumber))];
+  const activeDayIndex = Math.max(0, dayOrder.indexOf(activeDayFilter));
+  const canStepPrev = activeDayIndex > 0;
+  const canStepNext = activeDayIndex < dayOrder.length - 1;
+  const totalActivitiesCount = items.length;
+
   return `
     <div class="tp-tab-section">
-      <div class="tp-section-toolbar">
-        <p class="tp-panel-sub">
-          ${
-            plannerState.trip.summary
-              ? escapeHtml(plannerState.trip.summary)
-              : 'Sắp xếp hoạt động từng ngày theo cụm địa lý và khung giờ né đông.'
-          }
-        </p>
-        <button type="button" data-planner-action="open-editor" data-tab="itinerary" class="tp-btn-secondary">
-          + Thêm hoạt động
+      <div class="tp-tl-bar">
+        ${
+          sortedGroups.length > 1
+            ? `
+              <div class="tp-tl-day-controls">
+                <div class="tp-tl-day-select-wrap">
+                  <select
+                    data-planner-select="itinerary-day"
+                    class="tp-tl-day-select"
+                    aria-label="Chọn ngày lịch trình"
+                  >
+                    <option value="all" ${activeDayFilter === 'all' ? 'selected' : ''}>
+                      Tất cả · ${sortedGroups.length} ngày (${totalActivitiesCount} hđ)
+                    </option>
+                    ${sortedGroups
+                      .map((g) => {
+                        const dayKey = String(g.dayNumber);
+                        const shortDate = g.date ? ` · ${formatShortViDate(g.date)}` : '';
+                        return `<option value="${dayKey}" ${activeDayFilter === dayKey ? 'selected' : ''}>Ngày ${g.dayNumber}${escapeHtml(shortDate)} (${g.items.length} hđ)</option>`;
+                      })
+                      .join('')}
+                  </select>
+                  <span class="tp-tl-day-select-chevron" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 8l4 4 4-4" />
+                    </svg>
+                  </span>
+                </div>
+
+                <div class="tp-tl-step-group" role="group" aria-label="Chuyển ngày trước hoặc sau">
+                  <button
+                    type="button"
+                    data-planner-action="step-itinerary-day"
+                    data-step="-1"
+                    class="tp-tl-step-btn"
+                    aria-label="Ngày trước"
+                    ${canStepPrev ? '' : 'disabled'}
+                  >
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12.5 5.5L8 10l4.5 4.5" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    data-planner-action="step-itinerary-day"
+                    data-step="1"
+                    class="tp-tl-step-btn"
+                    aria-label="Ngày tiếp theo"
+                    ${canStepNext ? '' : 'disabled'}
+                  >
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 5.5L12 10l-4.5 4.5" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `
+            : `
+              <p class="tp-panel-sub">
+                ${
+                  plannerState.trip.summary
+                    ? escapeHtml(plannerState.trip.summary)
+                    : 'Thêm hoạt động theo từng ngày để quản lý lịch trình rõ ràng.'
+                }
+              </p>
+            `
+        }
+
+        <button type="button" data-planner-action="open-editor" data-tab="itinerary" class="tp-btn-secondary tp-tl-add-btn">
+          + Thêm<span class="tp-tl-add-full"> hoạt động</span>
         </button>
       </div>
+
+      ${
+        sortedGroups.length > 1 && plannerState.trip.summary
+          ? `<p class="tp-tl-summary-note">${escapeHtml(plannerState.trip.summary)}</p>`
+          : ''
+      }
 
       ${renderItemEditorHtml('itinerary')}
 
       ${
         sortedGroups.length > 1
           ? `
-            <div class="tp-tl-day-nav" role="group" aria-label="Lọc lịch trình theo ngày">
-              <button
-                type="button"
-                data-planner-action="set-itinerary-day"
-                data-day="all"
-                class="tp-tl-day-btn ${activeDayFilter === 'all' ? 'is-active' : ''}"
-                aria-pressed="${activeDayFilter === 'all' ? 'true' : 'false'}"
-              >
-                Tất cả (${sortedGroups.length} ngày)
-              </button>
-              ${sortedGroups
-                .map((g) => {
-                  const dayKey = String(g.dayNumber);
-                  const isActive = activeDayFilter === dayKey;
-                  const shortDate = g.date ? ` · ${formatShortViDate(g.date)}` : '';
-                  return `
-                    <button
-                      type="button"
-                      data-planner-action="set-itinerary-day"
-                      data-day="${dayKey}"
-                      class="tp-tl-day-btn ${isActive ? 'is-active' : ''}"
-                      aria-pressed="${isActive ? 'true' : 'false'}"
-                    >
-                      Ngày ${g.dayNumber}${escapeHtml(shortDate)}
-                    </button>
-                  `;
-                })
-                .join('')}
+            <div class="tp-tl-day-strip-shell" id="tp-tl-day-shell">
+              <div class="tp-tl-day-nav" id="tp-tl-day-nav" role="group" aria-label="Lọc lịch trình theo ngày">
+                <button
+                  type="button"
+                  data-planner-action="set-itinerary-day"
+                  data-day="all"
+                  class="tp-tl-day-btn ${activeDayFilter === 'all' ? 'is-active' : ''}"
+                  aria-pressed="${activeDayFilter === 'all' ? 'true' : 'false'}"
+                >
+                  <span class="tp-tl-day-kicker">Tất cả</span>
+                  <span class="tp-tl-day-val">${sortedGroups.length} ngày</span>
+                </button>
+                ${sortedGroups
+                  .map((g) => {
+                    const dayKey = String(g.dayNumber);
+                    const isActive = activeDayFilter === dayKey;
+                    const bottomVal = g.date ? formatShortViDate(g.date) : `${g.items.length} hđ`;
+                    return `
+                      <button
+                        type="button"
+                        data-planner-action="set-itinerary-day"
+                        data-day="${dayKey}"
+                        class="tp-tl-day-btn ${isActive ? 'is-active' : ''}"
+                        aria-pressed="${isActive ? 'true' : 'false'}"
+                      >
+                        <span class="tp-tl-day-kicker">Ngày ${g.dayNumber}</span>
+                        <span class="tp-tl-day-val">${escapeHtml(bottomVal)}</span>
+                      </button>
+                    `;
+                  })
+                  .join('')}
+              </div>
             </div>
           `
           : ''
@@ -4076,6 +4792,7 @@ function syncHeaderTripCount() {
 
 function renderPlanner() {
   syncHeaderTripCount();
+  renderExpensesPage();
 
   const root = document.getElementById('trip-planner-root');
   if (!root) {
@@ -4154,7 +4871,11 @@ function renderPlanner() {
 
         <div class="tp-detail-col">
           <div class="tp-detail-sticky-head">
-            ${renderMobileBackBarHtml(isCurrentSavedOnSheet)}
+            ${renderMobileBackBarHtml(isCurrentSavedOnSheet, {
+              title: trip.title || 'Lập kế hoạch chuyến đi',
+              metaText: compactMetaParts.join(' · '),
+              costText: compactCostLabel,
+            })}
 
             <section class="tp-detail-header" aria-labelledby="tp-drawer-heading">
               <div class="tp-detail-info">
@@ -4196,27 +4917,7 @@ function renderPlanner() {
                 }
               </div>
             </section>
-          </div>
 
-          ${
-            showCalendarQuickStart
-              ? `
-                <section class="tp-empty-banner" aria-label="Gợi ý bắt đầu từ Lịch né đông">
-                  <div>
-                    <p class="tp-empty-banner-title">Chưa chọn ngày cho chuyến đi?</p>
-                    <p class="tp-empty-banner-sub">Bạn có thể nhập trực tiếp ngày đi ở khung Gemini bên dưới hoặc chọn khoảng ngày tránh cao điểm từ trang Lịch né đông.</p>
-                  </div>
-                  <button type="button" data-planner-action="go-calendar" class="tp-btn-secondary">
-                    Mở Lịch né đông →
-                  </button>
-                </section>
-              `
-              : ''
-          }
-
-          ${renderSetupFormHtml()}
-
-          <section class="tp-workspace" aria-label="Nội dung kế hoạch chuyến đi">
             <div class="tp-tabs-shell" id="tp-tabs-shell">
               <div class="tp-tabs-viewport">
                 <div class="tp-tabs-edge tp-tabs-edge-left">
@@ -4268,7 +4969,27 @@ function renderPlanner() {
                 <div class="tp-tabs-progress-thumb" id="tp-tabs-progress-thumb"></div>
               </div>
             </div>
+          </div>
 
+          ${
+            showCalendarQuickStart
+              ? `
+                <section class="tp-empty-banner" aria-label="Gợi ý bắt đầu từ Lịch né đông">
+                  <div>
+                    <p class="tp-empty-banner-title">Chưa chọn ngày cho chuyến đi?</p>
+                    <p class="tp-empty-banner-sub">Bạn có thể nhập trực tiếp ngày đi ở khung Gemini bên dưới hoặc chọn khoảng ngày tránh cao điểm từ trang Lịch né đông.</p>
+                  </div>
+                  <button type="button" data-planner-action="go-calendar" class="tp-btn-secondary">
+                    Mở Lịch né đông →
+                  </button>
+                </section>
+              `
+              : ''
+          }
+
+          ${renderSetupFormHtml()}
+
+          <section class="tp-workspace" aria-label="Nội dung kế hoạch chuyến đi">
             <div class="tp-tab-panel">
               ${tabContentHtml}
             </div>
@@ -4281,10 +5002,13 @@ function renderPlanner() {
   `;
 
   initTabStripScrollControls();
+  initDayNavScrollControls();
 }
 
 let savedTabsScrollLeft = 0;
 let shouldCenterActiveTab = false;
+let savedDayNavScrollLeft = 0;
+let shouldCenterActiveDay = false;
 
 function syncTabStripScrollState() {
   const shell = document.getElementById('tp-tabs-shell');
@@ -4332,6 +5056,41 @@ function initTabStripScrollControls() {
 
   strip.addEventListener('scroll', syncTabStripScrollState, { passive: true });
   requestAnimationFrame(syncTabStripScrollState);
+}
+
+function syncDayNavScrollState() {
+  const shell = document.getElementById('tp-tl-day-shell');
+  const nav = document.getElementById('tp-tl-day-nav');
+  if (!shell || !nav) return;
+
+  const maxScroll = Math.max(0, nav.scrollWidth - nav.clientWidth);
+  const hasOverflow = maxScroll > 4;
+  const scrollLeft = nav.scrollLeft;
+
+  savedDayNavScrollLeft = scrollLeft;
+
+  shell.classList.toggle('can-scroll-left', hasOverflow && scrollLeft > 4);
+  shell.classList.toggle('can-scroll-right', hasOverflow && scrollLeft < maxScroll - 4);
+}
+
+function initDayNavScrollControls() {
+  const nav = document.getElementById('tp-tl-day-nav');
+  if (!nav) return;
+
+  if (savedDayNavScrollLeft > 0) {
+    nav.scrollLeft = savedDayNavScrollLeft;
+  }
+
+  if (shouldCenterActiveDay) {
+    shouldCenterActiveDay = false;
+    const activeBtn = nav.querySelector('.tp-tl-day-btn.is-active');
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }
+
+  nav.addEventListener('scroll', syncDayNavScrollState, { passive: true });
+  requestAnimationFrame(syncDayNavScrollState);
 }
 
 // --- Page Lifecycle & Trip Selection Public API ---
@@ -4560,6 +5319,7 @@ function setupEventListeners() {
         break;
       }
       case 'dismiss-notice': {
+        clearNoticeTimer();
         plannerState.notice = null;
         renderPlanner();
         break;
@@ -4595,8 +5355,14 @@ function setupEventListeners() {
         });
         break;
       }
+      case 'toggle-sheet-bar': {
+        plannerState.sheet.isExpanded = !plannerState.sheet.isExpanded;
+        renderPlanner();
+        break;
+      }
       case 'open-sheet-setup': {
         plannerState.sheet.id = '';
+        plannerState.sheet.isExpanded = false;
         plannerState.sheet.needsCreationPrompt = true;
         plannerState.notice = null;
         renderPlanner();
@@ -4705,7 +5471,28 @@ function setupEventListeners() {
       }
       case 'set-itinerary-day': {
         plannerState.itineraryDayFilter = target.getAttribute('data-day') || 'all';
+        shouldCenterActiveDay = true;
         renderPlanner();
+        break;
+      }
+      case 'step-itinerary-day': {
+        const delta = Number.parseInt(target.getAttribute('data-step'), 10) || 0;
+        const uniqueDays = Array.from(
+          new Set(
+            (plannerState.trip.itinerary || []).map((item) => Number(item.dayNumber) || 1)
+          )
+        ).sort((a, b) => a - b);
+        const order = ['all', ...uniqueDays.map(String)];
+        const currentKey = order.includes(String(plannerState.itineraryDayFilter))
+          ? String(plannerState.itineraryDayFilter)
+          : 'all';
+        const curIdx = order.indexOf(currentKey);
+        const nextIdx = Math.min(order.length - 1, Math.max(0, curIdx + delta));
+        if (nextIdx !== curIdx) {
+          plannerState.itineraryDayFilter = order[nextIdx];
+          shouldCenterActiveDay = true;
+          renderPlanner();
+        }
         break;
       }
       case 'set-place-filter': {
@@ -4817,6 +5604,13 @@ function setupEventListeners() {
   root.addEventListener('change', (event) => {
     const el = event.target;
     const selectAction = el.getAttribute('data-planner-select');
+    if (selectAction === 'itinerary-day') {
+      plannerState.itineraryDayFilter = el.value || 'all';
+      shouldCenterActiveDay = true;
+      renderPlanner();
+      return;
+    }
+
     if (selectAction === 'switch-trip') {
       const val = el.value;
       if (val === '__NEW__') {
@@ -4825,6 +5619,8 @@ function setupEventListeners() {
         plannerState.isDirty = false;
         plannerState.showSetupForm = true;
         plannerState.editor = null;
+        plannerState.itineraryDayFilter = 'all';
+        savedDayNavScrollLeft = 0;
         plannerState.costFilter = 'all';
         plannerState.costHeadcount = null;
         persistWorkspaceCache();
@@ -4836,6 +5632,8 @@ function setupEventListeners() {
           plannerState.isDirty = false;
           plannerState.showSetupForm = plannerState.trip.itinerary.length === 0;
           plannerState.editor = null;
+          plannerState.itineraryDayFilter = 'all';
+          savedDayNavScrollLeft = 0;
           plannerState.costFilter = 'all';
           plannerState.costHeadcount = null;
           persistWorkspaceCache();
@@ -4867,13 +5665,22 @@ function setupEventListeners() {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !plannerState.isOpen) {
+    if (event.key !== 'Escape') {
+      return;
+    }
+    if (!plannerState.isOpen && !plannerState.expenses.isOpen) {
       return;
     }
     if (plannerState.confirmModal) {
       event.preventDefault();
       plannerState.confirmModal = null;
       renderPlanner();
+      return;
+    }
+    if (plannerState.expenses.isOpen && plannerState.expenses.modal) {
+      event.preventDefault();
+      plannerState.expenses.modal = null;
+      renderExpensesPage();
     }
   });
 
@@ -4893,6 +5700,1759 @@ function setupEventListeners() {
   window.addEventListener('popstate', syncMobileScreenFromHash);
   window.addEventListener('hashchange', syncMobileScreenFromHash);
   window.addEventListener('resize', syncTabStripScrollState, { passive: true });
+  window.addEventListener('resize', syncDayNavScrollState, { passive: true });
+
+  setupExpenseEventListeners();
+}
+
+// =========================================================================
+// TAB 3: CHI TIÊU THỰC TẾ & NGÂN SÁCH THEO CHUYẾN ĐI
+// =========================================================================
+
+function getSelectedExpenseTrip() {
+  const trips = plannerState.savedTrips || [];
+  if (trips.length === 0) {
+    return null;
+  }
+  const byId = trips.find((t) => t.tripId === plannerState.expenses.selectedTripId);
+  if (byId) {
+    return byId;
+  }
+  const activeMatch = trips.find((t) => t.tripId === plannerState.trip?.tripId);
+  const chosen = activeMatch || trips[0];
+  plannerState.expenses.selectedTripId = chosen.tripId;
+  return chosen;
+}
+
+function getPlannedCostTotalForTrip(trip) {
+  if (!trip || !Array.isArray(trip.costs) || trip.costs.length === 0) {
+    return 0;
+  }
+  const summary = computeCostSummary(trip.costs, inferTravelerCount(trip.travelers));
+  return summary.grandTotal || 0;
+}
+
+function getDefaultExpenseDateForTrip(trip) {
+  const today = getTodayIsoDate();
+  if (trip?.startDate) {
+    const end = trip.endDate || trip.startDate;
+    if (today >= trip.startDate && today <= end) {
+      return today;
+    }
+    return trip.startDate;
+  }
+  return today;
+}
+
+function getResolvedFxRate(currencyCode, trip = null) {
+  const meta = getCurrencyMeta(currencyCode);
+  if (meta.code === 'VND') {
+    return { rate: 1, source: 'fixed' };
+  }
+  const cached = plannerState.expenses.fxCache[meta.code];
+  if (cached && cached.rate > 0) {
+    return { rate: cached.rate, source: cached.source || 'live' };
+  }
+  if (trip && trip.budgetCurrency === meta.code && parseDecimalAmount(trip.budgetExchangeRate) > 0) {
+    return { rate: parseDecimalAmount(trip.budgetExchangeRate), source: 'saved' };
+  }
+  return { rate: meta.fallbackRate, source: 'fallback' };
+}
+
+async function fetchLiveExchangeRate(currencyCode, options = {}) {
+  const meta = getCurrencyMeta(currencyCode);
+  if (meta.code === 'VND') {
+    return { rate: 1, source: 'fixed' };
+  }
+  const { force = false } = options;
+  const cached = plannerState.expenses.fxCache[meta.code];
+  if (!force && cached && cached.source === 'live') {
+    return cached;
+  }
+
+  try {
+    const resp = await fetch(`/api/exchange-rate?from=${encodeURIComponent(meta.code)}&to=VND`);
+    if (resp.ok) {
+      const data = await resp.json();
+      const rate = parseDecimalAmount(data?.rate);
+      if (rate > 0) {
+        const entry = {
+          rate,
+          source: data.source || 'live',
+          updatedAt: data.updatedAt || new Date().toISOString(),
+        };
+        plannerState.expenses.fxCache[meta.code] = entry;
+        return entry;
+      }
+    }
+  } catch (err) {
+    console.warn('Exchange rate fetch error:', err);
+  }
+  return { rate: meta.fallbackRate, source: 'fallback' };
+}
+
+function syncModalRateFromLiveApi(currencyCode, force = false) {
+  const code = getCurrencyMeta(currencyCode).code;
+  if (code === 'VND') return;
+
+  if (plannerState.expenses.modal && plannerState.expenses.modal.currency === code) {
+    plannerState.expenses.modal.rateLoading = true;
+    const statusEl = document.getElementById('exp-fx-status-text');
+    if (statusEl) statusEl.textContent = `Đang lấy tỷ giá ${code}/VNĐ...`;
+  }
+
+  fetchLiveExchangeRate(code, { force }).then((res) => {
+    const modal = plannerState.expenses.modal;
+    if (modal && modal.currency === code) {
+      modal.rateLoading = false;
+      modal.rateSource = res.source;
+      // Only overwrite if user hasn't manually edited or if explicitly refreshing
+      if (force || !modal.userEditedRate) {
+        modal.exchangeRate = String(res.rate);
+        const rateInput = document.getElementById('exp-fx-rate-input');
+        if (rateInput && document.activeElement !== rateInput) {
+          rateInput.value = modal.exchangeRate;
+        }
+      }
+      const statusEl = document.getElementById('exp-fx-status-text');
+      if (statusEl) {
+        statusEl.textContent =
+          res.source === 'live'
+            ? `Tỷ giá tự động trực tuyến (${code} → VNĐ)`
+            : `Tỷ giá tham khảo (${code} → VNĐ)`;
+      }
+      updateExpenseModalLivePreview();
+    }
+
+    if (plannerState.expenses.showBudgetEditor && plannerState.expenses.budgetDraft.currency === code) {
+      if (force || !plannerState.expenses.budgetDraft.exchangeRate) {
+        plannerState.expenses.budgetDraft.exchangeRate = String(res.rate);
+        const budgetRateEl = document.getElementById('exp-budget-rate-input');
+        if (budgetRateEl && document.activeElement !== budgetRateEl) {
+          budgetRateEl.value = String(res.rate);
+        }
+      }
+    }
+  });
+}
+
+function updateExpenseModalLivePreview() {
+  const modal = plannerState.expenses.modal;
+  if (!modal) return;
+  const vnd = computeConvertedVnd(modal.amountOriginal, modal.currency, modal.exchangeRate);
+  const previewEl = document.getElementById('exp-converted-vnd');
+  if (previewEl) {
+    previewEl.textContent = `${VND_FORMATTER.format(vnd)} đ`;
+  }
+}
+
+function openBudgetEditorForSelectedTrip() {
+  const trip = getSelectedExpenseTrip();
+  if (!trip) return;
+  const currency = trip.budgetCurrency || getDefaultCurrencyForDestination(trip.destinationId, trip.destinationName);
+  const resolved = getResolvedFxRate(currency, trip);
+  plannerState.expenses.activeTab = 'budget';
+  plannerState.expenses.showBudgetEditor = true;
+  plannerState.expenses.budgetDraft = {
+    budgetVnd: trip.budgetVnd > 0 ? String(trip.budgetVnd) : '',
+    currency,
+    exchangeRate: currency === 'VND' ? '1' : String(trip.budgetExchangeRate > 0 ? trip.budgetExchangeRate : resolved.rate),
+    notes: trip.budgetNotes || '',
+  };
+  renderExpensesPage();
+  if (currency !== 'VND') {
+    syncModalRateFromLiveApi(currency, false);
+  }
+}
+
+function openExpenseModal(mode = 'add', expenseId = '') {
+  const trip = getSelectedExpenseTrip();
+  if (!trip) return;
+
+  if (mode === 'edit' && expenseId) {
+    const existing = (trip.actualExpenses || []).find((item) => item.id === expenseId);
+    if (!existing) return;
+    const code = getCurrencyMeta(existing.currency).code;
+    plannerState.expenses.modal = {
+      mode: 'edit',
+      expenseId: existing.id,
+      date: existing.expenseDate || getDefaultExpenseDateForTrip(trip),
+      category: normalizeExpenseCategory(existing.category),
+      title: existing.title || '',
+      currency: code,
+      amountOriginal: existing.amountOriginal > 0 ? String(existing.amountOriginal) : '',
+      exchangeRate: code === 'VND' ? '1' : String(existing.exchangeRate || getCurrencyMeta(code).fallbackRate),
+      rateSource: 'saved',
+      rateLoading: false,
+      userEditedRate: true,
+      paymentMethod: existing.paymentMethod || '',
+      notes: existing.notes || '',
+      error: '',
+    };
+    renderExpensesPage();
+    return;
+  }
+
+  const defaultCurrency =
+    trip.budgetCurrency || getDefaultCurrencyForDestination(trip.destinationId, trip.destinationName);
+  const resolved = getResolvedFxRate(defaultCurrency, trip);
+  const defaultPayment = defaultCurrency === 'VND' ? 'Tiền mặt (VNĐ)' : '';
+
+  plannerState.expenses.modal = {
+    mode: 'add',
+    expenseId: '',
+    date: getDefaultExpenseDateForTrip(trip),
+    category: EXPENSE_CATEGORIES[0],
+    title: '',
+    currency: defaultCurrency,
+    amountOriginal: '',
+    exchangeRate: defaultCurrency === 'VND' ? '1' : String(resolved.rate),
+    rateSource: resolved.source,
+    rateLoading: false,
+    userEditedRate: false,
+    paymentMethod: defaultPayment,
+    notes: '',
+    error: '',
+  };
+  renderExpensesPage();
+
+  if (defaultCurrency !== 'VND') {
+    syncModalRateFromLiveApi(defaultCurrency, false);
+  }
+}
+
+function promptSaveBudgetToSheet() {
+  const trip = getSelectedExpenseTrip();
+  if (!trip) return;
+
+  if (!plannerState.user || !plannerState.sheet.id) {
+    setNotice('error', 'Vui lòng đăng nhập Google và liên kết file Google Sheet trước khi lưu ngân sách.');
+    return;
+  }
+
+  const draft = plannerState.expenses.budgetDraft;
+  const budgetVnd = parseVndAmount(draft.budgetVnd);
+  if (budgetVnd <= 0) {
+    setNotice('error', 'Vui lòng nhập số tiền ngân sách hợp lệ lớn hơn 0đ.');
+    return;
+  }
+
+  const currency = getCurrencyMeta(draft.currency).code;
+  const rate = currency === 'VND' ? 1 : parseDecimalAmount(draft.exchangeRate) || getCurrencyMeta(currency).fallbackRate;
+  const notes = String(draft.notes || '').trim();
+
+  const updatedTrip = cloneTrip(trip);
+  updatedTrip.budgetVnd = budgetVnd;
+  updatedTrip.budgetCurrency = currency;
+  updatedTrip.budgetExchangeRate = rate;
+  updatedTrip.budgetNotes = notes;
+
+  const sheetTitle = plannerState.sheet.title || DEFAULT_SHEET_TITLE;
+  const details = [
+    `Chuyến đi: ${trip.title}`,
+    `Ngân sách mới: ${formatVnd(budgetVnd)}`,
+    currency !== 'VND' ? `Tiền tệ mặc định: ${currency} (tỷ giá ${VND_FORMATTER.format(rate)} đ)` : 'Tiền tệ mặc định: VNĐ',
+    'Ghi vào tab TripBudgets trong file Google Sheet đang liên kết.',
+  ];
+
+  plannerState.confirmModal = {
+    title: 'Xác nhận lưu ngân sách vào Google Sheets?',
+    description: `Ứng dụng sẽ cập nhật ngân sách chuyến đi vào file "${sheetTitle}".`,
+    details,
+    confirmLabel: 'Lưu ngân sách',
+    onConfirm: async () => {
+      plannerState.confirmModal = null;
+      await saveTripExpensesToSheetConfirmed(
+        updatedTrip,
+        `Đã lưu ngân sách ${formatVnd(budgetVnd)} cho "${trip.title}" lên Google Sheets.`
+      );
+    },
+  };
+  renderPlanner();
+}
+
+function promptSaveExpenseToSheet() {
+  const trip = getSelectedExpenseTrip();
+  const modal = plannerState.expenses.modal;
+  if (!trip || !modal) return;
+
+  if (!plannerState.user || !plannerState.sheet.id) {
+    modal.error = 'Vui lòng đăng nhập Google và liên kết Google Sheet trước khi lưu khoản chi.';
+    renderExpensesPage();
+    return;
+  }
+
+  const date = String(modal.date || '').trim();
+  const category = normalizeExpenseCategory(modal.category);
+  const title = String(modal.title || '').trim();
+  const currency = getCurrencyMeta(modal.currency).code;
+  const amountOriginal = parseDecimalAmount(modal.amountOriginal);
+  const exchangeRate =
+    currency === 'VND' ? 1 : parseDecimalAmount(modal.exchangeRate) || getCurrencyMeta(currency).fallbackRate;
+  const paymentMethod = String(modal.paymentMethod || '').trim();
+  const notes = String(modal.notes || '').trim();
+
+  if (!date) {
+    modal.error = 'Vui lòng chọn Ngày chi.';
+    renderExpensesPage();
+    return;
+  }
+  if (!title) {
+    modal.error = 'Vui lòng nhập Khoản chi / Tên quán.';
+    renderExpensesPage();
+    return;
+  }
+  if (amountOriginal <= 0) {
+    modal.error = 'Vui lòng nhập Số tiền lớn hơn 0.';
+    renderExpensesPage();
+    return;
+  }
+  if (!paymentMethod) {
+    modal.error = 'Vui lòng chọn Hình thức thanh toán.';
+    renderExpensesPage();
+    return;
+  }
+
+  modal.error = '';
+  const amountVnd = computeConvertedVnd(amountOriginal, currency, exchangeRate);
+  const isEdit = modal.mode === 'edit' && Boolean(modal.expenseId);
+
+  const nextExpense = {
+    id: isEdit ? modal.expenseId : createId('exp'),
+    expenseDate: date,
+    category,
+    title,
+    currency,
+    amountOriginal,
+    exchangeRate,
+    amountVnd,
+    paymentMethod,
+    notes,
+    createdAt: isEdit
+      ? (trip.actualExpenses || []).find((e) => e.id === modal.expenseId)?.createdAt || new Date().toISOString()
+      : new Date().toISOString(),
+  };
+
+  const updatedTrip = cloneTrip(trip);
+  if (isEdit) {
+    updatedTrip.actualExpenses = updatedTrip.actualExpenses.map((item) =>
+      item.id === nextExpense.id ? nextExpense : item
+    );
+  } else {
+    updatedTrip.actualExpenses = [nextExpense, ...(updatedTrip.actualExpenses || [])];
+  }
+  updatedTrip.actualExpenses.sort((a, b) => {
+    const dateCmp = String(b.expenseDate || '').localeCompare(String(a.expenseDate || ''));
+    if (dateCmp !== 0) return dateCmp;
+    return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+  });
+
+  const sheetTitle = plannerState.sheet.title || DEFAULT_SHEET_TITLE;
+  const amountSummary =
+    currency === 'VND'
+      ? formatVnd(amountVnd)
+      : `${formatOriginalAmount(amountOriginal, currency)} ≈ ${formatVnd(amountVnd)} (tỷ giá ${VND_FORMATTER.format(exchangeRate)} đ)`;
+
+  plannerState.confirmModal = {
+    title: isEdit ? 'Xác nhận cập nhật khoản chi trên Google Sheets?' : 'Xác nhận lưu khoản chi vào Google Sheets?',
+    description: `Ứng dụng sẽ ghi khoản chi này vào tab ActualExpenses trong file "${sheetTitle}".`,
+    details: [
+      `Chuyến đi: ${trip.title}`,
+      `Khoản chi: ${title} (${category})`,
+      `Ngày chi: ${formatViDate(date)} · ${paymentMethod}`,
+      `Số tiền: ${amountSummary}`,
+    ],
+    confirmLabel: isEdit ? 'Cập nhật Google Sheets' : 'Lưu vào Google Sheets',
+    onConfirm: async () => {
+      plannerState.confirmModal = null;
+      await saveTripExpensesToSheetConfirmed(
+        updatedTrip,
+        isEdit
+          ? `Đã cập nhật "${title}" (${formatVnd(amountVnd)}) trên Google Sheets.`
+          : `Đã ghi nhận "${title}" (${formatVnd(amountVnd)}) vào Google Sheets.`
+      );
+    },
+  };
+  renderPlanner();
+}
+
+function promptDeleteExpenseFromSheet(expenseId) {
+  const trip = getSelectedExpenseTrip();
+  if (!trip || !expenseId) return;
+  const target = (trip.actualExpenses || []).find((item) => item.id === expenseId);
+  if (!target) return;
+
+  if (!plannerState.user || !plannerState.sheet.id) {
+    setNotice('error', 'Vui lòng đăng nhập Google và liên kết Google Sheet trước khi xóa khoản chi.');
+    return;
+  }
+
+  const updatedTrip = cloneTrip(trip);
+  updatedTrip.actualExpenses = updatedTrip.actualExpenses.filter((item) => item.id !== expenseId);
+
+  plannerState.confirmModal = {
+    title: 'Xóa khoản chi này khỏi Google Sheets?',
+    description: `Khoản chi "${target.title}" sẽ bị xóa khỏi tab ActualExpenses trong file "${plannerState.sheet.title || DEFAULT_SHEET_TITLE}".`,
+    details: [
+      `Chuyến đi: ${trip.title}`,
+      `Số tiền: ${formatVnd(target.amountVnd)}${
+        target.currency !== 'VND' ? ` (${formatOriginalAmount(target.amountOriginal, target.currency)})` : ''
+      }`,
+      `Ngày chi: ${formatViDate(target.expenseDate)}`,
+    ],
+    confirmLabel: 'Xóa khoản chi',
+    danger: true,
+    onConfirm: async () => {
+      plannerState.confirmModal = null;
+      await saveTripExpensesToSheetConfirmed(
+        updatedTrip,
+        `Đã xóa khoản chi "${target.title}" khỏi Google Sheets.`
+      );
+    },
+  };
+  renderPlanner();
+}
+
+function renderBudgetEditorHtml(trip, plannedCostTotal) {
+  if (!plannerState.expenses.showBudgetEditor) {
+    return '';
+  }
+  const draft = plannerState.expenses.budgetDraft;
+  const currencyMeta = getCurrencyMeta(draft.currency);
+  const isForeign = currencyMeta.code !== 'VND';
+
+  return `
+    <section class="exp-budget-editor" aria-label="Thiết lập ngân sách chuyến đi">
+      <div class="exp-budget-editor-head">
+        <h3 class="exp-budget-editor-title">Thiết lập ngân sách cho "${escapeHtml(trip.title)}"</h3>
+        <button type="button" data-expense-action="close-budget-editor" class="tp-text-btn">Đóng</button>
+      </div>
+
+      <div class="exp-budget-grid">
+        <div class="exp-field">
+          <label class="exp-field-label" for="exp-budget-vnd-input">
+            <span>Ngân sách tổng (VNĐ)</span>
+            ${
+              plannedCostTotal > 0
+                ? `<button type="button" data-expense-action="use-planned-budget" class="tp-text-btn" style="font-size:0.71rem;">Dùng dự kiến (${formatVnd(plannedCostTotal)})</button>`
+                : ''
+            }
+          </label>
+          <input
+            id="exp-budget-vnd-input"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            step="100000"
+            value="${escapeHtml(draft.budgetVnd)}"
+            data-expense-budget-field="budgetVnd"
+            placeholder="VD: 30000000"
+            class="exp-input exp-input-req"
+          />
+        </div>
+
+        <div class="exp-field">
+          <label class="exp-field-label" for="exp-budget-currency-select">
+            <span>Tiền tệ chi tiêu mặc định</span>
+          </label>
+          <select
+            id="exp-budget-currency-select"
+            data-expense-budget-field="currency"
+            class="exp-select"
+          >
+            ${CURRENCY_CODES.map(
+              (code) =>
+                `<option value="${code}" ${code === currencyMeta.code ? 'selected' : ''}>${escapeHtml(
+                  CURRENCIES[code].label
+                )}</option>`
+            ).join('')}
+          </select>
+        </div>
+
+        <div class="exp-field">
+          <label class="exp-field-label" for="exp-budget-rate-input">
+            <span>${isForeign ? `Tỷ giá ${currencyMeta.code}/VNĐ mặc định` : 'Ghi chú ngân sách'}</span>
+          </label>
+          ${
+            isForeign
+              ? `<div class="exp-fx-rate-wrap">
+                  <input
+                    id="exp-budget-rate-input"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    step="any"
+                    value="${escapeHtml(draft.exchangeRate)}"
+                    data-expense-budget-field="exchangeRate"
+                    class="exp-fx-rate-input"
+                  />
+                  <span class="exp-fx-rate-suffix">đ</span>
+                </div>`
+              : `<input
+                  id="exp-budget-notes-input"
+                  type="text"
+                  value="${escapeHtml(draft.notes)}"
+                  data-expense-budget-field="notes"
+                  placeholder="VD: Chưa tính vé máy bay..."
+                  class="exp-input"
+                />`
+          }
+        </div>
+      </div>
+
+      ${
+        isForeign
+          ? `<div class="exp-field">
+              <label class="exp-field-label" for="exp-budget-notes-input">Ghi chú ngân sách (Tùy chọn)</label>
+              <input
+                id="exp-budget-notes-input"
+                type="text"
+                value="${escapeHtml(draft.notes)}"
+                data-expense-budget-field="notes"
+                placeholder="VD: Ngân sách chung 2 người, đã trừ vé máy bay..."
+                class="exp-input"
+              />
+            </div>`
+          : ''
+      }
+
+      <div style="display:flex;justify-content:flex-end;gap:0.55rem;flex-wrap:wrap;">
+        <button type="button" data-expense-action="close-budget-editor" class="tp-btn-secondary">Hủy</button>
+        <button
+          type="button"
+          data-expense-action="save-budget"
+          class="exp-primary-cta"
+          ${plannerState.sheet.isBusy ? 'disabled' : ''}
+        >
+          Lưu ngân sách vào Google Sheets
+        </button>
+      </div>
+    </section>
+  `;
+}
+
+function renderExpenseModalHtml(trip) {
+  const modal = plannerState.expenses.modal;
+  if (!modal || !trip) {
+    return '';
+  }
+
+  const currencyMeta = getCurrencyMeta(modal.currency);
+  const isForeign = currencyMeta.code !== 'VND';
+  const convertedVnd = computeConvertedVnd(modal.amountOriginal, modal.currency, modal.exchangeRate);
+  const isEdit = modal.mode === 'edit';
+
+  const fxStatusText = modal.rateLoading
+    ? `Đang cập nhật tỷ giá ${currencyMeta.code}/VNĐ...`
+    : modal.rateSource === 'live'
+    ? `Tỷ giá trực tuyến`
+    : modal.rateSource === 'saved'
+    ? `Tỷ giá đã lưu`
+    : `Tỷ giá tham khảo`;
+
+  return `
+    <div class="exp-modal-backdrop" data-exp-backdrop="true" data-expense-action="close-expense-modal" role="presentation">
+      <div class="exp-modal" role="dialog" aria-modal="true" aria-labelledby="exp-modal-heading">
+        <div class="exp-modal-head">
+          <div class="exp-modal-title-wrap">
+            <div class="exp-modal-icon" aria-hidden="true">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <h3 id="exp-modal-heading" class="exp-modal-title">${
+                isEdit ? 'Chỉnh sửa khoản chi' : 'Ghi nhận chi tiêu'
+              }</h3>
+              <p class="exp-modal-sub truncate">${escapeHtml(trip.title)} · ${escapeHtml(trip.destinationName)}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            data-expense-action="close-expense-modal"
+            class="exp-modal-close"
+            aria-label="Đóng hộp ghi nhận chi tiêu"
+          >×</button>
+        </div>
+
+        <div class="exp-modal-body">
+          ${
+            modal.error
+              ? `
+                <div class="tp-notice tp-notice-error" role="alert">
+                  <span>${escapeHtml(modal.error)}</span>
+                  <button type="button" data-expense-action="dismiss-modal-error" class="tp-text-btn" aria-label="Đóng thông báo lỗi">Đóng</button>
+                </div>
+              `
+              : ''
+          }
+
+          <div class="exp-amount-panel">
+            <div class="exp-field-label">
+              <span style="display:inline-flex;align-items:center;gap:0.42rem;">
+                <span>Số tiền <span class="exp-req-mark" aria-hidden="true">*</span></span>
+                <select
+                  data-expense-field="currency"
+                  aria-label="Chọn loại tiền tệ"
+                  class="exp-currency-inline-select"
+                >
+                  ${CURRENCY_CODES.map(
+                    (code) => `<option value="${code}" ${code === currencyMeta.code ? 'selected' : ''}>${code} (${CURRENCIES[code].symbol})</option>`
+                  ).join('')}
+                </select>
+              </span>
+              <span class="exp-field-hint">Chọn nhanh</span>
+            </div>
+
+            <div class="exp-amount-group">
+              <span class="exp-amount-prefix">${escapeHtml(currencyMeta.symbol)}</span>
+              <input
+                id="exp-amount-input"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="any"
+                value="${escapeHtml(modal.amountOriginal)}"
+                data-expense-field="amountOriginal"
+                placeholder="0"
+                class="exp-amount-input"
+              />
+            </div>
+
+            <div class="exp-quick-row">
+              ${currencyMeta.quickChips
+                .map(
+                  (chip) =>
+                    `<button type="button" data-expense-action="quick-add-amount" data-add="${chip.add}" class="exp-quick-btn">${escapeHtml(
+                      chip.label
+                    )}</button>`
+                )
+                .join('')}
+              <button type="button" data-expense-action="clear-amount" class="exp-quick-btn is-clear">Xóa</button>
+            </div>
+
+            ${
+              isForeign
+                ? `
+                  <div class="exp-fx-box">
+                    <div class="exp-fx-grid">
+                      <div class="exp-field">
+                        <label class="exp-field-label" for="exp-fx-rate-input">
+                          <span>Tỷ giá ${escapeHtml(currencyMeta.code)}/VNĐ</span>
+                          <button type="button" data-expense-action="refresh-fx-rate" class="tp-text-btn" style="font-size:0.68rem;">
+                            Cập nhật
+                          </button>
+                        </label>
+                        <div class="exp-fx-rate-wrap">
+                          <input
+                            id="exp-fx-rate-input"
+                            type="number"
+                            inputmode="decimal"
+                            min="0"
+                            step="any"
+                            value="${escapeHtml(modal.exchangeRate)}"
+                            data-expense-field="exchangeRate"
+                            class="exp-fx-rate-input"
+                          />
+                          <span class="exp-fx-rate-suffix">đ</span>
+                        </div>
+                      </div>
+
+                      <div class="exp-field">
+                        <span class="exp-field-label">
+                          <span>Quy đổi tiền Việt</span>
+                          <span id="exp-fx-status-text" class="exp-field-hint">${escapeHtml(fxStatusText)}</span>
+                        </span>
+                        <div class="exp-fx-result">
+                          <span class="exp-fx-result-label">≈</span>
+                          <span id="exp-converted-vnd" class="exp-fx-result-val">${VND_FORMATTER.format(convertedVnd)} đ</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                `
+                : ''
+            }
+          </div>
+
+          <div class="exp-field">
+            <label class="exp-field-label" for="exp-title-input">
+              <span>Khoản chi / Nội dung <span class="exp-req-mark" aria-hidden="true">*</span></span>
+            </label>
+            <input
+              id="exp-title-input"
+              type="text"
+              value="${escapeHtml(modal.title)}"
+              data-expense-field="title"
+              placeholder="Nhập tên khoản chi"
+              class="exp-input"
+            />
+          </div>
+
+          <div class="exp-form-row-2">
+            <div class="exp-field">
+              <label class="exp-field-label" for="exp-date-input">
+                <span>Ngày chi <span class="exp-req-mark" aria-hidden="true">*</span></span>
+              </label>
+              <input
+                id="exp-date-input"
+                type="date"
+                value="${escapeHtml(modal.date)}"
+                data-expense-field="date"
+                class="exp-input"
+              />
+            </div>
+
+            <div class="exp-field">
+              <label class="exp-field-label" for="exp-category-select">
+                <span>Danh mục <span class="exp-req-mark" aria-hidden="true">*</span></span>
+              </label>
+              <select
+                id="exp-category-select"
+                data-expense-field="category"
+                class="exp-select"
+              >
+                ${EXPENSE_CATEGORIES.map(
+                  (cat) => `<option value="${escapeHtml(cat)}" ${cat === modal.category ? 'selected' : ''}>${escapeHtml(cat)}</option>`
+                ).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="exp-form-row-2">
+            <div class="exp-field">
+              <label class="exp-field-label" for="exp-payment-select">
+                <span>Thanh toán <span class="exp-req-mark" aria-hidden="true">*</span></span>
+              </label>
+              <select
+                id="exp-payment-select"
+                data-expense-field="paymentMethod"
+                class="exp-select"
+              >
+                <option value="" ${!modal.paymentMethod ? 'selected' : ''}>Chọn hình thức</option>
+                ${PAYMENT_METHODS.map(
+                  (method) =>
+                    `<option value="${escapeHtml(method)}" ${method === modal.paymentMethod ? 'selected' : ''}>${escapeHtml(
+                      method
+                    )}</option>`
+                ).join('')}
+              </select>
+            </div>
+
+            <div class="exp-field">
+              <label class="exp-field-label" for="exp-notes-input">
+                <span>Ghi chú</span>
+                <span class="exp-field-hint">Tùy chọn</span>
+              </label>
+              <input
+                id="exp-notes-input"
+                type="text"
+                value="${escapeHtml(modal.notes)}"
+                data-expense-field="notes"
+                placeholder="Thêm ghi chú nếu cần"
+                class="exp-input"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="exp-modal-foot">
+          <button
+            type="button"
+            data-expense-action="close-expense-modal"
+            class="tp-btn-secondary exp-modal-cancel"
+          >Hủy</button>
+          <button
+            type="button"
+            data-expense-action="submit-expense"
+            class="exp-modal-submit"
+            ${plannerState.sheet.isBusy ? 'disabled' : ''}
+          >
+            <span>${isEdit ? 'Cập nhật khoản chi' : 'Lưu vào Google Sheets'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderExpensesPage() {
+  const root = document.getElementById('expense-tracker-root');
+  if (!root) {
+    return;
+  }
+
+  if (!plannerState.expenses.isOpen) {
+    root.innerHTML = '';
+    return;
+  }
+
+  const savedTrips = plannerState.savedTrips || [];
+  const selectedTrip = getSelectedExpenseTrip();
+
+  const noticeHtml = plannerState.notice
+    ? `
+      <div id="tp-notice-banner" class="tp-notice tp-notice-${plannerState.notice.type}" role="status" aria-live="polite">
+        <span>${escapeHtml(plannerState.notice.message)}</span>
+        <button type="button" data-planner-action="dismiss-notice" class="tp-text-btn" aria-label="Đóng thông báo">Đóng</button>
+      </div>
+    `
+    : '';
+
+  if (!selectedTrip) {
+    root.innerHTML = `
+      <div class="exp-shell">
+        ${renderSheetBarHtml({ hideSaveTripBtn: true })}
+        ${noticeHtml}
+        <section class="exp-empty-state">
+          <p class="exp-empty-title">Chưa có chuyến đi nào được lưu trên Google Sheets</p>
+          <p class="exp-empty-sub">
+            Hãy đăng nhập Google và liên kết file Sheet ở trên (hoặc tạo và lưu ít nhất 1 chuyến đi trong tab Kế hoạch) để bắt đầu theo dõi ngân sách và chi tiêu thực tế.
+          </p>
+          <button type="button" data-expense-action="go-plans" class="exp-primary-cta">
+            Mở tab Kế hoạch →
+          </button>
+        </section>
+        ${renderConfirmModalHtml()}
+      </div>
+    `;
+    return;
+  }
+
+  const expenses = selectedTrip.actualExpenses || [];
+  const plannedCostTotal = getPlannedCostTotalForTrip(selectedTrip);
+  const effectiveBudget = selectedTrip.budgetVnd > 0 ? selectedTrip.budgetVnd : 0;
+  const totalSpentVnd = expenses.reduce((sum, item) => sum + (parseVndAmount(item.amountVnd) || 0), 0);
+  const remainingVnd = effectiveBudget > 0 ? effectiveBudget - totalSpentVnd : 0;
+  const isOverBudget = effectiveBudget > 0 && remainingVnd < 0;
+  const usedPct = effectiveBudget > 0 ? Math.round((totalSpentVnd / effectiveBudget) * 100) : 0;
+  const remainingPct = effectiveBudget > 0 && !isOverBudget ? Math.max(0, 100 - usedPct) : 0;
+  const overPct = effectiveBudget > 0 && isOverBudget ? Math.max(0, usedPct - 100) : 0;
+  const barWidthPct = Math.min(100, Math.max(0, usedPct));
+
+  const tripCurrency =
+    selectedTrip.budgetCurrency || getDefaultCurrencyForDestination(selectedTrip.destinationId, selectedTrip.destinationName);
+  const tripCurrencyMeta = getCurrencyMeta(tripCurrency);
+  const resolvedFx = getResolvedFxRate(tripCurrency, selectedTrip);
+  const isForeignTrip = tripCurrencyMeta.code !== 'VND';
+  const sumItemsInTripCurrency = (list) => {
+    if (!isForeignTrip || resolvedFx.rate <= 0) return 0;
+    const raw = list.reduce((sum, item) => {
+      if (item.currency === tripCurrencyMeta.code) {
+        return sum + parseDecimalAmount(item.amountOriginal);
+      }
+      return sum + parseVndAmount(item.amountVnd) / resolvedFx.rate;
+    }, 0);
+    return Math.round(raw * 100) / 100;
+  };
+  const vndToTripLocal = (vnd) => {
+    if (!isForeignTrip || resolvedFx.rate <= 0) return 0;
+    const raw = vnd / resolvedFx.rate;
+    return raw >= 100 ? Math.round(raw) : Math.round(raw * 10) / 10;
+  };
+  const totalSpentLocal = sumItemsInTripCurrency(expenses);
+  const effectiveBudgetLocal = effectiveBudget > 0 ? vndToTripLocal(effectiveBudget) : 0;
+  const remainingLocal = effectiveBudget > 0 ? vndToTripLocal(Math.abs(remainingVnd)) : 0;
+
+  const daysCount = selectedTrip.startDate
+    ? countDays(selectedTrip.startDate, selectedTrip.endDate || selectedTrip.startDate)
+    : 0;
+  const tripMetaParts = [
+    selectedTrip.destinationName,
+    selectedTrip.startDate
+      ? `${formatShortViDate(selectedTrip.startDate)}${
+          selectedTrip.endDate && selectedTrip.endDate !== selectedTrip.startDate
+            ? ` – ${formatShortViDate(selectedTrip.endDate)}`
+            : ''
+        }${daysCount > 0 ? ` (${daysCount} ngày)` : ''}`
+      : '',
+    isForeignTrip ? `Tiền tệ: ${tripCurrencyMeta.code} (${tripCurrencyMeta.symbol})` : 'Tiền tệ: VNĐ',
+  ].filter(Boolean);
+
+  // Category totals
+  const catTotals = new Map();
+  EXPENSE_CATEGORIES.forEach((cat) => {
+    catTotals.set(cat, { category: cat, total: 0, count: 0, color: EXPENSE_CATEGORY_COLORS[cat] || '#6b7280' });
+  });
+  expenses.forEach((item) => {
+    const cat = normalizeExpenseCategory(item.category);
+    const bucket = catTotals.get(cat);
+    if (bucket) {
+      bucket.total += parseVndAmount(item.amountVnd);
+      bucket.count += 1;
+    }
+  });
+  const activeCategories = Array.from(catTotals.values())
+    .filter((b) => b.total > 0)
+    .sort((a, b) => b.total - a.total);
+
+  // Filtered expense list grouped by date
+  const activeFilter = plannerState.expenses.categoryFilter || 'all';
+  const filteredExpenses =
+    activeFilter === 'all'
+      ? expenses
+      : expenses.filter((item) => normalizeExpenseCategory(item.category) === activeFilter);
+
+  const groupedByDate = new Map();
+  filteredExpenses.forEach((item) => {
+    const key = item.expenseDate || 'Chưa rõ ngày';
+    if (!groupedByDate.has(key)) {
+      groupedByDate.set(key, []);
+    }
+    groupedByDate.get(key).push(item);
+  });
+
+  const groupedHtml =
+    filteredExpenses.length === 0
+      ? `
+        <div class="exp-empty-state">
+          <p class="exp-empty-title">${
+            expenses.length === 0 ? 'Chưa có khoản chi thực tế nào' : 'Không có khoản chi trong danh mục này'
+          }</p>
+          <p class="exp-empty-sub">${
+            expenses.length === 0
+              ? 'Nhấn "Ghi nhận chi tiêu" để nhập khoản ăn uống, di chuyển, mua sắm… và đồng bộ ngay về file Google Sheet của chuyến đi.'
+              : 'Hãy chọn "Tất cả" để xem toàn bộ lịch sử chi tiêu của chuyến đi.'
+          }</p>
+          ${
+            expenses.length === 0
+              ? `<button type="button" data-expense-action="open-add-expense" class="exp-primary-cta">+ Ghi nhận chi tiêu đầu tiên</button>`
+              : ''
+          }
+        </div>
+      `
+      : Array.from(groupedByDate.entries())
+          .map(([dateKey, items]) => {
+            const dayTotal = items.reduce((s, i) => s + parseVndAmount(i.amountVnd), 0);
+            const dayTotalLocal = sumItemsInTripCurrency(items);
+            const dateLabel = ISO_DATE_PATTERN.test(dateKey) ? formatViDate(dateKey) : dateKey;
+            return `
+              <div class="exp-day-group">
+                <div class="exp-day-header">
+                  <span>${escapeHtml(dateLabel)} (${items.length} khoản)</span>
+                  <span class="exp-day-total">
+                    ${
+                      isForeignTrip && dayTotalLocal > 0
+                        ? `<strong>${escapeHtml(formatOriginalAmount(dayTotalLocal, tripCurrencyMeta.code))}</strong> <span class="exp-day-total-sub">≈ ${formatVnd(dayTotal)}</span>`
+                        : `<strong>${formatVnd(dayTotal)}</strong>`
+                    }
+                  </span>
+                </div>
+                <div class="exp-item-list">
+                  ${items
+                    .map((item) => {
+                      const showOrig = item.currency && item.currency !== 'VND';
+                      return `
+                        <article class="exp-item-card">
+                          <div class="exp-item-left">
+                            <div class="exp-item-title-row">
+                              <span class="exp-item-title">${escapeHtml(item.title)}</span>
+                              <span class="exp-item-cat-tag">${escapeHtml(item.category)}</span>
+                            </div>
+                            <div class="exp-item-meta">
+                              <span>${escapeHtml(item.paymentMethod || 'Chưa rõ hình thức')}</span>
+                              ${
+                                showOrig
+                                  ? `<span>· Tỷ giá ${VND_FORMATTER.format(item.exchangeRate || 0)} đ</span>`
+                                  : ''
+                              }
+                            </div>
+                            ${item.notes ? `<p class="exp-item-note">${escapeHtml(item.notes)}</p>` : ''}
+                          </div>
+                          <div class="exp-item-right">
+                            ${
+                              showOrig
+                                ? `
+                                  <span class="exp-item-primary">${escapeHtml(
+                                    formatOriginalAmount(item.amountOriginal, item.currency)
+                                  )}</span>
+                                  <span class="exp-item-secondary">≈ ${formatVnd(item.amountVnd)}</span>
+                                `
+                                : `<span class="exp-item-primary">${formatVnd(item.amountVnd)}</span>`
+                            }
+                            <div class="exp-item-actions">
+                              <button
+                                type="button"
+                                data-expense-action="edit-expense"
+                                data-expense-id="${escapeHtml(item.id)}"
+                                class="tp-text-btn"
+                              >Sửa</button>
+                              <button
+                                type="button"
+                                data-expense-action="delete-expense"
+                                data-expense-id="${escapeHtml(item.id)}"
+                                class="tp-text-btn"
+                                style="color:#b91c1c;"
+                              >Xóa</button>
+                            </div>
+                          </div>
+                        </article>
+                      `;
+                    })
+                    .join('')}
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+  const activeExpTab = ['history', 'breakdown', 'budget'].includes(plannerState.expenses.activeTab)
+    ? plannerState.expenses.activeTab
+    : 'history';
+
+  const stickySpentPrimary = isForeignTrip
+    ? formatOriginalAmount(totalSpentLocal, tripCurrencyMeta.code)
+    : formatVnd(totalSpentVnd);
+  const stickySpentSub = isForeignTrip ? `≈ ${formatVnd(totalSpentVnd)}` : `${expenses.length} khoản chi`;
+
+  const stickyRemPrimary =
+    effectiveBudget > 0
+      ? isForeignTrip
+        ? `${isOverBudget ? '-' : ''}${formatOriginalAmount(remainingLocal, tripCurrencyMeta.code)}`
+        : `${isOverBudget ? '-' : ''}${formatVnd(Math.abs(remainingVnd))}`
+      : 'Chưa đặt';
+  const stickyRemSub =
+    effectiveBudget > 0
+      ? isForeignTrip
+        ? `≈ ${isOverBudget ? '-' : ''}${formatVnd(Math.abs(remainingVnd))}`
+        : `Ngân sách ${formatVnd(effectiveBudget)}`
+      : 'Nhấn để thiết lập ngân sách →';
+
+  let workspacePanelHtml = '';
+  if (activeExpTab === 'history') {
+    workspacePanelHtml = `
+      <div class="exp-tab-panel" role="tabpanel" aria-label="Lịch sử chi tiêu thực tế">
+        ${
+          expenses.length > 0
+            ? `
+              <div class="exp-filter-strip" role="tablist" aria-label="Lọc theo danh mục">
+                <button
+                  type="button"
+                  data-expense-action="set-category-filter"
+                  data-filter="all"
+                  class="exp-filter-chip ${activeFilter === 'all' ? 'is-active' : ''}"
+                >Tất cả (${expenses.length})</button>
+                ${activeCategories
+                  .map(
+                    (b) => `
+                      <button
+                        type="button"
+                        data-expense-action="set-category-filter"
+                        data-filter="${escapeHtml(b.category)}"
+                        class="exp-filter-chip ${activeFilter === b.category ? 'is-active' : ''}"
+                      >${escapeHtml(b.category)} (${b.count})</button>
+                    `
+                  )
+                  .join('')}
+              </div>
+            `
+            : ''
+        }
+        ${groupedHtml}
+      </div>
+    `;
+  } else if (activeExpTab === 'breakdown') {
+    workspacePanelHtml = `
+      <div class="exp-tab-panel" role="tabpanel" aria-label="Phân bổ theo danh mục">
+        <div class="exp-panel-head">
+          <div>
+            <h3 class="exp-panel-title">Cơ cấu chi tiêu theo danh mục</h3>
+            <p class="exp-field-hint">${
+              activeCategories.length > 0
+                ? 'Nhấn vào từng danh mục để lọc nhanh các khoản chi tương ứng'
+                : 'Chưa có khoản chi thực tế nào cho chuyến đi này'
+            }</p>
+          </div>
+          <span class="exp-panel-stat">
+            ${
+              isForeignTrip && totalSpentLocal > 0
+                ? `<strong>${escapeHtml(formatOriginalAmount(totalSpentLocal, tripCurrencyMeta.code))}</strong> <span class="exp-panel-stat-sub">≈ ${formatVnd(totalSpentVnd)}</span>`
+                : `<strong>${formatVnd(totalSpentVnd)}</strong> · ${expenses.length} khoản`
+            }
+          </span>
+        </div>
+        ${
+          activeCategories.length === 0
+            ? `
+              <div class="exp-empty-state">
+                <p class="exp-empty-title">Chưa có dữ liệu cơ cấu chi tiêu</p>
+                <p class="exp-empty-sub">Hãy ghi nhận các khoản chi trong chuyến đi để xem tỷ trọng ăn uống, di chuyển, lưu trú, mua sắm…</p>
+                <button type="button" data-expense-action="open-add-expense" class="exp-primary-cta">+ Ghi nhận chi tiêu đầu tiên</button>
+              </div>
+            `
+            : `
+              <div class="exp-cat-list">
+                ${activeCategories
+                  .map((b) => {
+                    const pct = totalSpentVnd > 0 ? Math.round((b.total / totalSpentVnd) * 100) : 0;
+                    const catLocal = isForeignTrip ? vndToTripLocal(b.total) : 0;
+                    return `
+                      <button
+                        type="button"
+                        data-expense-action="filter-and-view-history"
+                        data-filter="${escapeHtml(b.category)}"
+                        class="exp-cat-row exp-cat-row-btn"
+                      >
+                        <div class="exp-cat-row-top">
+                          <span class="exp-cat-name">
+                            <span class="exp-cat-dot" style="background:${b.color};"></span>
+                            <span class="truncate">${escapeHtml(b.category)} (${b.count})</span>
+                          </span>
+                          <span class="exp-cat-amount">
+                            ${
+                              isForeignTrip && catLocal > 0
+                                ? `<strong>${escapeHtml(formatOriginalAmount(catLocal, tripCurrencyMeta.code))}</strong> <span class="exp-cat-amount-sub">≈ ${formatVnd(b.total)} · ${pct}%</span>`
+                                : `<strong>${formatVnd(b.total)}</strong> · ${pct}%`
+                            }
+                          </span>
+                        </div>
+                        <div class="exp-cat-bar-track">
+                          <div class="exp-cat-bar-fill" style="width:${pct}%;background:${b.color};"></div>
+                        </div>
+                      </button>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            `
+        }
+      </div>
+    `;
+  } else {
+    workspacePanelHtml = `
+      <div class="exp-tab-panel" role="tabpanel" aria-label="Tổng quan ngân sách và chi tiêu thực tế">
+        <div class="exp-panel-head">
+          <div>
+            <h3 class="exp-panel-title">Ngân sách &amp; hạn mức chuyến đi</h3>
+            <p class="exp-field-hint">${escapeHtml(tripMetaParts.join(' · '))}</p>
+          </div>
+          <button
+            type="button"
+            data-expense-action="toggle-budget-editor"
+            class="tp-btn-secondary"
+          >
+            ${
+              plannerState.expenses.showBudgetEditor
+                ? 'Ẩn form chỉnh sửa'
+                : effectiveBudget > 0
+                ? 'Sửa ngân sách'
+                : 'Đặt ngân sách'
+            }
+          </button>
+        </div>
+
+        ${renderBudgetEditorHtml(selectedTrip, plannedCostTotal)}
+
+        <div class="exp-kpi-grid">
+          <div class="exp-kpi-box">
+            <div class="exp-kpi-label">
+              <span>Ngân sách chuyến đi</span>
+              <button type="button" data-expense-action="toggle-budget-editor" class="tp-text-btn" style="font-size:0.7rem;">
+                ${effectiveBudget > 0 ? 'Sửa' : 'Nhập'}
+              </button>
+            </div>
+            <div class="exp-kpi-val">
+              ${
+                effectiveBudget > 0
+                  ? isForeignTrip
+                    ? escapeHtml(formatOriginalAmount(effectiveBudgetLocal, tripCurrencyMeta.code))
+                    : formatVnd(effectiveBudget)
+                  : 'Chưa đặt'
+              }
+            </div>
+            <div class="exp-kpi-sub">
+              ${
+                effectiveBudget > 0 && isForeignTrip
+                  ? `≈ ${formatVnd(effectiveBudget)}${
+                      plannedCostTotal > 0 ? ` · Kế hoạch: ${formatVnd(plannedCostTotal)}` : ''
+                    }`
+                  : plannedCostTotal > 0
+                  ? `Dự kiến trong Kế hoạch: ${formatVnd(plannedCostTotal)}`
+                  : selectedTrip.budgetNotes
+                  ? escapeHtml(selectedTrip.budgetNotes)
+                  : 'Nhấn "Đặt ngân sách" để theo dõi hạn mức'
+              }
+            </div>
+          </div>
+
+          <div class="exp-kpi-box is-spent">
+            <div class="exp-kpi-label">
+              <span>Đã chi thực tế</span>
+              <span>${effectiveBudget > 0 ? `${usedPct}% · ` : ''}${expenses.length} khoản</span>
+            </div>
+            <div class="exp-kpi-val">
+              ${isForeignTrip ? escapeHtml(formatOriginalAmount(totalSpentLocal, tripCurrencyMeta.code)) : formatVnd(totalSpentVnd)}
+            </div>
+            <div class="exp-kpi-sub">
+              ${
+                isForeignTrip
+                  ? `≈ ${formatVnd(totalSpentVnd)} (1 ${tripCurrencyMeta.code} ≈ ${VND_FORMATTER.format(resolvedFx.rate)}đ)`
+                  : 'Đã lưu vào Google Sheets'
+              }
+            </div>
+          </div>
+
+          <div class="exp-kpi-box ${effectiveBudget > 0 ? (isOverBudget ? 'is-over' : 'is-safe') : ''}">
+            <div class="exp-kpi-label">
+              <span>${isOverBudget ? 'Vượt ngân sách' : 'Còn lại'}</span>
+              ${effectiveBudget > 0 ? `<span>${isOverBudget ? `+${overPct}%` : `${remainingPct}%`}</span>` : ''}
+            </div>
+            <div class="exp-kpi-val">
+              ${
+                effectiveBudget > 0
+                  ? isForeignTrip
+                    ? `${isOverBudget ? '-' : ''}${escapeHtml(formatOriginalAmount(remainingLocal, tripCurrencyMeta.code))}`
+                    : `${isOverBudget ? '-' : ''}${formatVnd(Math.abs(remainingVnd))}`
+                  : '—'
+              }
+            </div>
+            <div class="exp-kpi-sub">
+              ${
+                effectiveBudget > 0
+                  ? isForeignTrip
+                    ? `≈ ${isOverBudget ? '-' : ''}${formatVnd(Math.abs(remainingVnd))} · ${
+                        isOverBudget ? 'Vượt hạn mức' : 'Trong hạn mức'
+                      }`
+                    : isOverBudget
+                    ? 'Chi tiêu thực tế đang vượt ngân sách đặt ra'
+                    : 'Đang kiểm soát tốt trong hạn mức'
+                  : 'Đặt ngân sách để tính phần còn lại'
+              }
+            </div>
+          </div>
+        </div>
+
+        ${
+          effectiveBudget > 0
+            ? `
+              <div class="exp-progress-block">
+                <div class="exp-progress-meta">
+                  <span>Tiến độ sử dụng ngân sách</span>
+                  <span>${usedPct}% (${formatVnd(totalSpentVnd)} / ${formatVnd(effectiveBudget)})</span>
+                </div>
+                <div class="exp-progress-track">
+                  <div
+                    class="exp-progress-fill ${isOverBudget ? 'is-over' : usedPct >= 80 ? 'is-warn' : ''}"
+                    style="width:${barWidthPct}%;"
+                  ></div>
+                </div>
+              </div>
+            `
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  root.innerHTML = `
+    <div class="exp-shell">
+      ${renderSheetBarHtml({ hideSaveTripBtn: true })}
+      ${noticeHtml}
+
+      <div class="exp-sticky-head">
+        <section class="exp-sticky-top" aria-label="Chọn chuyến đi và ngân sách">
+          <div class="exp-trip-picker-card">
+            <div class="exp-sticky-card-head">
+              <label for="exp-trip-selector" class="exp-sticky-card-label">Chuyến đi</label>
+              <span class="exp-sticky-card-tag">${escapeHtml(isForeignTrip ? tripCurrencyMeta.code : 'VNĐ')}</span>
+            </div>
+            <div class="exp-trip-select-wrap">
+              <select
+                id="exp-trip-selector"
+                data-expense-select="trip"
+                aria-label="Chọn chuyến đi"
+                class="exp-trip-select"
+              >
+                ${savedTrips
+                  .map(
+                    (t) =>
+                      `<option value="${escapeHtml(t.tripId)}" ${t.tripId === selectedTrip.tripId ? 'selected' : ''}>${escapeHtml(
+                        getTripCityDisplayLabel(t)
+                      )}</option>`
+                  )
+                  .join('')}
+              </select>
+              <svg class="exp-trip-select-chevron" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+              </svg>
+            </div>
+            <p class="exp-trip-meta">${escapeHtml(
+              [
+                selectedTrip.destinationName,
+                selectedTrip.startDate
+                  ? `${formatShortViDate(selectedTrip.startDate)}${
+                      selectedTrip.endDate && selectedTrip.endDate !== selectedTrip.startDate
+                        ? ` – ${formatShortViDate(selectedTrip.endDate)}`
+                        : ''
+                    }`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            )}</p>
+          </div>
+
+          <button
+            type="button"
+            data-expense-action="toggle-budget-editor"
+            class="exp-sticky-budget-card ${effectiveBudget > 0 ? '' : 'is-unset'}"
+            title="Nhấn để đặt hoặc chỉnh sửa ngân sách chuyến đi"
+          >
+            <div class="exp-sticky-card-head">
+              <span class="exp-sticky-card-label">Ngân sách</span>
+              <span class="exp-sticky-card-tag">${effectiveBudget > 0 ? 'Sửa' : 'Đặt'}</span>
+            </div>
+            <div class="exp-sticky-budget-vals">
+              <strong class="exp-sticky-budget-primary">
+                ${
+                  effectiveBudget > 0
+                    ? isForeignTrip
+                      ? escapeHtml(formatOriginalAmount(effectiveBudgetLocal, tripCurrencyMeta.code))
+                      : formatVnd(effectiveBudget)
+                    : 'Chưa đặt'
+                }
+              </strong>
+              <span class="exp-sticky-budget-sub">
+                ${
+                  effectiveBudget > 0
+                    ? isForeignTrip
+                      ? `≈ ${formatVnd(effectiveBudget)}`
+                      : plannedCostTotal > 0
+                      ? `Kế hoạch ${formatVnd(plannedCostTotal)}`
+                      : 'Hạn mức chuyến đi'
+                    : 'Nhấn để thiết lập →'
+                }
+              </span>
+            </div>
+          </button>
+        </section>
+
+        <div class="exp-sticky-summary" aria-label="Tóm tắt đã chi và còn lại">
+          <div class="exp-sticky-stat is-spent">
+            <div class="exp-sticky-stat-head">
+              <span class="exp-sticky-stat-label">Đã chi</span>
+              <span class="exp-sticky-stat-badge">${effectiveBudget > 0 ? `${usedPct}%` : `${expenses.length} khoản`}</span>
+            </div>
+            <div class="exp-sticky-stat-vals">
+              <strong class="exp-sticky-stat-primary">${escapeHtml(stickySpentPrimary)}</strong>
+              <span class="exp-sticky-stat-sub">${escapeHtml(stickySpentSub)}</span>
+            </div>
+          </div>
+
+          ${
+            effectiveBudget > 0
+              ? `
+                <button
+                  type="button"
+                  data-expense-action="set-tab"
+                  data-tab="budget"
+                  class="exp-sticky-stat ${isOverBudget ? 'is-over' : 'is-safe'}"
+                >
+                  <div class="exp-sticky-stat-head">
+                    <span class="exp-sticky-stat-label">${isOverBudget ? 'Vượt ngân sách' : 'Còn lại'}</span>
+                    <span class="exp-sticky-stat-badge">${isOverBudget ? `+${overPct}%` : `${remainingPct}%`}</span>
+                  </div>
+                  <div class="exp-sticky-stat-vals">
+                    <strong class="exp-sticky-stat-primary">${escapeHtml(stickyRemPrimary)}</strong>
+                    <span class="exp-sticky-stat-sub">${escapeHtml(stickyRemSub)}</span>
+                  </div>
+                </button>
+              `
+              : `
+                <button
+                  type="button"
+                  data-expense-action="toggle-budget-editor"
+                  class="exp-sticky-stat is-empty"
+                >
+                  <div class="exp-sticky-stat-head">
+                    <span class="exp-sticky-stat-label">Còn lại</span>
+                  </div>
+                  <div class="exp-sticky-stat-vals">
+                    <strong class="exp-sticky-stat-primary">Chưa đặt</strong>
+                    <span class="exp-sticky-stat-sub">Nhấn để thiết lập →</span>
+                  </div>
+                </button>
+              `
+          }
+        </div>
+
+        ${
+          effectiveBudget > 0
+            ? `
+              <div class="exp-sticky-progress" aria-hidden="true">
+                <div
+                  class="exp-sticky-progress-fill ${isOverBudget ? 'is-over' : usedPct >= 80 ? 'is-warn' : ''}"
+                  style="width:${barWidthPct}%;"
+                ></div>
+              </div>
+            `
+            : ''
+        }
+
+        <div class="exp-tabs-shell">
+          <div class="exp-tabs" role="tablist" aria-label="Mục quản lý chi tiêu">
+            <button
+              type="button"
+              role="tab"
+              aria-selected="${activeExpTab === 'history'}"
+              data-expense-action="set-tab"
+              data-tab="history"
+              class="exp-tab-btn ${activeExpTab === 'history' ? 'is-active' : ''}"
+            >Lịch sử (${expenses.length})</button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="${activeExpTab === 'breakdown'}"
+              data-expense-action="set-tab"
+              data-tab="breakdown"
+              class="exp-tab-btn ${activeExpTab === 'breakdown' ? 'is-active' : ''}"
+            >Cơ cấu${activeCategories.length > 0 ? ` (${activeCategories.length})` : ''}</button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="${activeExpTab === 'budget'}"
+              data-expense-action="set-tab"
+              data-tab="budget"
+              class="exp-tab-btn ${activeExpTab === 'budget' ? 'is-active' : ''}"
+            >Ngân sách${effectiveBudget > 0 ? ` · ${usedPct}%` : ''}</button>
+          </div>
+        </div>
+      </div>
+
+      <section class="exp-workspace">
+        ${workspacePanelHtml}
+      </section>
+
+      ${renderExpenseModalHtml(selectedTrip)}
+      ${renderConfirmModalHtml()}
+    </div>
+  `;
+}
+
+function setupExpenseEventListeners() {
+  const expRoot = document.getElementById('expense-tracker-root');
+  if (!expRoot) return;
+
+  expRoot.addEventListener('click', (event) => {
+    // 1. Shared Google Sheets & Confirmation Modal actions
+    const plannerBtn = event.target.closest('[data-planner-action]');
+    if (plannerBtn && !plannerBtn.disabled) {
+      const action = plannerBtn.getAttribute('data-planner-action');
+      switch (action) {
+        case 'cancel-confirm': {
+          if (plannerBtn.hasAttribute('data-modal-backdrop') && event.target !== plannerBtn) {
+            break;
+          }
+          plannerState.confirmModal = null;
+          renderPlanner();
+          return;
+        }
+        case 'execute-confirm': {
+          const fn = plannerState.confirmModal?.onConfirm;
+          if (typeof fn === 'function') {
+            fn();
+          }
+          return;
+        }
+        case 'dismiss-notice': {
+          clearNoticeTimer();
+          plannerState.notice = null;
+          renderPlanner();
+          return;
+        }
+        case 'google-signin': {
+          handleGoogleSignIn();
+          return;
+        }
+        case 'google-signout': {
+          handleGoogleSignOut();
+          return;
+        }
+        case 'prompt-create-sheet': {
+          promptCreateSpreadsheet();
+          return;
+        }
+        case 'copy-sync-link': {
+          if (!plannerState.sheet.id) return;
+          const syncUrl = `${window.location.origin}${window.location.pathname}?sheetId=${encodeURIComponent(
+            plannerState.sheet.id
+          )}`;
+          copyTextWithFallback(syncUrl).then((copied) => {
+            if (copied) {
+              setNotice(
+                'success',
+                'Đã sao chép đường dẫn đồng bộ sang thiết bị khác! Mở đường dẫn này trên iPhone Safari để tự động liên kết đúng file Google Sheet này.'
+              );
+            } else {
+              setNotice('info', `Đường dẫn đồng bộ sang máy khác: ${syncUrl}`);
+            }
+          });
+          return;
+        }
+        case 'toggle-sheet-bar': {
+          plannerState.sheet.isExpanded = !plannerState.sheet.isExpanded;
+          renderPlanner();
+          return;
+        }
+        case 'open-sheet-setup': {
+          plannerState.sheet.id = '';
+          plannerState.sheet.isExpanded = false;
+          plannerState.sheet.needsCreationPrompt = true;
+          plannerState.notice = null;
+          renderPlanner();
+          return;
+        }
+        case 'link-existing-sheet': {
+          const parsedId = extractSpreadsheetId(plannerState.sheet.linkInput);
+          if (!parsedId) {
+            setNotice('error', 'Vui lòng dán đường dẫn Google Sheets hợp lệ (hoặc ID bảng tính).');
+            return;
+          }
+          (async () => {
+            if (!cachedAccessToken) {
+              const ok = await refreshSheetsTokenInteractive();
+              if (!ok) return;
+            }
+            await connectAndLoadSpreadsheet(parsedId);
+          })();
+          return;
+        }
+        case 'prompt-reload-sheet': {
+          promptReloadFromSheet();
+          return;
+        }
+      }
+    }
+
+    // 2. Expense Tracker specific actions
+    const expBtn = event.target.closest('[data-expense-action]');
+    if (!expBtn || expBtn.disabled) return;
+    const expAction = expBtn.getAttribute('data-expense-action');
+
+    switch (expAction) {
+      case 'go-plans': {
+        window.LichNeDongBridge?.navigateToPage?.('plans');
+        break;
+      }
+      case 'set-tab': {
+        const nextTab = expBtn.getAttribute('data-tab') || 'history';
+        if (['history', 'breakdown', 'budget'].includes(nextTab)) {
+          plannerState.expenses.activeTab = nextTab;
+          renderExpensesPage();
+        }
+        break;
+      }
+      case 'toggle-budget-editor': {
+        if (plannerState.expenses.activeTab === 'budget' && plannerState.expenses.showBudgetEditor) {
+          plannerState.expenses.showBudgetEditor = false;
+          renderExpensesPage();
+        } else {
+          openBudgetEditorForSelectedTrip();
+        }
+        break;
+      }
+      case 'close-budget-editor': {
+        plannerState.expenses.showBudgetEditor = false;
+        renderExpensesPage();
+        break;
+      }
+      case 'use-planned-budget': {
+        const trip = getSelectedExpenseTrip();
+        const planned = getPlannedCostTotalForTrip(trip);
+        if (planned > 0) {
+          plannerState.expenses.budgetDraft.budgetVnd = String(planned);
+          const input = document.getElementById('exp-budget-vnd-input');
+          if (input) input.value = String(planned);
+        }
+        break;
+      }
+      case 'save-budget': {
+        promptSaveBudgetToSheet();
+        break;
+      }
+      case 'open-add-expense': {
+        openExpenseModal('add', '');
+        break;
+      }
+      case 'edit-expense': {
+        const id = expBtn.getAttribute('data-expense-id') || '';
+        if (id) openExpenseModal('edit', id);
+        break;
+      }
+      case 'delete-expense': {
+        const id = expBtn.getAttribute('data-expense-id') || '';
+        if (id) promptDeleteExpenseFromSheet(id);
+        break;
+      }
+      case 'close-expense-modal': {
+        if (expBtn.hasAttribute('data-exp-backdrop') && event.target !== expBtn) {
+          break;
+        }
+        plannerState.expenses.modal = null;
+        renderExpensesPage();
+        break;
+      }
+      case 'dismiss-modal-error': {
+        if (plannerState.expenses.modal) {
+          plannerState.expenses.modal.error = '';
+          renderExpensesPage();
+        }
+        break;
+      }
+      case 'quick-add-amount': {
+        const modal = plannerState.expenses.modal;
+        if (!modal) break;
+        const delta = parseDecimalAmount(expBtn.getAttribute('data-add'));
+        const current = parseDecimalAmount(modal.amountOriginal);
+        const nextVal = Math.round((current + delta) * 100) / 100;
+        modal.amountOriginal = String(nextVal);
+        const amountInput = document.getElementById('exp-amount-input');
+        if (amountInput) amountInput.value = modal.amountOriginal;
+        updateExpenseModalLivePreview();
+        break;
+      }
+      case 'clear-amount': {
+        const modal = plannerState.expenses.modal;
+        if (!modal) break;
+        modal.amountOriginal = '';
+        const amountInput = document.getElementById('exp-amount-input');
+        if (amountInput) amountInput.value = '';
+        updateExpenseModalLivePreview();
+        break;
+      }
+      case 'refresh-fx-rate': {
+        const modal = plannerState.expenses.modal;
+        if (!modal || modal.currency === 'VND') break;
+        modal.userEditedRate = false;
+        syncModalRateFromLiveApi(modal.currency, true);
+        break;
+      }
+      case 'submit-expense': {
+        promptSaveExpenseToSheet();
+        break;
+      }
+      case 'set-category-filter': {
+        plannerState.expenses.categoryFilter = expBtn.getAttribute('data-filter') || 'all';
+        renderExpensesPage();
+        break;
+      }
+      case 'filter-and-view-history': {
+        plannerState.expenses.categoryFilter = expBtn.getAttribute('data-filter') || 'all';
+        plannerState.expenses.activeTab = 'history';
+        renderExpensesPage();
+        break;
+      }
+    }
+  });
+
+  expRoot.addEventListener('input', (event) => {
+    const el = event.target;
+    const plannerInput = el.getAttribute('data-planner-input');
+    if (plannerInput === 'sheet-link') {
+      plannerState.sheet.linkInput = el.value;
+      return;
+    }
+
+    const budgetField = el.getAttribute('data-expense-budget-field');
+    if (budgetField) {
+      plannerState.expenses.budgetDraft[budgetField] = el.value;
+      return;
+    }
+
+    const expField = el.getAttribute('data-expense-field');
+    if (expField && plannerState.expenses.modal) {
+      plannerState.expenses.modal[expField] = el.value;
+      if (expField === 'exchangeRate') {
+        plannerState.expenses.modal.userEditedRate = true;
+      }
+      if (expField === 'amountOriginal' || expField === 'exchangeRate') {
+        updateExpenseModalLivePreview();
+      }
+    }
+  });
+
+  expRoot.addEventListener('change', (event) => {
+    const el = event.target;
+    if (el.getAttribute('data-expense-select') === 'trip') {
+      plannerState.expenses.selectedTripId = el.value;
+      plannerState.expenses.categoryFilter = 'all';
+      plannerState.expenses.showBudgetEditor = false;
+      plannerState.expenses.modal = null;
+      const trip = getSelectedExpenseTrip();
+      renderExpensesPage();
+      if (trip) {
+        const cur = trip.budgetCurrency || getDefaultCurrencyForDestination(trip.destinationId, trip.destinationName);
+        if (cur !== 'VND') {
+          fetchLiveExchangeRate(cur).then(() => {
+            if (plannerState.expenses.isOpen) renderExpensesPage();
+          });
+        }
+      }
+      return;
+    }
+
+    const budgetField = el.getAttribute('data-expense-budget-field');
+    if (budgetField) {
+      plannerState.expenses.budgetDraft[budgetField] = el.value;
+      if (budgetField === 'currency') {
+        const nextCur = getCurrencyMeta(el.value).code;
+        const resolved = getResolvedFxRate(nextCur, getSelectedExpenseTrip());
+        plannerState.expenses.budgetDraft.exchangeRate = nextCur === 'VND' ? '1' : String(resolved.rate);
+        renderExpensesPage();
+        if (nextCur !== 'VND') {
+          syncModalRateFromLiveApi(nextCur, false);
+        }
+      }
+      return;
+    }
+
+    const expField = el.getAttribute('data-expense-field');
+    if (expField && plannerState.expenses.modal) {
+      const modal = plannerState.expenses.modal;
+      modal[expField] = el.value;
+      if (expField === 'currency') {
+        const nextCur = getCurrencyMeta(el.value).code;
+        const resolved = getResolvedFxRate(nextCur, getSelectedExpenseTrip());
+        modal.currency = nextCur;
+        modal.exchangeRate = nextCur === 'VND' ? '1' : String(resolved.rate);
+        modal.rateSource = resolved.source;
+        modal.userEditedRate = false;
+        renderExpensesPage();
+        if (nextCur !== 'VND') {
+          syncModalRateFromLiveApi(nextCur, false);
+        }
+      }
+    }
+  });
+}
+
+function showExpensesPage() {
+  plannerState.expenses.isOpen = true;
+  plannerState.expenses.modal = null;
+  plannerState.expenses.showBudgetEditor = false;
+
+  const trip = getSelectedExpenseTrip();
+  renderExpensesPage();
+  initFirebaseAuth();
+
+  if (trip) {
+    const cur = trip.budgetCurrency || getDefaultCurrencyForDestination(trip.destinationId, trip.destinationName);
+    if (cur !== 'VND') {
+      fetchLiveExchangeRate(cur).then(() => {
+        if (plannerState.expenses.isOpen && !plannerState.expenses.modal && !plannerState.expenses.showBudgetEditor) {
+          renderExpensesPage();
+        }
+      });
+    }
+  }
+}
+
+function hideExpensesPage() {
+  plannerState.expenses.isOpen = false;
+  plannerState.expenses.modal = null;
+  plannerState.expenses.showBudgetEditor = false;
+  plannerState.confirmModal = null;
+  renderExpensesPage();
 }
 
 captureSheetIdFromUrl();
@@ -4904,11 +7464,24 @@ window.TripPlannerApp = {
   close: closePlanner,
   onShow: showPlansPage,
   onHide: hidePlansPage,
+  onShowExpenses: showExpensesPage,
+  onHideExpenses: hideExpensesPage,
+  openAddExpense: () => {
+    const trip = getSelectedExpenseTrip();
+    if (!trip) {
+      setNotice('info', 'Hãy liên kết Google Sheet hoặc lưu ít nhất 1 chuyến đi trong tab Kế hoạch trước khi ghi chi tiêu.');
+      return;
+    }
+    openExpenseModal('add', '');
+  },
   startNewTrip,
   isOpen: () => plannerState.isOpen,
 };
 
-// If the user landed directly on #/ke-hoach or opened a ?sheetId=... sync link, render the Plans page immediately
-if (window.LichNeDongBridge?.getActivePage?.() === 'plans') {
+// If the user landed directly on #/ke-hoach, #/chi-tieu, or opened a ?sheetId=... sync link, render immediately
+const initialBridgePage = window.LichNeDongBridge?.getActivePage?.();
+if (initialBridgePage === 'plans') {
   showPlansPage(null);
+} else if (initialBridgePage === 'expenses') {
+  showExpensesPage();
 }

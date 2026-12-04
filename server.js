@@ -32,6 +32,8 @@ const BLOCKED_FILES = new Set([
   '/firebase-applet-config.json',
   '/readme.md',
   '/render.yaml',
+  '/vercel.json',
+  '/api/index.js',
   '/.env',
   '/.env.example',
 ]);
@@ -41,6 +43,8 @@ app.use((req, res, next) => {
   if (
     BLOCKED_FILES.has(normalizedPath) ||
     normalizedPath.startsWith('/node_modules') ||
+    normalizedPath.startsWith('/scripts/') ||
+    normalizedPath.startsWith('/dist/') ||
     normalizedPath.includes('/.')
   ) {
     return res.status(404).send('Not Found');
@@ -460,6 +464,111 @@ app.post('/api/gemini/extract-document', async (req, res) => {
   }
 });
 
+const FALLBACK_VND_RATES = {
+  VND: 1,
+  THB: 750,
+  JPY: 168,
+  KRW: 18.2,
+  TWD: 790,
+  SGD: 19200,
+  MYR: 5750,
+  IDR: 1.6,
+  CNY: 3550,
+  EUR: 27500,
+  USD: 25400,
+  HKD: 3270,
+  AUD: 16600,
+  GBP: 32200,
+};
+
+const FX_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const fxRateCache = new Map();
+
+function roundFxRate(rate) {
+  if (!Number.isFinite(rate) || rate <= 0) return 0;
+  if (rate < 10) return Math.round(rate * 100) / 100;
+  if (rate < 100) return Math.round(rate * 10) / 10;
+  return Math.round(rate);
+}
+
+app.get('/api/exchange-rate', async (req, res) => {
+  const from = String(req.query?.from || '')
+    .trim()
+    .toUpperCase();
+  const to = String(req.query?.to || 'VND')
+    .trim()
+    .toUpperCase();
+
+  if (!Object.prototype.hasOwnProperty.call(FALLBACK_VND_RATES, from) || to !== 'VND') {
+    return res.status(400).json({
+      error: 'Mã tiền tệ không được hỗ trợ.',
+    });
+  }
+
+  if (from === 'VND') {
+    return res.json({
+      from: 'VND',
+      to: 'VND',
+      rate: 1,
+      source: 'fixed',
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
+  const cacheKey = `${from}_${to}`;
+  const cached = fxRateCache.get(cacheKey);
+  if (cached && Date.now() - cached.fetchedAt < FX_CACHE_TTL_MS) {
+    return res.json({
+      from,
+      to,
+      rate: cached.rate,
+      source: cached.source,
+      updatedAt: cached.updatedAt,
+    });
+  }
+
+  try {
+    const upstream = await fetch(`https://open.er-api.com/v6/latest/${encodeURIComponent(from)}`, {
+      signal: AbortSignal.timeout(4500),
+      headers: { Accept: 'application/json' },
+    });
+    if (upstream.ok) {
+      const data = await upstream.json();
+      const rawRate = Number(data?.rates?.VND);
+      const rounded = roundFxRate(rawRate);
+      if (rounded > 0) {
+        const updatedAt =
+          typeof data?.time_last_update_utc === 'string' && data.time_last_update_utc
+            ? new Date(data.time_last_update_utc).toISOString()
+            : new Date().toISOString();
+        fxRateCache.set(cacheKey, {
+          rate: rounded,
+          source: 'live',
+          updatedAt,
+          fetchedAt: Date.now(),
+        });
+        return res.json({
+          from,
+          to,
+          rate: rounded,
+          source: 'live',
+          updatedAt,
+        });
+      }
+    }
+  } catch (err) {
+    console.warn(`FX rate lookup failed for ${from}->VND, using fallback:`, err?.message || err);
+  }
+
+  return res.json({
+    from,
+    to,
+    rate: FALLBACK_VND_RATES[from],
+    source: 'fallback',
+    updatedAt: new Date().toISOString(),
+  });
+});
+
 app.use(
   express.static(__dirname, {
     dotfiles: 'deny',
@@ -482,6 +591,10 @@ app.use((req, res) => {
   return res.status(404).send('Not Found');
 });
 
-app.listen(PORT, HOST, () => {
-  console.log(`Server listening on http://${HOST}:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, HOST, () => {
+    console.log(`Server listening on http://${HOST}:${PORT}`);
+  });
+}
+
+export default app;
