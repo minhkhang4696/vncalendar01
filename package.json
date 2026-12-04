@@ -6,9 +6,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check trip-planner.js && node --check api/index.js && node --check scripts/build-static.mjs",
-    "build:vercel": "node scripts/build-static.mjs",
-    "lint": "node --check server.js && node --check trip-planner.js && node --check api/index.js && node --check scripts/build-static.mjs"
+    "build": "node --check server.js && node --check trip-planner.js",
+    "lint": "node --check server.js && node --check trip-planner.js"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

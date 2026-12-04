@@ -32,8 +32,6 @@ const BLOCKED_FILES = new Set([
   '/firebase-applet-config.json',
   '/readme.md',
   '/render.yaml',
-  '/vercel.json',
-  '/api/index.js',
   '/.env',
   '/.env.example',
 ]);
@@ -43,8 +41,6 @@ app.use((req, res, next) => {
   if (
     BLOCKED_FILES.has(normalizedPath) ||
     normalizedPath.startsWith('/node_modules') ||
-    normalizedPath.startsWith('/scripts/') ||
-    normalizedPath.startsWith('/dist/') ||
     normalizedPath.includes('/.')
   ) {
     return res.status(404).send('Not Found');
@@ -591,10 +587,6 @@ app.use((req, res) => {
   return res.status(404).send('Not Found');
 });
 
-if (!process.env.VERCEL) {
-  app.listen(PORT, HOST, () => {
-    console.log(`Server listening on http://${HOST}:${PORT}`);
-  });
-}
-
-export default app;
+app.listen(PORT, HOST, () => {
+  console.log(`Server listening on http://${HOST}:${PORT}`);
+});
