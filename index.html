@@ -288,36 +288,35 @@
 
     .dashboard-main {
       max-width: 1440px;
-      padding-top: 1.6rem;
-      gap: 1.6rem;
+      padding-top: 1.15rem;
+      gap: 1rem;
     }
 
     .hero-panel {
       position: relative;
       display: flex;
-      min-height: 270px;
       align-items: center;
       justify-content: space-between;
-      gap: 2rem;
+      gap: 1rem;
       overflow: hidden;
-      padding: clamp(1.6rem, 4vw, 3.6rem);
-      border-radius: 2rem;
+      padding: 1.05rem 1.4rem;
+      border-radius: 1.35rem;
       background:
-        radial-gradient(circle at 78% 12%, rgba(221, 246, 107, 0.2), transparent 25%),
+        radial-gradient(circle at 86% 20%, rgba(221, 246, 107, 0.2), transparent 34%),
         linear-gradient(120deg, #171913 5%, #252820 100%);
       color: white;
-      box-shadow: 0 22px 50px rgba(30, 34, 24, 0.12);
+      box-shadow: 0 12px 28px rgba(30, 34, 24, 0.1);
     }
 
     .hero-panel::after {
       position: absolute;
-      right: 8%;
-      bottom: -155px;
-      width: 360px;
-      height: 360px;
-      border: 1px solid rgba(221, 246, 107, 0.16);
+      right: 4%;
+      bottom: -115px;
+      width: 210px;
+      height: 210px;
+      border: 1px solid rgba(221, 246, 107, 0.14);
       border-radius: 50%;
-      box-shadow: 0 0 0 32px rgba(221, 246, 107, 0.035), 0 0 0 68px rgba(221, 246, 107, 0.025);
+      box-shadow: 0 0 0 22px rgba(221, 246, 107, 0.03);
       content: "";
       pointer-events: none;
     }
@@ -325,59 +324,51 @@
     .hero-copy {
       position: relative;
       z-index: 1;
-      max-width: 660px;
+      min-width: 0;
     }
 
     .hero-eyebrow,
     .section-eyebrow {
       color: #a4a89d;
-      font-size: 0.67rem;
+      font-size: 0.65rem;
       font-weight: 750;
-      letter-spacing: 0.15em;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
     }
 
     .hero-title {
-      max-width: 620px;
-      margin: 0.65rem 0 0;
+      margin: 0.25rem 0 0;
       color: white;
-      font-size: clamp(2.15rem, 5vw, 3.65rem);
-      font-weight: 650;
-      letter-spacing: -0.055em;
-      line-height: 1.03;
+      font-size: clamp(1.25rem, 2.4vw, 1.75rem);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1.18;
     }
 
     .hero-title span {
       color: var(--lime);
     }
 
-    .hero-description {
-      max-width: 540px;
-      margin-top: 1rem;
-      color: #c2c5bc;
-      font-size: 0.94rem;
-      line-height: 1.65;
-    }
-
     .hero-actions {
+      position: relative;
+      z-index: 1;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: 0.85rem;
-      margin-top: 1.35rem;
+      flex-shrink: 0;
     }
 
     .hero-cta {
       display: inline-flex;
       align-items: center;
-      gap: 0.65rem;
-      padding: 0.8rem 1.1rem;
+      gap: 0.45rem;
+      padding: 0.56rem 0.95rem;
       border-radius: 999px;
       background: var(--lime);
       color: var(--dark);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 750;
       text-decoration: none;
+      white-space: nowrap;
       transition: transform 160ms ease, background 160ms ease;
     }
 
@@ -386,56 +377,20 @@
       background: var(--lime-deep);
     }
 
-    .hero-note {
-      color: #aeb2a7;
-      font-size: 0.75rem;
-    }
-
-    .hero-aside {
-      position: relative;
-      z-index: 1;
-      display: grid;
-      width: min(250px, 30%);
-      gap: 0.7rem;
-      flex: 0 0 auto;
-    }
-
-    .hero-stat {
-      padding: 1rem 1.1rem;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 1.15rem;
-      background: rgba(255, 255, 255, 0.06);
-      backdrop-filter: blur(12px);
-    }
-
-    .hero-stat-label {
-      color: #b7bbaf;
-      font-size: 0.68rem;
-    }
-
-    .hero-stat-value {
-      display: block;
-      margin-top: 0.25rem;
-      color: var(--lime);
-      font-size: 1.4rem;
-      font-weight: 700;
-      letter-spacing: -0.04em;
-    }
-
     .section-heading {
       display: flex;
-      align-items: end;
+      align-items: center;
       justify-content: space-between;
-      gap: 1rem;
-      margin: 0.25rem 0 -0.45rem;
+      gap: 0.75rem;
+      margin: 0.15rem 0 -0.35rem;
     }
 
     .section-heading h2 {
-      margin: 0.25rem 0 0;
+      margin: 0;
       color: var(--ink);
-      font-size: clamp(1.2rem, 2.4vw, 1.6rem);
-      font-weight: 680;
-      letter-spacing: -0.04em;
+      font-size: clamp(1rem, 1.8vw, 1.2rem);
+      font-weight: 750;
+      letter-spacing: -0.025em;
     }
 
     .section-eyebrow {
@@ -444,19 +399,20 @@
 
     #metrics-section {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.75rem;
     }
 
     #metrics-section > * {
-      min-height: 130px;
+      min-height: 0;
       border: 1px solid var(--line);
-      border-radius: 1.35rem;
+      border-radius: 1.1rem;
       background: var(--surface);
-      box-shadow: 0 4px 16px rgba(26, 29, 20, 0.035);
+      box-shadow: 0 3px 12px rgba(26, 29, 20, 0.03);
     }
 
     #metrics-section > *:hover {
       border-color: #d3e69a;
-      box-shadow: 0 10px 24px rgba(26, 29, 20, 0.07);
+      box-shadow: 0 8px 20px rgba(26, 29, 20, 0.06);
     }
 
     #metrics-section .metric-icon {
@@ -466,6 +422,7 @@
 
     #metrics-section .metric-value {
       color: var(--ink);
+      font-variant-numeric: tabular-nums;
     }
 
     #metrics-section.destination-metrics {
@@ -585,13 +542,13 @@
     .planner-panel,
     #holiday-directory-section {
       border: 1px solid var(--line);
-      border-radius: 1.5rem;
+      border-radius: 1.2rem;
       background: var(--surface);
-      box-shadow: 0 5px 20px rgba(26, 29, 20, 0.035);
+      box-shadow: 0 4px 16px rgba(26, 29, 20, 0.03);
     }
 
     .planner-panel {
-      padding: 1.25rem;
+      padding: 0.85rem 1rem;
     }
 
     .legend-row {
@@ -643,8 +600,7 @@
       color: var(--dark);
     }
 
-    #trip-banner > .trip-result,
-    #trip-banner > .trip-intro {
+    #trip-banner > .trip-result {
       border-radius: 1rem;
     }
 
@@ -653,9 +609,12 @@
     }
 
     #trip-banner .trip-intro {
-      border-color: #e7ebd8;
-      background: #f5f7ef;
-      color: #4a4e43;
+      border: none;
+      border-top: 1px dashed var(--line);
+      border-radius: 0;
+      background: transparent;
+      color: #5f6557;
+      padding: 0.5rem 0 0;
     }
 
     #calendar-section {
@@ -825,19 +784,153 @@
     }
 
     .quiet-month-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #d8e6b4;
       background: #eef4df;
-      color: #52642b;
+      color: #42551f;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 110ms ease;
+    }
+
+    .quiet-month-pill:hover {
+      border-color: var(--dark);
+      background: var(--dark);
+      color: var(--lime);
+    }
+
+    .quiet-month-pill:active {
+      transform: scale(0.96);
+    }
+
+    .metric-card-quiet {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fbf0 100%) !important;
+      border-color: #dde8c1 !important;
+    }
+
+    .quiet-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .quiet-card-title-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.42rem;
+      min-width: 0;
+    }
+
+    .quiet-card-dot {
+      width: 0.45rem;
+      height: 0.45rem;
+      border-radius: 999px;
+      background: #77a81e;
+      box-shadow: 0 0 0 3px rgba(137, 194, 38, 0.2);
+      flex-shrink: 0;
+    }
+
+    .quiet-card-title {
+      font-size: 0.72rem;
+      font-weight: 750;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #435036;
+    }
+
+    .quiet-card-count {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.14rem 0.5rem;
+      border-radius: 999px;
+      background: #eaf3d1;
+      color: #3a5214;
+      font-size: 0.68rem;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .quiet-months-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.4rem;
+    }
+
+    .quiet-month-tile {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 2.35rem;
+      border: 1px solid #d5e3b0;
+      border-radius: 0.65rem;
+      background: #ffffff;
+      color: #273710;
+      font-size: 0.82rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+      box-shadow: 0 1px 2px rgba(26, 36, 12, 0.04);
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 110ms ease, box-shadow 140ms ease;
+    }
+
+    .quiet-month-tile:hover {
+      border-color: var(--dark);
+      background: var(--dark);
+      color: var(--lime);
+      box-shadow: 0 4px 10px rgba(23, 25, 19, 0.14);
+    }
+
+    .quiet-month-tile:active {
+      transform: scale(0.95);
     }
 
     .destination-overview {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
       border: 1px solid var(--line);
-      border-radius: 1.25rem;
+      border-radius: 1.15rem;
       background: #fff;
-      padding: 1rem 1.2rem;
+      padding: 0.8rem 1rem;
+    }
+
+    .destination-overview-main {
+      min-width: 0;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .destination-overview-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem 0.65rem;
+    }
+
+    .dest-best-months-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .dest-best-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #5a6152;
+      margin-right: 0.1rem;
     }
 
     .destination-picker {
-      margin-top: 0.8rem;
+      margin-top: 0;
+      flex-shrink: 0;
     }
 
     .destination-selector {
@@ -5716,8 +5809,8 @@
 
       .dashboard-main,
       .tp-page-main {
-        gap: 1.1rem;
-        padding: 0.9rem 1rem 0;
+        gap: 0.75rem;
+        padding: 0.7rem 0.85rem 0;
       }
 
       body[data-active-page="plans"] .app-header,
@@ -5732,75 +5825,74 @@
 
       .hero-panel {
         min-height: auto;
-        align-items: flex-start;
-        padding: 1.55rem 1.35rem;
-        border-radius: 1.55rem;
+        align-items: center;
+        padding: 0.82rem 1.05rem;
+        border-radius: 1.1rem;
       }
 
       .hero-title {
-        font-size: clamp(2rem, 10vw, 2.65rem);
+        font-size: 1.22rem;
+        line-height: 1.2;
       }
 
-      .hero-description {
-        max-width: 100%;
-        font-size: 0.84rem;
-      }
-
-      .hero-description,
       .hero-actions {
         display: none;
       }
 
-      .hero-aside {
-        display: none;
-      }
-
-      .hero-note {
-        display: none;
+      .destination-overview {
+        padding: 0.75rem 0.9rem;
+        border-radius: 1.05rem;
       }
 
       .section-heading {
-        align-items: flex-start;
+        align-items: center;
+        margin: 0.1rem 0 -0.25rem;
       }
 
       #metrics-section {
-        grid-template-columns: 1fr;
-        gap: 0.65rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.55rem;
       }
 
       #metrics-section.destination-metrics {
         grid-template-columns: 1fr;
       }
 
-      #metrics-section > *:last-child {
-        grid-column: auto;
+      #metrics-section > .metric-card-quiet {
+        grid-column: 1 / -1;
       }
 
       #metrics-section > * {
-        min-height: 100px;
-        padding: 1rem;
+        min-height: 0;
+        padding: 0.72rem 0.8rem;
+        border-radius: 1rem;
+      }
+
+      #metrics-section .metric-icon-main {
+        display: none;
       }
 
       .planner-panel {
-        padding: 1rem;
+        padding: 0.75rem 0.85rem;
+        border-radius: 1.05rem;
       }
 
       .legend-row {
-        gap: 0.5rem 0.85rem;
+        gap: 0.35rem 0.7rem;
         font-size: 0.7rem;
       }
 
       #filter-controls {
-        gap: 0.45rem;
+        gap: 0.38rem;
       }
 
       .filter-button {
-        padding: 0.55rem 0.7rem !important;
-        font-size: 0.68rem !important;
+        padding: 0.36rem 0.62rem !important;
+        font-size: 0.72rem !important;
       }
 
       #holiday-directory-section {
-        border-radius: 1.2rem;
+        border-radius: 1.15rem;
       }
 
       .directory-header {
@@ -6070,51 +6162,34 @@
     <main id="calendar-page" class="dashboard-main mx-auto px-4 sm:px-6 lg:px-8 flex flex-col">
       <section class="hero-panel" aria-labelledby="hero-title">
         <div class="hero-copy">
-          <p class="hero-eyebrow">LỊCH NGHỈ LỄ VIỆT NAM · <span id="hero-year">2027</span></p>
-          <h2 id="hero-title" class="hero-title">Chọn ngày đi,<br /><span>tránh ngày đông.</span></h2>
-          <p class="hero-description">
-            Lên kế hoạch cho những chuyến đi thảnh thơi hơn. Xem trước ngày lễ, kỳ nghỉ dài và thời điểm dễ đông khách trong năm.
-          </p>
-          <div class="hero-actions">
-            <a class="hero-cta" href="#calendar-section">
-              Khám phá lịch năm
-              <span aria-hidden="true">↗</span>
-            </a>
-            <span class="hero-note">Dữ liệu tham khảo · 2027–2030</span>
-          </div>
+          <p class="hero-eyebrow">LỊCH NGHỈ LỄ · <span id="hero-year">2027</span></p>
+          <h2 id="hero-title" class="hero-title">Chọn ngày đi, <span>tránh ngày đông.</span></h2>
         </div>
-        <div class="hero-aside" aria-hidden="true">
-          <div class="hero-stat">
-            <span class="hero-stat-label">Xem trước kỳ nghỉ</span>
-            <span class="hero-stat-value">12 tháng</span>
-          </div>
-          <div class="hero-stat">
-            <span class="hero-stat-label">Lên lịch thông minh</span>
-            <span class="hero-stat-value">Né ngày cao điểm</span>
-          </div>
+        <div class="hero-actions">
+          <a class="hero-cta" href="#calendar-section">
+            Xem lịch năm
+            <span aria-hidden="true">↗</span>
+          </a>
         </div>
       </section>
 
       <section id="destination-overview" class="destination-overview" aria-live="polite"></section>
 
       <div class="section-heading">
-        <div>
-          <p class="section-eyebrow">TỔNG QUAN NĂM <span id="overview-year">2027</span></p>
-          <h2 id="overview-title">Một năm, chủ động mọi kỳ nghỉ</h2>
-        </div>
+        <h2 id="overview-title">Tổng quan <span id="overview-year">2027</span></h2>
       </div>
 
       <!-- Khối thống kê nhanh trong năm -->
-      <section id="metrics-section" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></section>
+      <section id="metrics-section" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3"></section>
 
       <!-- Thanh chú giải, bộ lọc và hộp phân tích lịch trình -->
-      <section id="trip-planner-section" class="planner-panel space-y-4">
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <section id="trip-planner-section" class="planner-panel space-y-2.5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
           <!-- Chú giải màu sắc -->
-          <div id="calendar-legend" class="legend-row flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm"></div>
+          <div id="calendar-legend" class="legend-row flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs"></div>
 
           <!-- Các nút bật/tắt hiển thị -->
-          <div id="filter-controls" class="flex flex-wrap items-center gap-2.5"></div>
+          <div id="filter-controls" class="flex flex-wrap items-center gap-1.5 sm:gap-2"></div>
         </div>
 
         <!-- Hộp kiểm tra & phân tích lịch trình du lịch -->
@@ -6122,12 +6197,9 @@
       </section>
 
       <!-- Lưới lịch 12 tháng -->
-      <section id="calendar-section" class="space-y-4" aria-labelledby="calendar-section-title">
+      <section id="calendar-section" class="space-y-3" aria-labelledby="calendar-section-title">
         <div class="section-heading">
-          <div>
-            <p class="section-eyebrow">LỊCH CHI TIẾT</p>
-            <h2 id="calendar-section-title">Lịch nghỉ lễ năm <span id="calendar-year">2027</span></h2>
-          </div>
+          <h2 id="calendar-section-title">Lịch nghỉ lễ năm <span id="calendar-year">2027</span></h2>
         </div>
         <div id="calendar-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
       </section>
@@ -7564,25 +7636,42 @@
         const activeDestinations = state.destinationId === 'all'
           ? INTERNATIONAL_DESTINATION_IDS.map(getDestination)
           : [destination];
-        const bestMonths = destination.bestMonths.map((month) => MONTH_NAMES[month - 1]).join(', ');
         const summary = state.destinationId === 'all'
-          ? 'So sánh mùa đẹp của 7 điểm đến. Các lá cờ trong tiêu đề tháng cho biết nơi nào đang vào mùa phù hợp.'
-          : destination.season;
-        const bestTime = state.destinationId === 'all'
-          ? 'Chọn một quốc gia hoặc khu vực để xem lý do theo từng tháng'
+          ? 'So sánh mùa đẹp của 7 điểm đến theo từng tháng.'
           : state.destinationId === 'vn'
-          ? `Thời điểm nên đi: ${bestMonths}`
+          ? 'Bắc đẹp T3–4, T10–11 · Trung T2–4 · Nam T12–4.'
+          : destination.season;
+        const vnBestMonthChips = state.destinationId === 'vn'
+          ? destination.bestMonths
+              .map(
+                (month) => `
+                  <button
+                    type="button"
+                    data-action="scroll-month"
+                    data-month="${month - 1}"
+                    class="quiet-month-pill px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+                  >
+                    T${month}
+                  </button>
+                `
+              )
+              .join('')
           : '';
 
         container.innerHTML = `
-          <div class="flex flex-col gap-1">
-            <p class="section-eyebrow">${state.destinationId === 'vn' ? 'GỢI Ý ĐI CHƠI' : 'GỢI Ý DU LỊCH THEO MÙA'} · ${state.selectedYear}</p>
-            <h2 class="text-base sm:text-lg font-bold text-slate-900">
-              <span class="destination-flag" aria-hidden="true">${getFlagMarkup(destination.id)}</span> ${escapeHtml(destination.name)}
-            </h2>
-            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(summary)}</p>
-            ${bestTime ? `<p class="text-xs sm:text-sm font-semibold text-slate-800">${escapeHtml(bestTime)}</p>` : ''}
-            <p class="text-[11px] text-slate-500">${state.destinationId === 'vn' ? 'Mùa hoa, lá và lịch nghỉ có thể thay đổi theo vùng và thông báo từng năm.' : 'Mùa và lịch lễ có thể khác theo vùng, từng năm.'}</p>
+          <div class="destination-overview-main">
+            <div class="destination-overview-head">
+              <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-1.5">
+                <span class="destination-flag" aria-hidden="true">${getFlagMarkup(destination.id)}</span>
+                <span>${escapeHtml(destination.name)}</span>
+              </h2>
+              ${
+                vnBestMonthChips
+                  ? `<div class="dest-best-months-row"><span class="dest-best-label">Nên đi:</span>${vnBestMonthChips}</div>`
+                  : ''
+              }
+            </div>
+            <p class="text-xs text-slate-600 leading-snug">${escapeHtml(summary)}</p>
             ${state.destinationId === 'vn' ? '' : renderRecommendedMonthsSummary(activeDestinations)}
           </div>
           <div id="destination-picker" class="destination-picker" aria-label="Chọn điểm đến"></div>
@@ -7595,19 +7684,19 @@
         const container = document.getElementById('calendar-legend');
         if (state.destinationId === 'vn') {
           container.innerHTML = `
-            <div class="flex items-center gap-2"><span class="legend-dot-official w-3.5 h-3.5 rounded-full inline-block"></span><span class="font-medium text-slate-700">Chính lễ</span></div>
-            <div class="flex items-center gap-2"><span class="legend-dot-compensatory w-3.5 h-3.5 rounded-full inline-block"></span><span class="font-medium text-slate-700">Nghỉ bù</span></div>
-            <div class="flex items-center gap-2"><span class="legend-dot-bridge w-3.5 h-3.5 rounded-full border inline-block"></span><span class="font-medium text-slate-700">Ngày liền kề dễ đông</span></div>
+            <div class="flex items-center gap-1.5"><span class="legend-dot-official w-2.5 h-2.5 rounded-full inline-block"></span><span class="font-medium text-slate-700">Chính lễ</span></div>
+            <div class="flex items-center gap-1.5"><span class="legend-dot-compensatory w-2.5 h-2.5 rounded-full inline-block"></span><span class="font-medium text-slate-700">Nghỉ bù</span></div>
+            <div class="flex items-center gap-1.5"><span class="legend-dot-bridge w-2.5 h-2.5 rounded-full border inline-block"></span><span class="font-medium text-slate-700">Liền kề</span></div>
           `;
         } else {
           container.innerHTML = `
-            <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full inline-block bg-rose-100 border border-rose-200"></span><span class="font-medium text-slate-700">Ngày lễ / cao điểm nên tránh</span></div>
-            <div class="flex items-center gap-2"><span class="legend-dot-recommended w-3.5 h-3.5 rounded-full inline-block"></span><span class="font-bold text-lime-900">Tháng gợi ý du lịch</span></div>
+            <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block bg-rose-100 border border-rose-200"></span><span class="font-medium text-slate-700">Cao điểm</span></div>
+            <div class="flex items-center gap-1.5"><span class="legend-dot-recommended w-2.5 h-2.5 rounded-full inline-block"></span><span class="font-bold text-lime-900">Tháng đẹp</span></div>
           `;
         }
         container.insertAdjacentHTML('beforeend', `
-          <div class="flex items-center gap-2"><span class="legend-dot-weekend w-3.5 h-3.5 rounded-full border inline-block"></span><span class="text-slate-600">Cuối tuần</span></div>
-          <div class="flex items-center gap-2"><span class="legend-dot-trip w-3.5 h-3.5 rounded-full inline-block"></span><span class="text-slate-600">Lịch trình đã chọn</span></div>
+          <div class="flex items-center gap-1.5"><span class="legend-dot-weekend w-2.5 h-2.5 rounded-full border inline-block"></span><span class="text-slate-600">Cuối tuần</span></div>
+          <div class="flex items-center gap-1.5"><span class="legend-dot-trip w-2.5 h-2.5 rounded-full inline-block"></span><span class="text-slate-600">Đã chọn</span></div>
         `);
       }
 
@@ -7694,7 +7783,6 @@
               <span class="destination-month-count">${recommendedMonths.length} tháng</span>
             </div>
             <div class="destination-month-grid${isAllDestinations ? ' destination-month-grid--all' : ''}">${recommendationItems}</div>
-            ${isAllDestinations ? '<p class="mt-2 text-[11px] text-slate-500">Cờ cho biết điểm đến phù hợp.</p>' : ''}
           </div>
         `;
       }
@@ -7715,10 +7803,14 @@
             }
           });
           container.innerHTML = `
-            <div class="metric-card p-4 sm:p-5">
-              <div class="text-xs font-medium uppercase tracking-wider text-slate-500">Ngày lễ / cao điểm cần lưu ý</div>
-              <div class="metric-value mt-1 text-2xl font-bold text-slate-900">${crowdedDays.size} ngày</div>
-              <div class="text-xs text-slate-600">${periods.length} đợt tham khảo</div>
+            <div class="metric-card p-3.5 sm:p-4 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Ngày lễ / cao điểm</div>
+                <div class="flex items-baseline gap-2 mt-0.5">
+                  <span class="metric-value text-xl font-bold text-slate-900">${crowdedDays.size} ngày</span>
+                  <span class="text-xs text-slate-600">${periods.length} đợt</span>
+                </div>
+              </div>
             </div>
           `;
           return;
@@ -7738,7 +7830,8 @@
                 type="button"
                 data-action="scroll-month"
                 data-month="${m.monthIndex}"
-                class="quiet-month-pill px-2 py-0.5 rounded-lg text-xs font-semibold transition cursor-pointer"
+                class="quiet-month-tile"
+                aria-label="Đi tới Tháng ${m.monthIndex + 1}"
               >
                 T${m.monthIndex + 1}
               </button>
@@ -7750,30 +7843,27 @@
           <button
             type="button"
             data-action="scroll-directory"
-            title="Nhấn để chuyển nhanh đến danh sách tất cả các ngày lễ bên dưới"
-            class="metric-card w-full text-left p-4 sm:p-5 transition-all cursor-pointer flex items-center justify-between gap-3 group"
+            aria-label="Xem danh sách các đợt nghỉ lễ"
+            class="metric-card w-full text-left p-3 sm:p-4 transition-all cursor-pointer flex items-center justify-between gap-2 group"
           >
-            <div class="flex items-center gap-4 min-w-0">
-              <div class="metric-icon w-12 h-12 rounded-2xl transition-colors flex items-center justify-center shrink-0">
-                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="metric-icon metric-icon-main w-9 h-9 rounded-xl transition-colors flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
                 </svg>
               </div>
               <div class="min-w-0">
-                <div class="text-xs font-medium uppercase tracking-wider text-slate-500">Nghỉ lễ hưởng nguyên lương</div>
-                <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-0.5">
-                  <span class="metric-value text-2xl font-bold text-slate-900">${officialTotal} ngày</span>
-                  <span class="text-xs text-slate-600 font-medium">${periodCount} đợt lễ</span>
-                  ${
-                    compensatoryTotal > 0
-                      ? `<span class="text-xs text-orange-600 font-semibold">+ ${compensatoryTotal} ngày bù</span>`
-                      : ''
-                  }
+                <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 truncate">Nghỉ lễ hưởng lương</div>
+                <div class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0 mt-0.5">
+                  <span class="metric-value text-lg sm:text-xl font-bold text-slate-900">${officialTotal} ngày</span>
+                  <span class="text-[11px] text-slate-600 font-medium">${periodCount} đợt${
+                    compensatoryTotal > 0 ? ` · <strong class="text-orange-600">+${compensatoryTotal} bù</strong>` : ''
+                  }</span>
                 </div>
               </div>
             </div>
-            <span class="metric-icon w-8 h-8 rounded-full transition-colors flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <span class="metric-icon w-6 h-6 rounded-full transition-colors flex items-center justify-center shrink-0">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
               </svg>
             </span>
@@ -7782,41 +7872,40 @@
           <button
             type="button"
             data-action="scroll-directory"
-            title="Nhấn để chuyển nhanh đến danh sách tất cả các ngày lễ bên dưới"
-            class="metric-card w-full text-left p-4 sm:p-5 transition-all cursor-pointer flex items-center justify-between gap-3 group"
+            aria-label="Xem danh sách ngày cao điểm"
+            class="metric-card w-full text-left p-3 sm:p-4 transition-all cursor-pointer flex items-center justify-between gap-2 group"
           >
-            <div class="flex items-center gap-4 min-w-0">
-              <div class="metric-icon w-12 h-12 rounded-2xl transition-colors flex items-center justify-center shrink-0">
-                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="metric-icon metric-icon-main w-9 h-9 rounded-xl transition-colors flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                 </svg>
               </div>
               <div class="min-w-0">
-                <div class="text-xs font-medium uppercase tracking-wider text-slate-500">Tổng ngày cao điểm du lịch</div>
-                <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-0.5">
-                  <span class="metric-value text-2xl font-bold text-slate-900">${peakTotal} ngày</span>
-                  <span class="text-xs text-slate-600 font-medium">gồm bù & liền kề cuối tuần</span>
+                <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 truncate">Cao điểm du lịch</div>
+                <div class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0 mt-0.5">
+                  <span class="metric-value text-lg sm:text-xl font-bold text-slate-900">${peakTotal} ngày</span>
+                  <span class="text-[11px] text-slate-600 font-medium">bù & liền kề</span>
                 </div>
               </div>
             </div>
-            <span class="metric-icon w-8 h-8 rounded-full transition-colors flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <span class="metric-icon w-6 h-6 rounded-full transition-colors flex items-center justify-center shrink-0">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
               </svg>
             </span>
           </button>
 
-          <div class="metric-card p-4 sm:p-5 flex items-center gap-4">
-            <div class="metric-icon w-12 h-12 rounded-2xl flex items-center justify-center shrink-0">
-              <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <div class="min-w-0">
-              <div class="text-xs font-medium uppercase tracking-wider text-slate-500">Tháng vàng né đông (${quietMonths.length} tháng)</div>
-              <div class="flex flex-wrap gap-1.5 mt-1.5">
-                ${quietPillsHtml}
+          <div class="metric-card metric-card-quiet p-3 sm:p-3.5 flex flex-col justify-center gap-2">
+            <div class="quiet-card-head">
+              <div class="quiet-card-title-group">
+                <span class="quiet-card-dot" aria-hidden="true"></span>
+                <span class="quiet-card-title">Tháng né đông</span>
               </div>
+              <span class="quiet-card-count">${quietMonths.length} tháng</span>
+            </div>
+            <div class="quiet-months-grid">
+              ${quietPillsHtml}
             </div>
           </div>
         `;
@@ -7828,40 +7917,40 @@
           ${state.destinationId === 'vn' ? `<button
             type="button"
             data-action="toggle-bridge"
-            class="filter-button inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border transition cursor-pointer ${
+            class="filter-button inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
               state.showBridgeDays ? 'is-active' : ''
             }"
           >
             <span class="filter-indicator w-3.5 h-3.5 rounded-full flex items-center justify-center text-[10px]">
               ${state.showBridgeDays ? '✓' : ''}
             </span>
-            Hiện ngày liền kề cuối tuần
+            Liền kề
           </button>` : ''}
 
           <button
             type="button"
             data-action="toggle-weekends"
-            class="filter-button inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border transition cursor-pointer ${
+            class="filter-button inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
               state.highlightWeekends ? 'is-active' : ''
             }"
           >
             <span class="filter-indicator w-3.5 h-3.5 rounded-full flex items-center justify-center text-[10px]">
               ${state.highlightWeekends ? '✓' : ''}
             </span>
-            Nổi bật T7–CN
+            T7–CN
           </button>
 
           <button
             type="button"
             data-action="toggle-only-holiday"
-            class="filter-button inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border transition cursor-pointer ${
+            class="filter-button inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
               state.onlyHolidayMonths ? 'is-active' : ''
             }"
           >
             ${
               state.destinationId === 'vn'
-                ? state.onlyHolidayMonths ? 'Đang lọc: Chỉ tháng có lễ' : 'Hiển thị: Cả 12 tháng'
-                : state.onlyHolidayMonths ? 'Đang lọc: Tháng có cao điểm' : 'Hiển thị: Cả 12 tháng'
+                ? state.onlyHolidayMonths ? 'Chỉ tháng có lễ' : 'Cả 12 tháng'
+                : state.onlyHolidayMonths ? 'Tháng cao điểm' : 'Cả 12 tháng'
             }
           </button>
         `;
@@ -7875,15 +7964,11 @@
 
         if (!trip) {
           container.innerHTML = `
-            <div class="trip-intro border px-4 py-3 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2.5 text-xs sm:text-sm">
-                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>
-                  <strong class="font-semibold">Kiểm tra lịch trình né đông:</strong> Nhấp chọn <strong>ngày đi</strong> và <strong>ngày về</strong> bất kỳ trên lịch bên dưới để xem có trùng đợt nghỉ lễ hay không.
-                </span>
-              </div>
+            <div class="trip-intro flex items-center gap-1.5 text-xs">
+              <svg class="w-3.5 h-3.5 shrink-0 opacity-75" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>Chạm chọn <strong>ngày đi</strong> &amp; <strong>ngày về</strong> trên lịch để kiểm tra trùng lễ.</span>
             </div>
           `;
           return;
@@ -8952,12 +9037,11 @@
               : `Mùa đẹp và ngày cao điểm tại ${destination.name}`;
           }
           document.getElementById('hero-year').textContent = String(year);
-          document.getElementById('overview-year').textContent = String(year);
+          document.getElementById('overview-title').innerHTML = state.destinationId === 'vn'
+            ? `Tổng quan năm <span id="overview-year">${year}</span>`
+            : `Tổng quan mùa đẹp <span id="overview-year">${year}</span>`;
           document.getElementById('calendar-year').textContent = String(year);
           document.getElementById('directory-year').textContent = String(year);
-          document.getElementById('overview-title').textContent = state.destinationId === 'vn'
-            ? 'Một năm, chủ động mọi kỳ nghỉ'
-            : 'Chọn mùa đẹp, tránh ngày đông';
           document.getElementById('calendar-section-title').innerHTML = state.destinationId === 'vn'
             ? `Lịch nghỉ lễ năm <span id="calendar-year">${year}</span>`
             : `Lịch gợi ý đi chơi năm <span id="calendar-year">${year}</span>`;
