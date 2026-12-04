@@ -6356,23 +6356,25 @@ function renderExpenseModalHtml(trip) {
 
           <div class="exp-amount-panel">
             <div class="exp-field-label">
-              <span style="display:inline-flex;align-items:center;gap:0.42rem;">
-                <span>Số tiền <span class="exp-req-mark" aria-hidden="true">*</span></span>
-                <select
-                  data-expense-field="currency"
-                  aria-label="Chọn loại tiền tệ"
-                  class="exp-currency-inline-select"
-                >
-                  ${CURRENCY_CODES.map(
-                    (code) => `<option value="${code}" ${code === currencyMeta.code ? 'selected' : ''}>${code} (${CURRENCIES[code].symbol})</option>`
-                  ).join('')}
-                </select>
-              </span>
-              <span class="exp-field-hint">Chọn nhanh</span>
+              <span>Số tiền <span class="exp-req-mark" aria-hidden="true">*</span></span>
+              <span class="exp-field-hint">Chọn nhanh bên dưới</span>
             </div>
 
             <div class="exp-amount-group">
-              <span class="exp-amount-prefix">${escapeHtml(currencyMeta.symbol)}</span>
+              <div class="exp-amount-currency-wrap">
+                <select
+                  data-expense-field="currency"
+                  aria-label="Chọn loại tiền tệ"
+                  class="exp-amount-currency-select"
+                >
+                  ${CURRENCY_CODES.map(
+                    (code) => `<option value="${code}" ${code === currencyMeta.code ? 'selected' : ''}>${code} ${CURRENCIES[code].symbol}</option>`
+                  ).join('')}
+                </select>
+                <svg class="exp-amount-currency-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 8l4 4 4-4" />
+                </svg>
+              </div>
               <input
                 id="exp-amount-input"
                 type="number"
