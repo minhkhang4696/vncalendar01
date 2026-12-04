@@ -4635,6 +4635,7 @@ function renderCostsTabHtml() {
               ${visibleItems
                 .map((item) => {
                   const basisLabel = item.pricingBasis === 'per_group' ? 'Cả đoàn / Dùng chung' : 'Theo người';
+                  const accentColor = COST_CATEGORY_COLORS[item.category] || '#8b9282';
                   const subCalc =
                     item.pricingBasis === 'per_group'
                       ? `${formatVnd(item.perPersonAmount)} / người`
@@ -4642,7 +4643,7 @@ function renderCostsTabHtml() {
                       ? `${headcount} × ${formatVnd(item.amountVnd)}`
                       : '1 người';
                   return `
-                    <article class="tp-item-row tp-cost-row">
+                    <article class="tp-item-row tp-cost-row" style="--cost-accent: ${escapeHtml(accentColor)};">
                       <div class="tp-item-main">
                         <p class="tp-item-meta">${escapeHtml(`${item.category} · ${basisLabel}`)}</p>
                         <h4 class="tp-item-title">${escapeHtml(item.title)}</h4>
