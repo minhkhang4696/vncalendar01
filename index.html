@@ -898,6 +898,10 @@
       padding: 0.8rem 1rem;
     }
 
+    .destination-overview[hidden] {
+      display: none;
+    }
+
     .destination-overview-main {
       min-width: 0;
       flex: 1 1 auto;
@@ -7739,31 +7743,23 @@
 
       function renderDestinationOverview() {
         const container = document.getElementById('destination-overview');
+        if (state.destinationId === 'vn') {
+          container.hidden = true;
+          container.classList.add('hidden');
+          container.innerHTML = '';
+          renderDestinationSelector('header-destination-picker');
+          return;
+        }
+
+        container.hidden = false;
+        container.classList.remove('hidden');
         const destination = getDestination(state.destinationId);
         const activeDestinations = state.destinationId === 'all'
           ? INTERNATIONAL_DESTINATION_IDS.map(getDestination)
           : [destination];
         const summary = state.destinationId === 'all'
           ? 'So sánh mùa đẹp của 7 điểm đến theo từng tháng.'
-          : state.destinationId === 'vn'
-          ? 'Bắc đẹp T3–4, T10–11 · Trung T2–4 · Nam T12–4.'
           : destination.season;
-        const vnBestMonthChips = state.destinationId === 'vn'
-          ? destination.bestMonths
-              .map(
-                (month) => `
-                  <button
-                    type="button"
-                    data-action="scroll-month"
-                    data-month="${month - 1}"
-                    class="quiet-month-pill px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
-                  >
-                    T${month}
-                  </button>
-                `
-              )
-              .join('')
-          : '';
 
         container.innerHTML = `
           <div class="destination-overview-main">
@@ -7772,14 +7768,9 @@
                 <span class="destination-flag" aria-hidden="true">${getFlagMarkup(destination.id)}</span>
                 <span>${escapeHtml(destination.name)}</span>
               </h2>
-              ${
-                vnBestMonthChips
-                  ? `<div class="dest-best-months-row"><span class="dest-best-label">Nên đi:</span>${vnBestMonthChips}</div>`
-                  : ''
-              }
             </div>
             <p class="text-xs text-slate-600 leading-snug">${escapeHtml(summary)}</p>
-            ${state.destinationId === 'vn' ? '' : renderRecommendedMonthsSummary(activeDestinations)}
+            ${renderRecommendedMonthsSummary(activeDestinations)}
           </div>
           <div id="destination-picker" class="destination-picker" aria-label="Chọn điểm đến"></div>
         `;
