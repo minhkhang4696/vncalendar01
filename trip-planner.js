@@ -662,6 +662,113 @@ function getTripCityDisplayLabel(item) {
   return fallback ? appendTripYear(fallback, item) : 'Chuyến đi chưa đặt tên';
 }
 
+const TRIP_FLAG_SVGS = {
+  all: '<svg class="country-flag-svg country-flag-svg-all" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3a15 15 0 010 18M12 3a15 15 0 000 18" stroke="currentColor" stroke-width="1.5"/></svg>',
+  vn: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#da251d"/><path d="m15 3 1.7 5.2h5.5l-4.45 3.2 1.7 5.2-4.45-3.2-4.45 3.2 1.7-5.2-4.45-3.2h5.5z" fill="#ffdf00"/></svg>',
+  kr: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><path d="M15 5a5 5 0 0 1 0 10 2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5" fill="#cd2e3a"/><path d="M15 15a5 5 0 0 1 0-10 2.5 2.5 0 0 0 0 5 2.5 2.5 0 0 1 0 5" fill="#0047a0"/></svg>',
+  jp: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="5.5" fill="#bc002d"/></svg>',
+  tw: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fe0000"/><rect width="13" height="10" fill="#000095"/><circle cx="6.5" cy="5" r="2.6" fill="#fff"/><circle cx="6.5" cy="5" r="1.35" fill="#000095"/></svg>',
+  th: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#a51931"/><rect y="4" width="30" height="12" fill="#fff"/><rect y="7" width="30" height="6" fill="#2d2a4a"/></svg>',
+  id: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="10" fill="#ce1126"/><rect y="10" width="30" height="10" fill="#fff"/></svg>',
+  cn: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#de2910"/><path d="m7 3 .9 2.7h2.9L8.5 7.4l.9 2.7L7 8.4l-2.4 1.7.9-2.7-2.3-1.7h2.9z" fill="#ffde00"/></svg>',
+  hk: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#de2910"/><circle cx="15" cy="10" r="4.2" fill="#fff"/><circle cx="15" cy="10" r="1.4" fill="#de2910"/></svg>',
+  sg: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="10" fill="#ef3340"/><rect y="10" width="30" height="10" fill="#fff"/><circle cx="7.2" cy="5" r="3" fill="#fff"/><circle cx="8.5" cy="5" r="2.6" fill="#ef3340"/></svg>',
+  my: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><rect y="0" width="30" height="2.8" fill="#cc0001"/><rect y="5.6" width="30" height="2.8" fill="#cc0001"/><rect y="11.2" width="30" height="2.8" fill="#cc0001"/><rect y="16.8" width="30" height="3.2" fill="#cc0001"/><rect width="14" height="11" fill="#010066"/><circle cx="6.2" cy="5.5" r="3.1" fill="#ffcc00"/><circle cx="7.4" cy="5.5" r="2.6" fill="#010066"/></svg>',
+  ph: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="10" fill="#0038a8"/><rect y="10" width="30" height="10" fill="#ce1126"/><polygon points="0,0 13,10 0,20" fill="#fff"/><circle cx="4.5" cy="10" r="2.2" fill="#fcd116"/></svg>',
+  kh: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#032ea1"/><rect y="5" width="30" height="10" fill="#e00025"/><path d="M10 13h10v-2h-1.5V9.5L17 8.5V7h-4v1.5l-1.5 1V11H10z" fill="#fff"/></svg>',
+  la: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ce1126"/><rect y="5" width="30" height="10" fill="#002868"/><circle cx="15" cy="10" r="3.6" fill="#fff"/></svg>',
+  eu: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#003399"/><g fill="#ffcc00"><circle cx="15" cy="4" r="1"/><circle cx="19.2" cy="5.5" r="1"/><circle cx="21" cy="10" r="1"/><circle cx="19.2" cy="14.5" r="1"/><circle cx="15" cy="16" r="1"/><circle cx="10.8" cy="14.5" r="1"/><circle cx="9" cy="10" r="1"/><circle cx="10.8" cy="5.5" r="1"/></g></svg>',
+  de: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="6.67" fill="#000"/><rect y="6.67" width="30" height="6.66" fill="#dd0000"/><rect y="13.33" width="30" height="6.67" fill="#ffce00"/></svg>',
+  fr: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="10" height="20" fill="#0055a4"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ef4135"/></svg>',
+  it: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="10" height="20" fill="#009246"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ce2b37"/></svg>',
+  ch: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#d52b1e"/><path d="M12 4h6v4h4v5h-4v4h-6v-4H8V8h4z" fill="#fff"/></svg>',
+  nl: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="6.67" fill="#ae1c28"/><rect y="6.67" width="30" height="6.66" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#21468b"/></svg>',
+  be: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="10" height="20" fill="#000"/><rect x="10" width="10" height="20" fill="#fae042"/><rect x="20" width="10" height="20" fill="#ed2939"/></svg>',
+  es: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="5" fill="#aa151b"/><rect y="5" width="30" height="10" fill="#f1bf00"/><rect y="15" width="30" height="5" fill="#aa151b"/></svg>',
+  gb: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169"/><path d="M0 0l30 20M30 0L0 20" stroke="#fff" stroke-width="3.6"/><path d="M0 0l30 20M30 0L0 20" stroke="#c8102e" stroke-width="1.6"/><path d="M15 0v20M0 10h30" stroke="#fff" stroke-width="5"/><path d="M15 0v20M0 10h30" stroke="#c8102e" stroke-width="3"/></svg>',
+  au: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#00008b"/><rect width="14" height="10" fill="#012169"/><path d="M0 0l14 10M14 0L0 10" stroke="#fff" stroke-width="1.8"/><path d="M7 0v10M0 5h14" stroke="#fff" stroke-width="2.4"/><path d="M7 0v10M0 5h14" stroke="#c8102e" stroke-width="1.3"/><circle cx="22" cy="6" r="1.2" fill="#fff"/><circle cx="25" cy="9.5" r="1" fill="#fff"/><circle cx="21" cy="14" r="1.2" fill="#fff"/><circle cx="7" cy="15" r="1.6" fill="#fff"/></svg>',
+  nz: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#00247d"/><rect width="14" height="10" fill="#012169"/><path d="M7 0v10M0 5h14" stroke="#fff" stroke-width="2.2"/><path d="M7 0v10M0 5h14" stroke="#cc142b" stroke-width="1.2"/><circle cx="22" cy="5.5" r="1.2" fill="#cc142b"/><circle cx="25" cy="9.5" r="1.1" fill="#cc142b"/><circle cx="22" cy="14.5" r="1.3" fill="#cc142b"/><circle cx="19" cy="9.5" r="1.1" fill="#cc142b"/></svg>',
+  us: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><rect y="0" width="30" height="2.8" fill="#b22234"/><rect y="5.6" width="30" height="2.8" fill="#b22234"/><rect y="11.2" width="30" height="2.8" fill="#b22234"/><rect y="16.8" width="30" height="3.2" fill="#b22234"/><rect width="14" height="11" fill="#3c3b6e"/></svg>',
+  ca: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="8" height="20" fill="#ff0000"/><rect x="8" width="14" height="20" fill="#fff"/><rect x="22" width="8" height="20" fill="#ff0000"/><path d="M15 4.5l1.2 3.2 2.5-.8-1.1 2.7 2 .9-3.6 1.8.4 2.7h-2.8l.4-2.7-3.6-1.8 2-.9-1.1-2.7 2.5.8z" fill="#ff0000"/></svg>',
+  tr: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#e30a17"/><circle cx="12.5" cy="10" r="4.8" fill="#fff"/><circle cx="13.8" cy="10" r="3.8" fill="#e30a17"/><circle cx="18.5" cy="10" r="1.4" fill="#fff"/></svg>',
+  ae: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="6.67" fill="#00732f"/><rect y="6.67" width="30" height="6.66" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#000"/><rect width="8" height="20" fill="#ff0000"/></svg>',
+  in: '<svg class="country-flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="6.67" fill="#ff9933"/><rect y="6.67" width="30" height="6.66" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#138808"/><circle cx="15" cy="10" r="2.2" fill="none" stroke="#000080" stroke-width="0.9"/></svg>',
+};
+
+function normalizeFlagSearchText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase();
+}
+
+function matchCountryCodeFromText(text) {
+  const norm = normalizeFlagSearchText(text);
+  if (!norm) return '';
+  const patterns = [
+    ['kr', /\b(han quoc|korea|seoul|busan|jeju|incheon|daegu|gyeongju|gangwon|nami)\b/],
+    ['jp', /\b(nhat ban|japan|tokyo|osaka|kyoto|hokkaido|sapporo|fukuoka|nagoya|okinawa|nara|fuji|shinjuku|kobe|hiroshima)\b/],
+    ['tw', /\b(dai loan|taiwan|dai bac|taipei|taichung|kaohsiung|cao hung|dai trung|tainan|alishan|jiufen)\b/],
+    ['th', /\b(thai lan|thailand|bangkok|phuket|chiang mai|pattaya|krabi|samui|ayutthaya)\b/],
+    ['id', /\b(indonesia|bali|ubud|seminyak|jakarta|lombok|yogyakarta|komodo|canggu|nusa penida|kuta|uluwatu)\b/],
+    ['cn', /\b(trung quoc|china|bac kinh|beijing|thuong hai|shanghai|thanh do|chengdu|trung khanh|chongqing|hang chau|hangzhou|le giang|lijiang|truong gia gioi|zhangjiajie|quang chau|guangzhou|tham quyen|shenzhen|tay an|xian|con minh|kunming|dai ly|dali|phuong hoang)\b/],
+    ['hk', /\b(hong kong|hongkong)\b/],
+    ['sg', /\b(singapore|sentosa)\b/],
+    ['my', /\b(malaysia|kuala lumpur|penang|langkawi|malacca|melaka|kota kinabalu)\b/],
+    ['ph', /\b(philippines|manila|cebu|boracay|palawan|el nido)\b/],
+    ['kh', /\b(campuchia|cambodia|siem reap|phnom penh|angkor)\b/],
+    ['la', /\b(lao|laos|luang prabang|vientiane|vang vieng)\b/],
+    ['fr', /\b(phap|france|paris|nice|lyon|marseille|provence|colmar|strasbourg)\b/],
+    ['it', /\b(italia|italy|rome|roma|venice|florence|milan|amalfi|dolomites|naples|cinque terre|nuoc y)\b/],
+    ['ch', /\b(thuy si|thuy sy|switzerland|zurich|geneva|interlaken|lucerne|zermatt|grindelwald|bern)\b/],
+    ['de', /\b(nuoc duc|germany|berlin|munich|frankfurt|hamburg|cologne|heidelberg)\b/],
+    ['nl', /\b(ha lan|netherlands|amsterdam|rotterdam|giethoorn)\b/],
+    ['be', /\b(nuoc bi|belgium|brussels|bruges|ghent|antwerp)\b/],
+    ['es', /\b(tay ban nha|spain|barcelona|madrid|seville|granada|valencia)\b/],
+    ['gb', /\b(vuong quoc anh|united kingdom|england|scotland|london|edinburgh|manchester|nuoc anh)\b/],
+    ['au', /\b(nuoc uc|australia|sydney|melbourne|brisbane|perth|gold coast|tasmania)\b/],
+    ['nz', /\b(new zealand|auckland|queenstown|christchurch)\b/],
+    ['us', /\b(hoa ky|nuoc my|usa|united states|new york|los angeles|san francisco|las vegas|hawaii|seattle|chicago|boston)\b/],
+    ['ca', /\b(canada|vancouver|toronto|banff|montreal|quebec)\b/],
+    ['tr', /\b(tho nhi ky|turkey|istanbul|cappadocia|antalya)\b/],
+    ['ae', /\b(dubai|abu dhabi|uae)\b/],
+    ['in', /\b(an do|india|delhi|mumbai|jaipur|agra|ladakh|kashmir)\b/],
+    ['eu', /\b(chau au|europe|schengen)\b/],
+    ['vn', /\b(viet nam|vietnam|ha noi|hanoi|sai gon|saigon|ho chi minh|da nang|danang|phu quoc|nha trang|da lat|dalat|hoi an|hue|sa pa|sapa|ha long|halong|ninh binh|quy nhon|con dao|mui ne|phan thiet|vung tau|can tho|ha giang|moc chau|cao bang|cat ba|tuy hoa|phu yen)\b/],
+  ];
+  for (const [code, regex] of patterns) {
+    if (regex.test(norm)) {
+      return code;
+    }
+  }
+  return '';
+}
+
+function resolveTripCountryCode(item) {
+  if (!item) return 'all';
+  const rawId = String(item.destinationId || '').trim().toLowerCase();
+  const textCandidates = [item.destinationName, item.city, item.title].filter(Boolean).join(' ');
+  const textMatch = matchCountryCodeFromText(textCandidates);
+
+  if (rawId && rawId !== 'all') {
+    const mappedId = rawId === 'bali' ? 'id' : rawId;
+    if (mappedId === 'eu' && textMatch && textMatch !== 'eu') {
+      return textMatch;
+    }
+    if (TRIP_FLAG_SVGS[mappedId]) {
+      return mappedId;
+    }
+  }
+
+  return textMatch || 'all';
+}
+
+function getTripFlagSvg(item) {
+  const code = resolveTripCountryCode(item);
+  return TRIP_FLAG_SVGS[code] || TRIP_FLAG_SVGS.all;
+}
+
 function formatSavedTravelersLabel(travelersValue, fallbackCount = 0) {
   const raw = String(travelersValue || '').trim();
   if (raw) {
@@ -3491,7 +3598,10 @@ function renderTripSidebarHtml() {
       >
         <div class="tp-trip-card-body">
           <div class="tp-trip-card-title">
-            <span class="truncate">${escapeHtml(cityLabel)}</span>
+            <span class="tp-trip-card-name">
+              <span class="tp-trip-flag" aria-hidden="true">${getTripFlagSvg(item)}</span>
+              <span class="truncate">${escapeHtml(cityLabel)}</span>
+            </span>
             ${statusTag ? `<span class="tp-trip-card-dirty">${escapeHtml(statusTag)}</span>` : ''}
           </div>
           <p class="tp-trip-card-meta truncate">${escapeHtml(metaText)}</p>
@@ -3597,7 +3707,10 @@ function renderMobileBackBarHtml(isCurrentSavedOnSheet = false, compactInfo = nu
       </button>
 
       <div class="tp-mobile-title-block">
-        <p class="tp-mobile-bar-title">${escapeHtml(titleText)}</p>
+        <p class="tp-mobile-bar-title">
+          <span class="tp-trip-flag tp-trip-flag-sm" aria-hidden="true">${getTripFlagSvg(trip)}</span>
+          <span class="tp-mobile-bar-title-text">${escapeHtml(titleText)}</span>
+        </p>
         <p class="tp-mobile-bar-meta">${escapeHtml(metaText)}${
           metaText && costText ? ' · ' : ''
         }${costText ? `<span class="tp-meta-cost">${escapeHtml(costText)}</span>` : ''}</p>
@@ -4202,80 +4315,47 @@ function renderItineraryTabHtml() {
       ? sortedGroups
       : sortedGroups.filter((g) => String(g.dayNumber) === activeDayFilter);
 
-  const dayOrder = ['all', ...sortedGroups.map((g) => String(g.dayNumber))];
-  const activeDayIndex = Math.max(0, dayOrder.indexOf(activeDayFilter));
-  const canStepPrev = activeDayIndex > 0;
-  const canStepNext = activeDayIndex < dayOrder.length - 1;
-  const totalActivitiesCount = items.length;
-
   return `
     <div class="tp-tab-section">
-      <div class="tp-tl-bar">
+      <div class="tp-tl-bar ${sortedGroups.length > 1 ? '' : 'is-compact'}">
         ${
           sortedGroups.length > 1
             ? `
-              <div class="tp-tl-day-controls">
-                <div class="tp-tl-day-select-wrap">
-                  <select
-                    data-planner-select="itinerary-day"
-                    class="tp-tl-day-select"
-                    aria-label="Chọn ngày lịch trình"
-                  >
-                    <option value="all" ${activeDayFilter === 'all' ? 'selected' : ''}>
-                      Tất cả · ${sortedGroups.length} ngày (${totalActivitiesCount} hđ)
-                    </option>
-                    ${sortedGroups
-                      .map((g) => {
-                        const dayKey = String(g.dayNumber);
-                        const shortDate = g.date ? ` · ${formatShortViDate(g.date)}` : '';
-                        return `<option value="${dayKey}" ${activeDayFilter === dayKey ? 'selected' : ''}>Ngày ${g.dayNumber}${escapeHtml(shortDate)} (${g.items.length} hđ)</option>`;
-                      })
-                      .join('')}
-                  </select>
-                  <span class="tp-tl-day-select-chevron" aria-hidden="true">
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 8l4 4 4-4" />
-                    </svg>
-                  </span>
-                </div>
-
-                <div class="tp-tl-step-group" role="group" aria-label="Chuyển ngày trước hoặc sau">
+              <div class="tp-tl-day-strip-shell" id="tp-tl-day-shell">
+                <div class="tp-tl-day-nav" id="tp-tl-day-nav" role="group" aria-label="Lọc lịch trình theo ngày">
                   <button
                     type="button"
-                    data-planner-action="step-itinerary-day"
-                    data-step="-1"
-                    class="tp-tl-step-btn"
-                    aria-label="Ngày trước"
-                    ${canStepPrev ? '' : 'disabled'}
+                    data-planner-action="set-itinerary-day"
+                    data-day="all"
+                    class="tp-tl-day-btn ${activeDayFilter === 'all' ? 'is-active' : ''}"
+                    aria-pressed="${activeDayFilter === 'all' ? 'true' : 'false'}"
                   >
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M12.5 5.5L8 10l4.5 4.5" />
-                    </svg>
+                    <span class="tp-tl-day-kicker">Tất cả</span>
+                    <span class="tp-tl-day-val">${sortedGroups.length} ngày</span>
                   </button>
-                  <button
-                    type="button"
-                    data-planner-action="step-itinerary-day"
-                    data-step="1"
-                    class="tp-tl-step-btn"
-                    aria-label="Ngày tiếp theo"
-                    ${canStepNext ? '' : 'disabled'}
-                  >
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 5.5L12 10l-4.5 4.5" />
-                    </svg>
-                  </button>
+                  ${sortedGroups
+                    .map((g) => {
+                      const dayKey = String(g.dayNumber);
+                      const isActive = activeDayFilter === dayKey;
+                      const bottomVal = g.date ? formatShortViDate(g.date) : `${g.items.length} hđ`;
+                      return `
+                        <button
+                          type="button"
+                          data-planner-action="set-itinerary-day"
+                          data-day="${dayKey}"
+                          class="tp-tl-day-btn ${isActive ? 'is-active' : ''}"
+                          aria-pressed="${isActive ? 'true' : 'false'}"
+                        >
+                          <span class="tp-tl-day-kicker">Ngày ${g.dayNumber}</span>
+                          <span class="tp-tl-day-val">${escapeHtml(bottomVal)}</span>
+                        </button>
+                      `;
+                    })
+                    .join('')}
                 </div>
               </div>
             `
-            : `
-              <p class="tp-panel-sub">
-                ${
-                  plannerState.trip.summary
-                    ? escapeHtml(plannerState.trip.summary)
-                    : 'Thêm hoạt động theo từng ngày để quản lý lịch trình rõ ràng.'
-                }
-              </p>
-            `
+            : ''
         }
 
         <button type="button" data-planner-action="open-editor" data-tab="itinerary" class="tp-btn-secondary tp-tl-add-btn">
@@ -4283,53 +4363,7 @@ function renderItineraryTabHtml() {
         </button>
       </div>
 
-      ${
-        sortedGroups.length > 1 && plannerState.trip.summary
-          ? `<p class="tp-tl-summary-note">${escapeHtml(plannerState.trip.summary)}</p>`
-          : ''
-      }
-
       ${renderItemEditorHtml('itinerary')}
-
-      ${
-        sortedGroups.length > 1
-          ? `
-            <div class="tp-tl-day-strip-shell" id="tp-tl-day-shell">
-              <div class="tp-tl-day-nav" id="tp-tl-day-nav" role="group" aria-label="Lọc lịch trình theo ngày">
-                <button
-                  type="button"
-                  data-planner-action="set-itinerary-day"
-                  data-day="all"
-                  class="tp-tl-day-btn ${activeDayFilter === 'all' ? 'is-active' : ''}"
-                  aria-pressed="${activeDayFilter === 'all' ? 'true' : 'false'}"
-                >
-                  <span class="tp-tl-day-kicker">Tất cả</span>
-                  <span class="tp-tl-day-val">${sortedGroups.length} ngày</span>
-                </button>
-                ${sortedGroups
-                  .map((g) => {
-                    const dayKey = String(g.dayNumber);
-                    const isActive = activeDayFilter === dayKey;
-                    const bottomVal = g.date ? formatShortViDate(g.date) : `${g.items.length} hđ`;
-                    return `
-                      <button
-                        type="button"
-                        data-planner-action="set-itinerary-day"
-                        data-day="${dayKey}"
-                        class="tp-tl-day-btn ${isActive ? 'is-active' : ''}"
-                        aria-pressed="${isActive ? 'true' : 'false'}"
-                      >
-                        <span class="tp-tl-day-kicker">Ngày ${g.dayNumber}</span>
-                        <span class="tp-tl-day-val">${escapeHtml(bottomVal)}</span>
-                      </button>
-                    `;
-                  })
-                  .join('')}
-              </div>
-            </div>
-          `
-          : ''
-      }
 
       ${
         sortedGroups.length === 0
@@ -4939,7 +4973,10 @@ function renderPlanner() {
 
             <section class="tp-detail-header" aria-labelledby="tp-drawer-heading">
               <div class="tp-detail-info">
-                <h2 id="tp-drawer-heading" class="tp-title">${escapeHtml(trip.title ? appendTripYear(trip.title, trip) : 'Lập kế hoạch chuyến đi')}</h2>
+                <h2 id="tp-drawer-heading" class="tp-title">
+                  <span class="tp-trip-flag tp-trip-flag-lg" aria-hidden="true">${getTripFlagSvg(trip)}</span>
+                  <span class="tp-title-text">${escapeHtml(trip.title ? appendTripYear(trip.title, trip) : 'Lập kế hoạch chuyến đi')}</span>
+                </h2>
                 <p class="tp-meta">${escapeHtml(primaryMetaParts.join(' · '))}</p>
                 ${
                   secondaryMetaParts.length > 0 || estimatedCostLabel
@@ -5643,10 +5680,16 @@ function setupEventListeners() {
       scheduleWorkspaceCacheSave();
       if (tripField === 'title') {
         const displayTitle = el.value ? appendTripYear(el.value, plannerState.trip) : 'Lập kế hoạch chuyến đi';
-        const heading = document.getElementById('tp-drawer-heading');
-        if (heading) heading.textContent = displayTitle;
-        const mobileTitle = root.querySelector('.tp-mobile-bar-title');
-        if (mobileTitle) mobileTitle.textContent = displayTitle;
+        const headingText = root.querySelector('#tp-drawer-heading .tp-title-text');
+        if (headingText) headingText.textContent = displayTitle;
+        const mobileTitleText = root.querySelector('.tp-mobile-bar-title-text');
+        if (mobileTitleText) mobileTitleText.textContent = displayTitle;
+      }
+      if (tripField === 'title' || tripField === 'destinationName' || tripField === 'city') {
+        const nextFlagSvg = getTripFlagSvg(plannerState.trip);
+        root.querySelectorAll('#tp-drawer-heading .tp-trip-flag, .tp-mobile-bar-title .tp-trip-flag').forEach((flagEl) => {
+          flagEl.innerHTML = nextFlagSvg;
+        });
       }
       return;
     }
@@ -5919,7 +5962,6 @@ function openBudgetEditorForSelectedTrip() {
   if (!trip) return;
   const currency = trip.budgetCurrency || getDefaultCurrencyForDestination(trip.destinationId, trip.destinationName);
   const resolved = getResolvedFxRate(currency, trip);
-  plannerState.expenses.activeTab = 'budget';
   plannerState.expenses.showBudgetEditor = true;
   plannerState.expenses.budgetDraft = {
     budgetVnd: trip.budgetVnd > 0 ? String(trip.budgetVnd) : '',
@@ -6192,7 +6234,13 @@ function renderBudgetEditorHtml(trip, plannedCostTotal) {
   return `
     <section class="exp-budget-editor" aria-label="Thiết lập ngân sách chuyến đi">
       <div class="exp-budget-editor-head">
-        <h3 class="exp-budget-editor-title">Thiết lập ngân sách cho "${escapeHtml(appendTripYear(trip.title, trip))}"</h3>
+        <h3 class="exp-budget-editor-title">
+          <span>Thiết lập ngân sách cho</span>
+          <span class="tp-inline-trip-label">
+            <span class="tp-trip-flag tp-trip-flag-sm" aria-hidden="true">${getTripFlagSvg(trip)}</span>
+            <span>${escapeHtml(appendTripYear(trip.title, trip))}</span>
+          </span>
+        </h3>
         <button type="button" data-expense-action="close-budget-editor" class="tp-text-btn">Đóng</button>
       </div>
 
@@ -6332,7 +6380,10 @@ function renderExpenseModalHtml(trip) {
               <h3 id="exp-modal-heading" class="exp-modal-title">${
                 isEdit ? 'Chỉnh sửa khoản chi' : 'Ghi nhận chi tiêu'
               }</h3>
-              <p class="exp-modal-sub truncate">${escapeHtml(appendTripYear(trip.title, trip))} · ${escapeHtml(trip.destinationName)}</p>
+              <p class="exp-modal-sub">
+                <span class="tp-trip-flag tp-trip-flag-sm" aria-hidden="true">${getTripFlagSvg(trip)}</span>
+                <span class="truncate">${escapeHtml(appendTripYear(trip.title, trip))} · ${escapeHtml(trip.destinationName)}</span>
+              </p>
             </div>
           </div>
           <button
@@ -6774,7 +6825,7 @@ function renderExpensesPage() {
           })
           .join('');
 
-  const activeExpTab = ['history', 'breakdown', 'budget'].includes(plannerState.expenses.activeTab)
+  const activeExpTab = ['history', 'breakdown'].includes(plannerState.expenses.activeTab)
     ? plannerState.expenses.activeTab
     : 'history';
 
@@ -6841,13 +6892,6 @@ function renderExpensesPage() {
                 : 'Chưa có khoản chi thực tế nào cho chuyến đi này'
             }</p>
           </div>
-          <span class="exp-panel-stat">
-            ${
-              isForeignTrip && totalSpentLocal > 0
-                ? `<strong>${escapeHtml(formatOriginalAmount(totalSpentLocal, tripCurrencyMeta.code))}</strong> <span class="exp-panel-stat-sub">≈ ${formatVnd(totalSpentVnd)}</span>`
-                : `<strong>${formatVnd(totalSpentVnd)}</strong> · ${expenses.length} khoản`
-            }
-          </span>
         </div>
         ${
           activeCategories.length === 0
@@ -6877,11 +6921,16 @@ function renderExpensesPage() {
                             <span class="truncate">${escapeHtml(b.category)} (${b.count})</span>
                           </span>
                           <span class="exp-cat-amount">
-                            ${
+                            <strong class="exp-cat-amount-main">${
                               isForeignTrip && catLocal > 0
-                                ? `<strong>${escapeHtml(formatOriginalAmount(catLocal, tripCurrencyMeta.code))}</strong> <span class="exp-cat-amount-sub">≈ ${formatVnd(b.total)} · ${pct}%</span>`
-                                : `<strong>${formatVnd(b.total)}</strong> · ${pct}%`
-                            }
+                                ? escapeHtml(formatOriginalAmount(catLocal, tripCurrencyMeta.code))
+                                : formatVnd(b.total)
+                            }</strong>
+                            <span class="exp-cat-amount-sub">${
+                              isForeignTrip && catLocal > 0
+                                ? `≈ ${formatVnd(b.total)} · ${pct}%`
+                                : `${pct}%`
+                            }</span>
                           </span>
                         </div>
                         <div class="exp-cat-bar-track">
@@ -6893,130 +6942,6 @@ function renderExpensesPage() {
                   .join('')}
               </div>
             `
-        }
-      </div>
-    `;
-  } else {
-    workspacePanelHtml = `
-      <div class="exp-tab-panel" role="tabpanel" aria-label="Tổng quan ngân sách và chi tiêu thực tế">
-        <div class="exp-panel-head">
-          <div>
-            <h3 class="exp-panel-title">Ngân sách &amp; hạn mức chuyến đi</h3>
-            <p class="exp-field-hint">${escapeHtml(tripMetaParts.join(' · '))}</p>
-          </div>
-          <button
-            type="button"
-            data-expense-action="toggle-budget-editor"
-            class="tp-btn-secondary"
-          >
-            ${
-              plannerState.expenses.showBudgetEditor
-                ? 'Ẩn form chỉnh sửa'
-                : effectiveBudget > 0
-                ? 'Sửa ngân sách'
-                : 'Đặt ngân sách'
-            }
-          </button>
-        </div>
-
-        ${renderBudgetEditorHtml(selectedTrip, plannedCostTotal)}
-
-        <div class="exp-kpi-grid">
-          <div class="exp-kpi-box">
-            <div class="exp-kpi-label">
-              <span>Ngân sách chuyến đi</span>
-              <button type="button" data-expense-action="toggle-budget-editor" class="tp-text-btn" style="font-size:0.7rem;">
-                ${effectiveBudget > 0 ? 'Sửa' : 'Nhập'}
-              </button>
-            </div>
-            <div class="exp-kpi-val">
-              ${
-                effectiveBudget > 0
-                  ? isForeignTrip
-                    ? escapeHtml(formatOriginalAmount(effectiveBudgetLocal, tripCurrencyMeta.code))
-                    : formatVnd(effectiveBudget)
-                  : 'Chưa đặt'
-              }
-            </div>
-            <div class="exp-kpi-sub">
-              ${
-                effectiveBudget > 0 && isForeignTrip
-                  ? `≈ ${formatVnd(effectiveBudget)}${
-                      plannedCostTotal > 0 ? ` · Kế hoạch: ${formatVnd(plannedCostTotal)}` : ''
-                    }`
-                  : plannedCostTotal > 0
-                  ? `Dự kiến trong Kế hoạch: ${formatVnd(plannedCostTotal)}`
-                  : selectedTrip.budgetNotes
-                  ? escapeHtml(selectedTrip.budgetNotes)
-                  : 'Nhấn "Đặt ngân sách" để theo dõi hạn mức'
-              }
-            </div>
-          </div>
-
-          <div class="exp-kpi-box is-spent">
-            <div class="exp-kpi-label">
-              <span>Đã chi thực tế</span>
-              <span>${effectiveBudget > 0 ? `${usedPct}% · ` : ''}${expenses.length} khoản</span>
-            </div>
-            <div class="exp-kpi-val">
-              ${isForeignTrip ? escapeHtml(formatOriginalAmount(totalSpentLocal, tripCurrencyMeta.code)) : formatVnd(totalSpentVnd)}
-            </div>
-            <div class="exp-kpi-sub">
-              ${
-                isForeignTrip
-                  ? `≈ ${formatVnd(totalSpentVnd)} (1 ${tripCurrencyMeta.code} ≈ ${VND_FORMATTER.format(resolvedFx.rate)}đ)`
-                  : 'Đã lưu vào Google Sheets'
-              }
-            </div>
-          </div>
-
-          <div class="exp-kpi-box ${effectiveBudget > 0 ? (isOverBudget ? 'is-over' : 'is-safe') : ''}">
-            <div class="exp-kpi-label">
-              <span>${isOverBudget ? 'Vượt ngân sách' : 'Còn lại'}</span>
-              ${effectiveBudget > 0 ? `<span>${isOverBudget ? `+${overPct}%` : `${remainingPct}%`}</span>` : ''}
-            </div>
-            <div class="exp-kpi-val">
-              ${
-                effectiveBudget > 0
-                  ? isForeignTrip
-                    ? `${isOverBudget ? '-' : ''}${escapeHtml(formatOriginalAmount(remainingLocal, tripCurrencyMeta.code))}`
-                    : `${isOverBudget ? '-' : ''}${formatVnd(Math.abs(remainingVnd))}`
-                  : '—'
-              }
-            </div>
-            <div class="exp-kpi-sub">
-              ${
-                effectiveBudget > 0
-                  ? isForeignTrip
-                    ? `≈ ${isOverBudget ? '-' : ''}${formatVnd(Math.abs(remainingVnd))} · ${
-                        isOverBudget ? 'Vượt hạn mức' : 'Trong hạn mức'
-                      }`
-                    : isOverBudget
-                    ? 'Chi tiêu thực tế đang vượt ngân sách đặt ra'
-                    : 'Đang kiểm soát tốt trong hạn mức'
-                  : 'Đặt ngân sách để tính phần còn lại'
-              }
-            </div>
-          </div>
-        </div>
-
-        ${
-          effectiveBudget > 0
-            ? `
-              <div class="exp-progress-block">
-                <div class="exp-progress-meta">
-                  <span>Tiến độ sử dụng ngân sách</span>
-                  <span>${usedPct}% (${formatVnd(totalSpentVnd)} / ${formatVnd(effectiveBudget)})</span>
-                </div>
-                <div class="exp-progress-track">
-                  <div
-                    class="exp-progress-fill ${isOverBudget ? 'is-over' : usedPct >= 80 ? 'is-warn' : ''}"
-                    style="width:${barWidthPct}%;"
-                  ></div>
-                </div>
-              </div>
-            `
-            : ''
         }
       </div>
     `;
@@ -7032,9 +6957,10 @@ function renderExpensesPage() {
           <div class="exp-trip-picker-card">
             <div class="exp-sticky-card-head">
               <label for="exp-trip-selector" class="exp-sticky-card-label">Chuyến đi</label>
-              <span class="exp-sticky-card-tag">${escapeHtml(isForeignTrip ? tripCurrencyMeta.code : 'VNĐ')}</span>
+              <span class="exp-sticky-card-meta">${escapeHtml(isForeignTrip ? tripCurrencyMeta.code : 'VNĐ')}</span>
             </div>
             <div class="exp-trip-select-wrap">
+              <span class="tp-trip-flag exp-trip-select-flag" aria-hidden="true">${getTripFlagSvg(selectedTrip)}</span>
               <select
                 id="exp-trip-selector"
                 data-expense-select="trip"
@@ -7078,7 +7004,12 @@ function renderExpensesPage() {
           >
             <div class="exp-sticky-card-head">
               <span class="exp-sticky-card-label">Ngân sách</span>
-              <span class="exp-sticky-card-tag">${effectiveBudget > 0 ? 'Sửa' : 'Đặt'}</span>
+              <span class="exp-sticky-edit-hint">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 3.5l3 3L7 16H4v-3l9.5-9.5z" />
+                </svg>
+                <span>${effectiveBudget > 0 ? 'Sửa' : 'Đặt'}</span>
+              </span>
             </div>
             <div class="exp-sticky-budget-vals">
               <strong class="exp-sticky-budget-primary">
@@ -7105,67 +7036,83 @@ function renderExpensesPage() {
           </button>
         </section>
 
-        <div class="exp-sticky-summary" aria-label="Tóm tắt đã chi và còn lại">
-          <div class="exp-sticky-stat is-spent">
-            <div class="exp-sticky-stat-head">
-              <span class="exp-sticky-stat-label">Đã chi</span>
-              <span class="exp-sticky-stat-badge">${effectiveBudget > 0 ? `${usedPct}%` : `${expenses.length} khoản`}</span>
-            </div>
-            <div class="exp-sticky-stat-vals">
-              <strong class="exp-sticky-stat-primary">${escapeHtml(stickySpentPrimary)}</strong>
-              <span class="exp-sticky-stat-sub">${escapeHtml(stickySpentSub)}</span>
+        <div class="exp-wallet-wrap">
+          <div class="exp-wallet-card ${isOverBudget ? 'is-over' : usedPct >= 80 && effectiveBudget > 0 ? 'is-warn' : ''}" aria-label="Tiến độ sử dụng ngân sách và số dư">
+            ${
+              effectiveBudget > 0
+                ? `
+                  <div class="exp-wallet-progress">
+                    <div class="exp-wallet-prog-head">
+                      <span class="exp-wallet-prog-label">Tiến độ sử dụng ngân sách</span>
+                      <div class="exp-wallet-prog-figures">
+                        <strong class="exp-wallet-prog-pct ${isOverBudget ? 'is-over' : usedPct >= 80 ? 'is-warn' : ''}">${usedPct}%</strong>
+                        <span class="exp-wallet-prog-ratio">${formatVnd(totalSpentVnd)} / ${formatVnd(effectiveBudget)}</span>
+                      </div>
+                    </div>
+                    <div
+                      class="exp-wallet-track"
+                      role="progressbar"
+                      aria-label="Tiến độ sử dụng ngân sách"
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      aria-valuenow="${Math.min(100, Math.max(0, usedPct))}"
+                    >
+                      <span class="exp-wallet-tick" style="left:25%;" aria-hidden="true"></span>
+                      <span class="exp-wallet-tick" style="left:50%;" aria-hidden="true"></span>
+                      <span class="exp-wallet-tick" style="left:75%;" aria-hidden="true"></span>
+                      <div
+                        class="exp-wallet-fill ${isOverBudget ? 'is-over' : usedPct >= 80 ? 'is-warn' : ''} ${totalSpentVnd > 0 ? 'has-spend' : ''}"
+                        style="width:${barWidthPct}%;"
+                      ></div>
+                    </div>
+                  </div>
+                `
+                : ''
+            }
+
+            <div class="exp-wallet-metrics ${effectiveBudget > 0 ? 'has-progress' : ''}">
+              <div class="exp-wallet-metric">
+                <div class="exp-wallet-metric-head">
+                  <span class="exp-wallet-metric-label">Đã chi</span>
+                  <span class="exp-wallet-metric-note">${expenses.length} khoản</span>
+                </div>
+                <strong class="exp-wallet-metric-val">${escapeHtml(stickySpentPrimary)}</strong>
+                <span class="exp-wallet-metric-sub">${escapeHtml(stickySpentSub)}</span>
+              </div>
+
+              ${
+                effectiveBudget > 0
+                  ? `
+                    <button
+                      type="button"
+                      data-expense-action="toggle-budget-editor"
+                      class="exp-wallet-metric exp-wallet-metric-btn ${isOverBudget ? 'is-over' : 'is-safe'}"
+                    >
+                      <div class="exp-wallet-metric-head">
+                        <span class="exp-wallet-metric-label">${isOverBudget ? 'Vượt ngân sách' : 'Còn lại'}</span>
+                        <span class="exp-wallet-metric-note">${isOverBudget ? `+${overPct}%` : `${remainingPct}%`}</span>
+                      </div>
+                      <strong class="exp-wallet-metric-val">${escapeHtml(stickyRemPrimary)}</strong>
+                      <span class="exp-wallet-metric-sub">${escapeHtml(stickyRemSub)}</span>
+                    </button>
+                  `
+                  : `
+                    <button
+                      type="button"
+                      data-expense-action="toggle-budget-editor"
+                      class="exp-wallet-metric exp-wallet-metric-btn is-unset"
+                    >
+                      <div class="exp-wallet-metric-head">
+                        <span class="exp-wallet-metric-label">Còn lại</span>
+                      </div>
+                      <strong class="exp-wallet-metric-val">Chưa đặt</strong>
+                      <span class="exp-wallet-metric-sub">Nhấn để đặt ngân sách →</span>
+                    </button>
+                  `
+              }
             </div>
           </div>
-
-          ${
-            effectiveBudget > 0
-              ? `
-                <button
-                  type="button"
-                  data-expense-action="set-tab"
-                  data-tab="budget"
-                  class="exp-sticky-stat ${isOverBudget ? 'is-over' : 'is-safe'}"
-                >
-                  <div class="exp-sticky-stat-head">
-                    <span class="exp-sticky-stat-label">${isOverBudget ? 'Vượt ngân sách' : 'Còn lại'}</span>
-                    <span class="exp-sticky-stat-badge">${isOverBudget ? `+${overPct}%` : `${remainingPct}%`}</span>
-                  </div>
-                  <div class="exp-sticky-stat-vals">
-                    <strong class="exp-sticky-stat-primary">${escapeHtml(stickyRemPrimary)}</strong>
-                    <span class="exp-sticky-stat-sub">${escapeHtml(stickyRemSub)}</span>
-                  </div>
-                </button>
-              `
-              : `
-                <button
-                  type="button"
-                  data-expense-action="toggle-budget-editor"
-                  class="exp-sticky-stat is-empty"
-                >
-                  <div class="exp-sticky-stat-head">
-                    <span class="exp-sticky-stat-label">Còn lại</span>
-                  </div>
-                  <div class="exp-sticky-stat-vals">
-                    <strong class="exp-sticky-stat-primary">Chưa đặt</strong>
-                    <span class="exp-sticky-stat-sub">Nhấn để thiết lập →</span>
-                  </div>
-                </button>
-              `
-          }
         </div>
-
-        ${
-          effectiveBudget > 0
-            ? `
-              <div class="exp-sticky-progress" aria-hidden="true">
-                <div
-                  class="exp-sticky-progress-fill ${isOverBudget ? 'is-over' : usedPct >= 80 ? 'is-warn' : ''}"
-                  style="width:${barWidthPct}%;"
-                ></div>
-              </div>
-            `
-            : ''
-        }
 
         <div class="exp-tabs-shell">
           <div class="exp-tabs" role="tablist" aria-label="Mục quản lý chi tiêu">
@@ -7185,17 +7132,11 @@ function renderExpensesPage() {
               data-tab="breakdown"
               class="exp-tab-btn ${activeExpTab === 'breakdown' ? 'is-active' : ''}"
             >Cơ cấu${activeCategories.length > 0 ? ` (${activeCategories.length})` : ''}</button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected="${activeExpTab === 'budget'}"
-              data-expense-action="set-tab"
-              data-tab="budget"
-              class="exp-tab-btn ${activeExpTab === 'budget' ? 'is-active' : ''}"
-            >Ngân sách${effectiveBudget > 0 ? ` · ${usedPct}%` : ''}</button>
           </div>
         </div>
       </div>
+
+      ${renderBudgetEditorHtml(selectedTrip, plannedCostTotal)}
 
       <section class="exp-workspace">
         ${workspacePanelHtml}
@@ -7314,14 +7255,14 @@ function setupExpenseEventListeners() {
       }
       case 'set-tab': {
         const nextTab = expBtn.getAttribute('data-tab') || 'history';
-        if (['history', 'breakdown', 'budget'].includes(nextTab)) {
+        if (['history', 'breakdown'].includes(nextTab)) {
           plannerState.expenses.activeTab = nextTab;
           renderExpensesPage();
         }
         break;
       }
       case 'toggle-budget-editor': {
-        if (plannerState.expenses.activeTab === 'budget' && plannerState.expenses.showBudgetEditor) {
+        if (plannerState.expenses.showBudgetEditor) {
           plannerState.expenses.showBudgetEditor = false;
           renderExpensesPage();
         } else {
