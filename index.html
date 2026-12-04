@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Lịch Né Đông — Lịch Nghỉ Lễ Quốc Gia Việt Nam</title>
 
   <!-- Cấu hình mở toàn màn hình như App độc lập trên iPhone & Android -->
@@ -55,7 +55,17 @@
     html,
     body {
       -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+      touch-action: manipulation;
       scroll-behavior: smooth;
+    }
+
+    button,
+    a,
+    input,
+    select,
+    textarea {
+      touch-action: manipulation;
     }
 
     body.app-page {
@@ -9609,6 +9619,19 @@
           warning.textContent = 'Không tải được dữ liệu ngày lễ quốc tế từ global_calendar.csv. Hãy mở ứng dụng qua máy chủ web và kiểm tra file dữ liệu.';
           document.getElementById('app').prepend(warning);
         });
+      // Ngăn phóng to khi chụm 2 ngón (pinch-to-zoom) trên iPhone Safari
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach((evtName) => {
+        document.addEventListener(evtName, (e) => e.preventDefault(), { passive: false });
+      });
+      document.addEventListener(
+        'touchmove',
+        (e) => {
+          if (e.touches && e.touches.length > 1) {
+            e.preventDefault();
+          }
+        },
+        { passive: false }
+      );
     })();
   </script>
   <script type="module" src="trip-planner.js"></script>
