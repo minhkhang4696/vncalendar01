@@ -263,7 +263,8 @@ const EXTRACT_DOC_SCHEMA = {
           },
           notes: {
             type: Type.STRING,
-            description: 'Baggage allowance, room type, cancellation deadline, passenger name, or total price if present.',
+            description:
+              'For flights, include ALL passenger names ("Hành khách: ...") and complete carry-on & checked baggage for the entire group ("Hành lý mỗi khách: ..." if uniform, or per-passenger "Hành lý: Name 1 (...); Name 2 (...)" if different). For hotels/others, include room type, cancellation deadline, or key remarks.',
           },
         },
         required: ['docType', 'title', 'bookingCode', 'provider', 'dateTime', 'locationOrRoute', 'notes'],
@@ -433,6 +434,8 @@ app.post('/api/gemini/extract-document', async (req, res) => {
     '--- HẾT NỘI DUNG ---',
     '',
     'Chỉ trích xuất thông tin thực sự có trong văn bản (không tự bịa mã đặt chỗ hoặc giờ bay). Nếu có nhiều chặng bay hoặc nhiều đặt phòng, tách thành từng mục riêng trong mảng documents.',
+    'Với vé máy bay: luôn ghi đầy đủ danh sách TẤT CẢ hành khách ("Hành khách: ...") và TOÀN BỘ hành lý xách tay + ký gửi của cả đoàn trong trường notes (ghi "Hành lý mỗi khách: ..." nếu tất cả hành khách giống nhau, hoặc ghi riêng từng khách "Hành lý: Tên 1 (...); Tên 2 (...)" nếu từng người có mức hành lý khác nhau).',
+    'Với khách sạn: ghi rõ ngày giờ nhận/trả phòng trong dateTime (VD: "02/04/2026 15:00 – 06/04/2026 11:00 (4 đêm)"), địa chỉ đầy đủ trong locationOrRoute, và ghi khách lưu trú, loại phòng, bữa sáng, chính sách hủy/thanh toán, mã PIN (nếu có) trong notes.',
   ]
     .filter(Boolean)
     .join('\n');

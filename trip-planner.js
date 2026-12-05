@@ -2600,9 +2600,9 @@ function buildWalletExtractPrompt(rawText, trip) {
           title: 'VN300 · SGN → NRT',
           bookingCode: 'ABC123',
           provider: 'Vietnam Airlines',
-          dateTime: '10/05/2027 00:05 – 08:00',
-          locationOrRoute: 'Tân Sơn Nhất T2 → Narita T1',
-          notes: 'Hành lý ký gửi 23kg',
+          dateTime: '10/05/2027 · 00:05 – 08:00 (5h 55m, Bay thẳng)',
+          locationOrRoute: 'Tân Sơn Nhất (SGN, Terminal 2) → Narita (NRT, Terminal 1)',
+          notes: 'Hành khách: Ông Nguyen Van A (Người lớn), Bà Tran Thi B (Người lớn). Hành lý mỗi khách: 1 × 10kg xách tay, 1 × 23kg ký gửi.',
         },
       ],
     },
@@ -2616,6 +2616,8 @@ function buildWalletExtractPrompt(rawText, trip) {
       ? `Bối cảnh chuyến đi: ${trip.destinationName}${trip.startDate ? ` (${trip.startDate} – ${trip.endDate || trip.startDate})` : ''}.`
       : '',
     'Chỉ trích xuất thông tin thực sự có trong văn bản (không tự bịa mã đặt chỗ hay giờ bay). Nếu có nhiều chặng bay hoặc nhiều phòng khách sạn, tách thành từng mục riêng trong mảng documents.',
+    'Với vé máy bay: luôn ghi đầy đủ danh sách TẤT CẢ hành khách (Hành khách: ...) và TOÀN BỘ hành lý xách tay + ký gửi của cả đoàn trong trường notes. Nếu các hành khách có mức hành lý giống nhau thì ghi rõ "Hành lý mỗi khách: ..."; nếu từng khách có hành lý khác nhau (VD chỉ 1 số khách mua ký gửi) thì ghi rõ theo từng khách: "Hành lý: Tên khách 1 (xách tay 7kg + ký gửi 20kg); Tên khách 2 (xách tay 7kg)".',
+    'Với khách sạn: ghi rõ ngày giờ nhận/trả phòng trong dateTime (VD: "02/04/2026 15:00 – 06/04/2026 11:00 (4 đêm)"), địa chỉ đầy đủ trong locationOrRoute, và ghi khách lưu trú, loại phòng, bữa sáng, chính sách hủy/thanh toán, mã PIN (nếu có) trong notes.',
     'Giá trị docType chỉ dùng một trong 4 loại: "Vé máy bay", "Khách sạn", "Bảo hiểm", "Khác".',
     '',
     'QUAN TRỌNG: Chỉ trả về DUY NHẤT 1 khối mã JSON hợp lệ theo đúng cấu trúc sau:',
@@ -2943,23 +2945,238 @@ function handleCopyWalletPrompt(event = null) {
   }
 }
 
+function formatStructuredBaggageObject(bagObj) {
+  if (!bagObj) return '';
+  if (typeof bagObj === 'string') return bagObj.trim();
+  if (Array.isArray(bagObj)) {
+    return bagObj
+      .map((entry) => formatStructuredBaggageObject(entry))
+      .filter(Boolean)
+      .join(', ');
+  }
+  if (typeof bagObj !== 'object') return '';
+
+  const parts = [];
+  const carry =
+    bagObj.carryOn ??
+    bagObj.carry_on ??
+    bagObj.cabin ??
+    bagObj.handBaggage ??
+    bagObj.hand_baggage ??
+    bagObj.xachTay ??
+    '';
+  const checked =
+    bagObj.checked ??
+    bagObj.checkedBaggage ??
+    bagObj.checked_baggage ??
+    bagObj.kyGui ??
+    '';
+  const detail = bagObj.detail ?? bagObj.allowance ?? bagObj.text ?? bagObj.description ?? '';
+
+  if (carry) {
+    const s = String(carry).trim();
+    parts.push(/xách tay|carry|cabin/i.test(s) ? s : `xách tay ${s}`);
+  }
+  if (checked) {
+    const s = String(checked).trim();
+    parts.push(/ký gửi|kí gửi|checked/i.test(s) ? s : `ký gửi ${s}`);
+  }
+  if (!parts.length && detail) {
+    parts.push(String(detail).trim());
+  }
+  return parts.join(' + ');
+}
+
+function normalizeImportedWalletDoc(doc) {
+  const rawType = String(doc?.docType ?? doc?.doc_type ?? 'Khác').trim();
+  let dateTime = String(doc?.dateTime ?? doc?.date_time ?? '').trim();
+  let locationOrRoute = String(
+    doc?.locationOrRoute ?? doc?.location_or_route ?? doc?.address ?? ''
+  ).trim();
+  let notes = String(doc?.notes ?? doc?.note ?? '').trim();
+  const extraSegments = [];
+
+  // Normalize structured hotel check-in / check-out fields if dateTime wasn't populated
+  if (!dateTime) {
+    const checkIn = String(doc?.checkIn ?? doc?.check_in ?? '').trim();
+    const checkOut = String(doc?.checkOut ?? doc?.check_out ?? '').trim();
+    const nights = doc?.nights ?? doc?.nightCount ?? doc?.night_count;
+    if (checkIn && checkOut) {
+      dateTime = `${checkIn} – ${checkOut}${nights ? ` (${nights} đêm)` : ''}`;
+    } else if (checkIn) {
+      dateTime = checkIn;
+    }
+  }
+
+  const hasPaxInNotes = /(?:Hành khách|Khách lưu trú|Khách|Người đặt|Passengers?|Guests?)\s*:/i.test(notes);
+  const hasBagInNotes = /(?:Hành lý|Baggage|xách tay|ký gửi|kí gửi|carry[\s-]?on|checked)/i.test(notes);
+
+  const rawPassengers =
+    doc?.passengers ??
+    doc?.passengerList ??
+    doc?.passenger_list ??
+    doc?.guests ??
+    doc?.guestList ??
+    doc?.guest_list;
+  const paxBagSegments = [];
+
+  if (Array.isArray(rawPassengers) && rawPassengers.length > 0) {
+    const paxLabels = [];
+    rawPassengers.forEach((p) => {
+      if (typeof p === 'string') {
+        const clean = p.trim();
+        if (clean) paxLabels.push(clean);
+        return;
+      }
+      if (p && typeof p === 'object') {
+        const name = String(p.name ?? p.fullName ?? p.full_name ?? p.passenger ?? p.guest ?? '').trim();
+        const role = String(p.role ?? p.type ?? p.paxType ?? p.category ?? '').trim();
+        if (name) {
+          paxLabels.push(role ? `${name} (${role})` : name);
+        }
+        const bagVal =
+          p.baggage ??
+          p.luggage ??
+          p.baggageAllowance ??
+          p.baggage_allowance ??
+          (p.carryOn || p.carry_on || p.checked || p.checkedBaggage || p.checked_baggage
+            ? {
+                carryOn: p.carryOn ?? p.carry_on,
+                checked: p.checked ?? p.checkedBaggage ?? p.checked_baggage,
+              }
+            : null);
+        const bagStr = formatStructuredBaggageObject(bagVal);
+        if (name && bagStr) {
+          paxBagSegments.push(`${name} (${bagStr})`);
+        }
+      }
+    });
+
+    if (paxLabels.length > 0 && !hasPaxInNotes) {
+      const paxHeading = rawType === 'Khách sạn' ? 'Khách lưu trú' : 'Hành khách';
+      extraSegments.push(`${paxHeading}: ${paxLabels.join(', ')}.`);
+    }
+  } else if (typeof rawPassengers === 'string' && rawPassengers.trim() && !hasPaxInNotes) {
+    const clean = rawPassengers.trim();
+    const paxHeading = rawType === 'Khách sạn' ? 'Khách lưu trú' : 'Hành khách';
+    extraSegments.push(
+      /^(?:Hành khách|Khách lưu trú|Khách)\s*:/i.test(clean) ? clean : `${paxHeading}: ${clean}.`
+    );
+  }
+
+  // Normalize structured hotel metadata fields if present in JSON
+  if (rawType === 'Khách sạn') {
+    const roomType = String(doc?.roomType ?? doc?.room_type ?? doc?.room ?? '').trim();
+    const roomCount = doc?.roomCount ?? doc?.room_count ?? doc?.rooms;
+    if (roomType && !/(?:Loại phòng|Phòng|Room)\s*:/i.test(notes)) {
+      const prefix =
+        Number.isFinite(Number(roomCount)) && Number(roomCount) > 0 && !/^\d+\s*[×x]/i.test(roomType)
+          ? `${Number(roomCount)} × `
+          : '';
+      extraSegments.push(`Loại phòng: ${prefix}${roomType}.`);
+    }
+    const meal = String(doc?.meal ?? doc?.breakfast ?? doc?.mealPlan ?? doc?.meal_plan ?? '').trim();
+    if (meal && !/(?:bữa sáng|ăn sáng|breakfast|meal)/i.test(notes)) {
+      extraSegments.push(`Bữa ăn: ${meal}.`);
+    }
+    const cancellation = String(
+      doc?.cancellation ?? doc?.cancellationPolicy ?? doc?.cancellation_policy ?? ''
+    ).trim();
+    if (cancellation && !/(?:hủy|cancel|hoàn)/i.test(notes)) {
+      extraSegments.push(`Chính sách hủy: ${cancellation}.`);
+    }
+    const payment = String(doc?.paymentStatus ?? doc?.payment_status ?? doc?.payment ?? '').trim();
+    if (payment && !/(?:thanh toán|trả tại|paid|pay at)/i.test(notes)) {
+      extraSegments.push(`Thanh toán: ${payment}.`);
+    }
+    const pin = String(doc?.pin ?? doc?.pinCode ?? doc?.pin_code ?? '').trim();
+    if (pin && !/\bPIN\b/i.test(notes)) {
+      extraSegments.push(`PIN: ${pin}.`);
+    }
+    const phone = String(doc?.phone ?? doc?.hotline ?? doc?.tel ?? '').trim();
+    if (phone && !/(?:SĐT|Hotline|Tel|Phone)\s*:/i.test(notes)) {
+      extraSegments.push(`SĐT: ${phone}.`);
+    }
+  }
+
+  if (!hasBagInNotes) {
+    if (paxBagSegments.length > 0) {
+      extraSegments.push(`Hành lý: ${paxBagSegments.join('; ')}.`);
+    } else {
+      const rawBag =
+        doc?.baggage ??
+        doc?.luggage ??
+        doc?.baggageAllowance ??
+        doc?.baggage_allowance ??
+        (doc?.carryOn || doc?.carry_on || doc?.checkedBaggage || doc?.checked_baggage
+          ? {
+              carryOn: doc.carryOn ?? doc.carry_on,
+              checked: doc.checkedBaggage ?? doc.checked_baggage,
+              perPassenger: doc.baggagePerPassenger ?? doc.perPassenger,
+              groupTotal: doc.baggageGroupTotal ?? doc.isGroupTotal,
+            }
+          : null);
+
+      if (Array.isArray(rawBag) && rawBag.length > 0) {
+        const namedBags = [];
+        const flatBags = [];
+        rawBag.forEach((b) => {
+          if (b && typeof b === 'object' && (b.passenger || b.name)) {
+            const pName = String(b.passenger ?? b.name).trim();
+            const bStr = formatStructuredBaggageObject(b);
+            if (pName && bStr) namedBags.push(`${pName} (${bStr})`);
+          } else {
+            const bStr = formatStructuredBaggageObject(b);
+            if (bStr) flatBags.push(bStr);
+          }
+        });
+        if (namedBags.length > 0) {
+          extraSegments.push(`Hành lý: ${namedBags.join('; ')}.`);
+        } else if (flatBags.length > 0) {
+          extraSegments.push(`Hành lý: ${flatBags.join(', ')}.`);
+        }
+      } else if (rawBag && typeof rawBag === 'object') {
+        const bStr = formatStructuredBaggageObject(rawBag);
+        if (bStr) {
+          const isGroup = Boolean(rawBag.groupTotal || rawBag.isGroupTotal || rawBag.total);
+          const isPerPax = Boolean(rawBag.perPassenger || rawBag.per_passenger);
+          const prefix = isGroup
+            ? 'Hành lý cả đoàn'
+            : isPerPax
+              ? 'Hành lý mỗi khách'
+              : 'Hành lý';
+          extraSegments.push(`${prefix}: ${bStr}.`);
+        }
+      } else if (typeof rawBag === 'string' && rawBag.trim()) {
+        const clean = rawBag.trim();
+        extraSegments.push(/^Hành lý/i.test(clean) ? clean : `Hành lý: ${clean}.`);
+      }
+    }
+  }
+
+  if (extraSegments.length > 0) {
+    notes = notes ? `${notes}${/[.\n]$/.test(notes) ? ' ' : '. '}${extraSegments.join(' ')}` : extraSegments.join(' ');
+  }
+
+  return {
+    id: createId('wal'),
+    docType: DOC_TYPES.includes(rawType) ? rawType : 'Khác',
+    title: String(doc?.title ?? doc?.hotelName ?? doc?.hotel_name ?? 'Giấy tờ chuyến đi').trim(),
+    bookingCode: String(doc?.bookingCode ?? doc?.booking_code ?? doc?.confirmationCode ?? '').trim(),
+    provider: String(doc?.provider ?? doc?.platform ?? '').trim(),
+    dateTime,
+    locationOrRoute,
+    notes,
+  };
+}
+
 function appendExtractedWalletDocs(docs, sourceLabel = 'Gemini') {
   if (!Array.isArray(docs) || docs.length === 0) {
     throw new Error('Không tìm thấy thông tin vé máy bay hoặc đặt phòng hợp lệ để trích xuất.');
   }
 
   docs.forEach((doc) => {
-    const rawType = String(doc.docType ?? doc.doc_type ?? 'Khác').trim();
-    plannerState.trip.wallet.push({
-      id: createId('wal'),
-      docType: DOC_TYPES.includes(rawType) ? rawType : 'Khác',
-      title: String(doc.title ?? 'Giấy tờ chuyến đi').trim(),
-      bookingCode: String(doc.bookingCode ?? doc.booking_code ?? '').trim(),
-      provider: String(doc.provider ?? '').trim(),
-      dateTime: String(doc.dateTime ?? doc.date_time ?? '').trim(),
-      locationOrRoute: String(doc.locationOrRoute ?? doc.location_or_route ?? '').trim(),
-      notes: String(doc.notes ?? doc.note ?? '').trim(),
-    });
+    plannerState.trip.wallet.push(normalizeImportedWalletDoc(doc));
   });
 
   plannerState.extractInputText = '';
@@ -4169,6 +4386,12 @@ const WALLET_ICON_SVGS = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
   luggage:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="7" width="12" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><line x1="9" y1="11" x2="9" y2="16"/><line x1="15" y1="11" x2="15" y2="16"/></svg>',
+  user:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+  bed:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>',
+  moon:
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"/></svg>',
   copy:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   check:
@@ -4343,6 +4566,46 @@ function extractFlightDurationAndType(rawText) {
   return { duration, flightType, remainder };
 }
 
+function formatKgValue(num) {
+  const rounded = Math.round(Number(num) * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+}
+
+function splitTopLevelByDelimiters(text, delimiters = [',', ';']) {
+  const str = String(text || '');
+  const delimSet = new Set(delimiters);
+  const parts = [];
+  let current = '';
+  let depth = 0;
+
+  for (let i = 0; i < str.length; i += 1) {
+    const ch = str[i];
+    if (ch === '(' || ch === '[' || ch === '{') {
+      depth += 1;
+      current += ch;
+    } else if (ch === ')' || ch === ']' || ch === '}') {
+      depth = Math.max(0, depth - 1);
+      current += ch;
+    } else if (depth === 0 && delimSet.has(ch)) {
+      if (current.trim()) parts.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  if (current.trim()) parts.push(current.trim());
+  return parts;
+}
+
+const BAGGAGE_SIGNAL_REGEX =
+  /(?:xách tay|ký gửi|kí gửi|carry[\s-]?on|checked|baggage|luggage|\d+(?:[.,]\d+)?\s*kg|\d+\s*(?:kiện|túi|pcs?))/i;
+
+const BAGGAGE_PER_PAX_HINT_REGEX =
+  /(?:mỗi\s*(?:khách|người)|từng\s*(?:khách|người)|\/\s*(?:khách|người|pax|person)|per\s*(?:passenger|pax|person)|\beach\b)/i;
+
+const BAGGAGE_GROUP_TOTAL_HINT_REGEX =
+  /(?:cả\s*đoàn|toàn\s*đoàn|của\s*đoàn|tổng\s*(?:đoàn|cộng|hành\s*lý)?|chung|cho\s+\d+\s*(?:khách|người)|\btotal\b|\bgroup\b)/i;
+
 function parseWalletBaggageEntry(rawEntry, seenCarryOn = false) {
   const entry = String(rawEntry || '').trim();
   if (!entry) return null;
@@ -4351,29 +4614,50 @@ function parseWalletBaggageEntry(rawEntry, seenCarryOn = false) {
   const isChecked =
     !isCarry && /(?:ký gửi|kí gửi|checked|hành lý|baggage|luggage)/i.test(entry);
 
+  const perEntryPerPax = BAGGAGE_PER_PAX_HINT_REGEX.test(entry);
+  const perEntryGroup = !perEntryPerPax && BAGGAGE_GROUP_TOTAL_HINT_REGEX.test(entry);
+  const isZero =
+    /(?:không\s*(?:gồm|bao gồm|có)?\s*(?:hành lý\s*)?(?:ký gửi|kí gửi|xách tay|checked)?|no\s*(?:checked|baggage)|\b0\s*kg\b|\b0\s*(?:kiện|pcs?)\b)/i.test(
+      entry
+    );
+
   const weightMatch = entry.match(
     /(?:(\d+)\s*(?:[×x]|kiện|túi|pcs?)\s*)?(\d+(?:[.,]\d+)?)\s*kg/i
   );
   const pieceMatch = !weightMatch ? entry.match(/(\d+)\s*(?:kiện|túi|pcs?)/i) : null;
 
+  const weightKg = weightMatch ? Number(String(weightMatch[2]).replace(',', '.')) : null;
+  const hasExplicitQty = Boolean((weightMatch && weightMatch[1]) || pieceMatch);
+  const qty = weightMatch
+    ? weightMatch[1]
+      ? Number(weightMatch[1])
+      : 1
+    : pieceMatch
+      ? Number(pieceMatch[1])
+      : null;
+
+  const zeroOrEmptyWeight = isZero || (weightKg !== null && weightKg <= 0) || (qty !== null && qty <= 0);
+
   const formatDetailVal = () => {
-    if (weightMatch) {
-      const qty = weightMatch[1] ? `${weightMatch[1]} × ` : '';
-      return `${qty}${weightMatch[2]} kg`;
+    if (zeroOrEmptyWeight) return 'Không gồm';
+    if (weightKg !== null) {
+      const q = hasExplicitQty && qty ? `${qty} × ` : '';
+      return `${q}${formatKgValue(weightKg)} kg`;
     }
-    if (pieceMatch) {
-      return `${pieceMatch[1]} kiện`;
+    if (qty !== null) {
+      return `${qty} kiện`;
     }
     return 'Bao gồm';
   };
 
   const formatSummaryVal = () => {
-    if (weightMatch) {
-      const qty = weightMatch[1] && Number(weightMatch[1]) > 1 ? `${weightMatch[1]}×` : '';
-      return `${qty}${weightMatch[2]}kg`;
+    if (zeroOrEmptyWeight) return '';
+    if (weightKg !== null) {
+      const q = qty && qty > 1 ? `${qty}×` : '';
+      return `${q}${formatKgValue(weightKg)}kg`;
     }
-    if (pieceMatch) {
-      return `${pieceMatch[1]} kiện`;
+    if (qty !== null) {
+      return `${qty} kiện`;
     }
     return '';
   };
@@ -4383,25 +4667,46 @@ function parseWalletBaggageEntry(rawEntry, seenCarryOn = false) {
     return {
       type: 'carry',
       label: 'Hành lý xách tay',
+      qty,
+      hasExplicitQty,
+      weightKg,
+      isZero: zeroOrEmptyWeight,
+      perEntryPerPax,
+      perEntryGroup,
       value: formatDetailVal(),
-      summary: shortVal ? `Xách tay ${shortVal}` : 'Xách tay',
+      subValue: '',
+      summary: zeroOrEmptyWeight ? '' : shortVal ? `Xách tay ${shortVal}` : 'Xách tay',
     };
   }
 
-  if (isChecked || (seenCarryOn && (weightMatch || pieceMatch))) {
+  if (isChecked || (seenCarryOn && (weightMatch || pieceMatch || zeroOrEmptyWeight))) {
     const shortVal = formatSummaryVal();
     return {
       type: 'checked',
       label: 'Hành lý ký gửi',
+      qty,
+      hasExplicitQty,
+      weightKg,
+      isZero: zeroOrEmptyWeight,
+      perEntryPerPax,
+      perEntryGroup,
       value: formatDetailVal(),
-      summary: shortVal ? `Ký gửi ${shortVal}` : 'Ký gửi',
+      subValue: '',
+      summary: zeroOrEmptyWeight ? '' : shortVal ? `Ký gửi ${shortVal}` : 'Ký gửi',
     };
   }
 
   return {
     type: 'other',
     label: entry,
+    qty,
+    hasExplicitQty,
+    weightKg,
+    isZero: zeroOrEmptyWeight,
+    perEntryPerPax,
+    perEntryGroup,
     value: '',
+    subValue: '',
     summary: entry,
   };
 }
@@ -4424,16 +4729,282 @@ function parseWalletBaggageClause(rawClause) {
   return items;
 }
 
-function parseWalletNotesData(rawNotes, isFlight) {
+function aggregateWalletBaggageEntries(entries) {
+  const buckets = {
+    carry: [],
+    checked: [],
+    other: [],
+  };
+
+  (entries || []).forEach((item) => {
+    if (!item || item.isZero) return;
+    if (item.type === 'carry') buckets.carry.push(item);
+    else if (item.type === 'checked') buckets.checked.push(item);
+    else buckets.other.push(item);
+  });
+
+  const buildStandardAggregate = (type, list) => {
+    if (!list.length) return null;
+    const isCarry = type === 'carry';
+    const label = isCarry ? 'Hành lý xách tay' : 'Hành lý ký gửi';
+    const shortPrefix = isCarry ? 'Xách tay' : 'Ký gửi';
+
+    const withWeight = list.filter((e) => typeof e.weightKg === 'number' && e.weightKg > 0);
+    const withPiecesOnly = list.filter((e) => !e.weightKg && typeof e.qty === 'number' && e.qty > 0);
+
+    if (withWeight.length === list.length) {
+      let totalPieces = 0;
+      let totalKg = 0;
+      const unitMap = new Map();
+      const perPersonNotes = new Set();
+
+      withWeight.forEach((e) => {
+        const q = e.qty && e.qty > 0 ? e.qty : 1;
+        totalPieces += q;
+        totalKg += q * e.weightKg;
+        const k = formatKgValue(e.weightKg);
+        unitMap.set(k, (unitMap.get(k) || 0) + q);
+        if (e.perPersonNote) perPersonNotes.add(e.perPersonNote);
+      });
+
+      const totalKgText = formatKgValue(totalKg);
+      if (unitMap.size === 1) {
+        const [unitKgText] = Array.from(unitMap.keys());
+        if (totalPieces > 1) {
+          const subValue =
+            perPersonNotes.size === 1 ? Array.from(perPersonNotes)[0] : '';
+          return {
+            type,
+            label,
+            value: `${totalPieces} × ${unitKgText} kg (${totalKgText} kg)`,
+            subValue,
+            summary: `${shortPrefix} ${totalKgText}kg`,
+          };
+        }
+        const singleHasQty = withWeight[0].hasExplicitQty;
+        return {
+          type,
+          label,
+          value: `${singleHasQty ? '1 × ' : ''}${unitKgText} kg`,
+          subValue: perPersonNotes.size === 1 ? Array.from(perPersonNotes)[0] : '',
+          summary: `${shortPrefix} ${unitKgText}kg`,
+        };
+      }
+
+      // Mixed weights across passengers (e.g. 20 kg + 23 kg)
+      const breakdownParts = Array.from(unitMap.entries()).map(([kgStr, count]) =>
+        count > 1 ? `${count} × ${kgStr} kg` : `${kgStr} kg`
+      );
+      return {
+        type,
+        label,
+        value: `${totalKgText} kg (${totalPieces} kiện)`,
+        subValue: breakdownParts.join(' + '),
+        summary: `${shortPrefix} ${totalKgText}kg`,
+      };
+    }
+
+    if (withPiecesOnly.length === list.length) {
+      const totalPieces = withPiecesOnly.reduce((sum, e) => sum + (e.qty || 1), 0);
+      const perPersonNotes = new Set(list.map((e) => e.perPersonNote).filter(Boolean));
+      return {
+        type,
+        label,
+        value: `${totalPieces} kiện`,
+        subValue: perPersonNotes.size === 1 ? Array.from(perPersonNotes)[0] : '',
+        summary: `${shortPrefix} ${totalPieces} kiện`,
+      };
+    }
+
+    // Qualitative baggage (e.g., "xách tay + ký gửi" without weights)
+    const count = list.reduce((sum, e) => sum + (e.qty && e.qty > 0 ? e.qty : 1), 0);
+    if (count > 1) {
+      return {
+        type,
+        label,
+        value: `Bao gồm (${count} khách)`,
+        subValue: '',
+        summary: `${shortPrefix} (${count} khách)`,
+      };
+    }
+    return {
+      type,
+      label,
+      value: 'Bao gồm',
+      subValue: '',
+      summary: shortPrefix,
+    };
+  };
+
+  const result = [];
+  const carryAgg = buildStandardAggregate('carry', buckets.carry);
+  const checkedAgg = buildStandardAggregate('checked', buckets.checked);
+  if (carryAgg) result.push(carryAgg);
+  if (checkedAgg) result.push(checkedAgg);
+
+  buckets.other.forEach((o) => {
+    result.push({
+      type: 'other',
+      label: o.label,
+      value: o.value || '',
+      subValue: o.subValue || '',
+      summary: o.summary || o.label,
+    });
+  });
+
+  return result;
+}
+
+function tryParsePerPassengerBaggageSegments(rawClause) {
+  // Detects patterns like:
+  // "Minh (7kg xách tay + 20kg ký gửi); Nhu (7kg xách tay + 23kg ký gửi)"
+  // "Minh: 7kg xách tay + 20kg ký gửi; Nhu: 7kg xách tay"
+  // "Minh - 7kg xách tay, 20kg ký gửi; Nhu - 7kg xách tay"
+  const rawSegments = splitTopLevelByDelimiters(rawClause, [';', '|']);
+  const candidateSegments =
+    rawSegments.length >= 2
+      ? rawSegments
+      : splitTopLevelByDelimiters(rawClause, [',']);
+
+  if (candidateSegments.length < 2) {
+    return null;
+  }
+
+  const parsedRecords = [];
+  for (const seg of candidateSegments) {
+    let name = '';
+    let bagPart = '';
+
+    const parenMatch = seg.match(/^([^():\-–—]{2,48}?)\s*\(([^)]+)\)\s*$/);
+    if (parenMatch && BAGGAGE_SIGNAL_REGEX.test(parenMatch[2])) {
+      name = parenMatch[1].trim();
+      bagPart = parenMatch[2].trim();
+    } else {
+      const colonMatch = seg.match(/^([^:]{2,48}?)\s*[:–—-]\s*(.+)$/);
+      if (
+        colonMatch &&
+        BAGGAGE_SIGNAL_REGEX.test(colonMatch[2]) &&
+        !/^(?:hành lý|baggage|xách tay|ký gửi|kí gửi|carry[\s-]?on|checked|\d)/i.test(
+          colonMatch[1].trim()
+        )
+      ) {
+        name = colonMatch[1].trim();
+        bagPart = colonMatch[2].trim();
+      }
+    }
+
+    if (!name || !bagPart) {
+      return null;
+    }
+
+    const items = parseWalletBaggageClause(bagPart);
+    if (items.length === 0) {
+      return null;
+    }
+    parsedRecords.push({ name, items });
+  }
+
+  return parsedRecords.length >= 2 ? parsedRecords : null;
+}
+
+function attachBaggageToPassenger(passengers, paxName, bagItems) {
+  const cleanName = String(paxName || '').trim();
+  if (!cleanName || !Array.isArray(bagItems) || bagItems.length === 0) return;
+
+  const norm = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/^(?:ông|bà|anh|chị|em|bé|mr\.?|mrs\.?|ms\.?|miss)\s+/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const targetNorm = norm(cleanName);
+  const existing = passengers.find((p) => {
+    const pNorm = norm(p.name);
+    return pNorm === targetNorm || pNorm.includes(targetNorm) || targetNorm.includes(pNorm);
+  });
+
+  if (existing) {
+    existing.baggageItems = [...(existing.baggageItems || []), ...bagItems];
+  } else {
+    passengers.push({
+      name: cleanName,
+      role: '',
+      baggageItems: [...bagItems],
+    });
+  }
+}
+
+function formatShortPassengerName(rawName) {
+  let clean = String(rawName || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean) return '';
+
+  // Strip common honorifics / salutations at start or end
+  clean = clean
+    .replace(/^(?:ông|bà|anh|chị|em|bé|cô|chú|bác|mr\.?|mrs\.?|ms\.?|miss|mstr\.?|master|dr\.?)\s+/i, '')
+    .replace(/\s+(?:mr\.?|mrs\.?|ms\.?|miss|mstr\.?|master|adt|chd|inf)$/i, '')
+    .trim();
+
+  if (!clean) return '';
+
+  const normalizeCase = (word) => {
+    if (!word) return '';
+    // Only title-case when the entire source name is ALL CAPS or all lowercase
+    if (clean === clean.toUpperCase() || clean === clean.toLowerCase()) {
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    }
+    return word;
+  };
+
+  // Support standard airline PNR slash format: "SURNAME/GIVEN NAME" (e.g. "HO/NGOC KHANG MINH")
+  if (clean.includes('/')) {
+    const [rawSurname, ...rest] = clean.split('/');
+    const surnameTokens = rawSurname.trim().split(/\s+/).filter(Boolean);
+    const givenTokens = rest.join(' ').trim().split(/\s+/).filter(Boolean);
+    const surname = surnameTokens[0] || '';
+    const givenName = givenTokens.length > 0 ? givenTokens[givenTokens.length - 1] : '';
+    if (surname && givenName) {
+      return `${normalizeCase(surname)} ${normalizeCase(givenName)}`;
+    }
+    clean = [...surnameTokens, ...givenTokens].join(' ');
+  }
+
+  const tokens = clean.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return '';
+  if (tokens.length === 1) return normalizeCase(tokens[0]);
+  return `${normalizeCase(tokens[0])} ${normalizeCase(tokens[tokens.length - 1])}`;
+}
+
+function buildPassengerShortNamesList(passengers) {
+  if (!Array.isArray(passengers) || passengers.length === 0) return [];
+  const shortNames = passengers
+    .map((p) => formatShortPassengerName(p?.name))
+    .filter(Boolean);
+  if (shortNames.length === 0) return [];
+  if (shortNames.length <= 4) {
+    return shortNames;
+  }
+  return [...shortNames.slice(0, 3), `+${shortNames.length - 3}`];
+}
+
+function parseWalletNotesData(rawNotes, isFlight, fallbackGroupSize = 1, isHotel = false) {
   const notes = String(rawNotes || '').trim();
   if (!notes) {
     return {
       passengers: [],
+      passengerCount: 0,
       passengerCountLabel: '',
+      passengerShortNames: [],
+      passengerShortNamesLabel: '',
       hasPassengerList: false,
       baggageHeading: 'Hành lý',
       baggageItems: [],
       baggageLabel: '',
+      hotelMeta: null,
       flightDuration: '',
       flightType: '',
       otherItems: [],
@@ -4444,55 +5015,162 @@ function parseWalletNotesData(rawNotes, isFlight) {
 
   let remaining = notes;
   const passengers = [];
-  const paxRegex = /(?:Hành khách|Passengers?)\s*:\s*([^\n.]+)(?:\.|\n|$)/i;
+  const paxRegex =
+    /(?:Hành khách|Khách lưu trú|Khách đặt phòng|Người đặt|Khách|Passengers?|Guests?)\s*:\s*([^\n]+?)(?:\.(?=\s|$)|\n|$)/i;
   const paxMatch = remaining.match(paxRegex);
   if (paxMatch) {
-    const rawList = paxMatch[1]
-      .split(/\s*,\s*/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const rawList = splitTopLevelByDelimiters(paxMatch[1], [',', ';']);
     rawList.forEach((entry) => {
       const roleMatch = entry.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
       if (roleMatch && roleMatch[1].trim()) {
-        passengers.push({
-          name: roleMatch[1].trim(),
-          role: roleMatch[2].trim(),
-        });
+        const paxName = roleMatch[1].trim();
+        const parenContent = roleMatch[2].trim();
+        if (BAGGAGE_SIGNAL_REGEX.test(parenContent)) {
+          // e.g. "Minh (Người lớn - 7kg xách tay + 20kg ký gửi)" or "Minh (7kg xách tay + 20kg ký gửi)"
+          const roleSplit = parenContent.match(
+            /^(Người lớn|Trẻ em|Em bé|Adult|Child|Infant)\s*[:\-–—,·]\s*(.+)$/i
+          );
+          const paxRole = roleSplit ? roleSplit[1].trim() : '';
+          const bagText = roleSplit ? roleSplit[2].trim() : parenContent;
+          passengers.push({
+            name: paxName,
+            role: paxRole,
+            baggageItems: parseWalletBaggageClause(bagText),
+          });
+        } else {
+          passengers.push({
+            name: paxName,
+            role: parenContent,
+            baggageItems: [],
+          });
+        }
       } else {
         passengers.push({
           name: entry,
           role: '',
+          baggageItems: [],
         });
       }
     });
     remaining = remaining.replace(paxMatch[0], '\n');
   }
 
-  const hasPassengerList = passengers.length > 0;
-  const passengerCountLabel =
-    passengers.length >= 1 && passengers.length <= 12 ? `${passengers.length} hành khách` : '';
+  // Also detect explicit passenger count when individual names aren't listed (e.g. "2 hành khách", "2 người lớn, 1 trẻ em")
+  let explicitPaxCount = 0;
+  if (passengers.length === 0) {
+    const adultChildMatches = remaining.match(
+      /(\d+)\s*(?:người lớn|trẻ em|em bé|adults?|children|infants?)/gi
+    );
+    if (adultChildMatches && adultChildMatches.length > 0) {
+      explicitPaxCount = adultChildMatches.reduce((sum, token) => {
+        const m = token.match(/^(\d+)/);
+        return sum + (m ? Number(m[1]) : 0);
+      }, 0);
+    } else {
+      const genericCountMatch = remaining.match(
+        /(?:^|[\n.;|]\s*)((?:đoàn\s*)?(\d+)\s*(?:hành khách|khách|người|pax|passengers?))(?=\.(?:\s|$)|[;|\n]|$)/i
+      );
+      if (genericCountMatch) {
+        explicitPaxCount = Number(genericCountMatch[2]) || 0;
+        remaining = remaining.replace(genericCountMatch[1], '');
+      } else {
+        const inlineCountMatch = remaining.match(
+          /(?:đoàn\s*)?(\d+)\s*(?:hành khách|khách|người|pax|passengers?)/i
+        );
+        if (inlineCountMatch) {
+          explicitPaxCount = Number(inlineCountMatch[1]) || 0;
+        }
+      }
+    }
+  }
 
-  let baggageHeading = 'Hành lý';
-  let baggageItems = [];
+  // Pass 1: Extract repeated per-passenger named baggage clauses (e.g. "Hành lý Ông Minh: 7kg xách tay + 20kg ký gửi. Hành lý Bà Nhu: ...")
+  const namedBagRegex =
+    /(?:^|[\n.;|]\s*)Hành lý\s+(?:của\s+)?([^\n:;|]{2,48}?)\s*:\s*((?:[^\n.;|]|\.(?=\d))+)(?=\.(?:\s|$)|[;|\n]|$)/gi;
+  const genericScopeWords =
+    /^(?:mỗi\s*(?:khách|người)|từng\s*(?:khách|người)|cả\s*đoàn|toàn\s*đoàn|tổng(?:\s*đoàn|\s*cộng)?|đoàn|chung|xách\s*tay|ký\s*gửi|kí\s*gửi|cho\s+\d+\s*khách)$/i;
+
+  const namedMatches = [];
+  let nm;
+  while ((nm = namedBagRegex.exec(remaining)) !== null) {
+    const labelPart = nm[1].trim();
+    const valPart = nm[2].trim();
+    if (!genericScopeWords.test(labelPart) && BAGGAGE_SIGNAL_REGEX.test(valPart)) {
+      const items = parseWalletBaggageClause(valPart);
+      if (items.length > 0) {
+        namedMatches.push({ full: nm[0], name: labelPart, items });
+      }
+    }
+  }
+  namedMatches.forEach((m) => {
+    attachBaggageToPassenger(passengers, m.name, m.items);
+    remaining = remaining.replace(m.full, '\n');
+  });
+
+  // Pass 2: Extract general "Hành lý ...:" / "Baggage ...:" clauses (including semicolon-separated per-passenger lists)
+  let rawUniformBaggageItems = [];
+  let isExplicitPerPassenger = false;
+  let isExplicitGroupTotal = false;
+
   const bagExplicitRegex =
-    /(Hành lý(?:\s+mỗi khách)?|Baggage(?:\s+allowance)?)\s*[:\-]\s*((?:[^\n.;|]|\.(?=\d))+)(?:\.(?=\s|$)|[;|\n]|$)/i;
+    /(Hành lý(?:\s+(?:mỗi\s*(?:khách|người)|cả\s*đoàn|toàn\s*đoàn|của\s*đoàn|tổng(?:\s*đoàn|\s*cộng)?|đoàn|chung|cho\s+\d+\s*(?:khách|người)))?|Baggage(?:\s+allowance)?)\s*[:\-]\s*([^\n]+?)(?:\.(?=\s|$)|\n|$)/i;
   const bagExplicitMatch = remaining.match(bagExplicitRegex);
   if (bagExplicitMatch) {
-    if (/mỗi khách/i.test(bagExplicitMatch[1])) {
-      baggageHeading = 'Hành lý mỗi khách';
+    const headingText = bagExplicitMatch[1];
+    let clauseText = bagExplicitMatch[2].trim();
+
+    // If semicolon/pipe separates baggage from trailing non-baggage notes, keep only baggage segments
+    const semiParts = splitTopLevelByDelimiters(clauseText, [';', '|']);
+    const keptParts = [];
+    const leftoverParts = [];
+    let stoppedBaggage = false;
+    semiParts.forEach((part) => {
+      if (!stoppedBaggage && BAGGAGE_SIGNAL_REGEX.test(part)) {
+        keptParts.push(part);
+      } else {
+        stoppedBaggage = true;
+        leftoverParts.push(part);
+      }
+    });
+    if (keptParts.length > 0) {
+      clauseText = keptParts.join('; ');
     }
-    baggageItems = parseWalletBaggageClause(bagExplicitMatch[2]);
-    remaining = remaining.replace(bagExplicitMatch[0], '\n');
-  } else {
+
+    const perPaxParsed = tryParsePerPassengerBaggageSegments(clauseText);
+    if (perPaxParsed) {
+      perPaxParsed.forEach((rec) => {
+        attachBaggageToPassenger(passengers, rec.name, rec.items);
+      });
+    } else {
+      if (BAGGAGE_PER_PAX_HINT_REGEX.test(headingText) || BAGGAGE_PER_PAX_HINT_REGEX.test(clauseText)) {
+        isExplicitPerPassenger = true;
+      }
+      if (BAGGAGE_GROUP_TOTAL_HINT_REGEX.test(headingText) || BAGGAGE_GROUP_TOTAL_HINT_REGEX.test(clauseText)) {
+        isExplicitGroupTotal = true;
+      }
+      rawUniformBaggageItems = parseWalletBaggageClause(clauseText);
+    }
+
+    remaining = remaining.replace(
+      bagExplicitMatch[0],
+      leftoverParts.length > 0 ? `\n${leftoverParts.join('; ')}\n` : '\n'
+    );
+  } else if (!passengers.some((p) => p.baggageItems && p.baggageItems.length > 0)) {
     const bagImplicitRegex =
-      /(Hành lý(?:\s+mỗi khách)?\s+(?:xách tay|ký gửi|kí gửi|\d+)(?:[^\n.;|]|\.(?=\d))*)(?:\.(?=\s|$)|[;|\n]|$)/i;
+      /(Hành lý(?:\s+(?:mỗi\s*(?:khách|người)|cả\s*đoàn|toàn\s*đoàn|tổng))?\s+(?:xách tay|ký gửi|kí gửi|\d+)(?:[^\n.;|]|\.(?=\d))*)(?:\.(?=\s|$)|[;|\n]|$)/i;
     const bagImplicitMatch = remaining.match(bagImplicitRegex);
     if (bagImplicitMatch) {
-      if (/mỗi khách/i.test(bagImplicitMatch[1])) {
-        baggageHeading = 'Hành lý mỗi khách';
+      if (BAGGAGE_PER_PAX_HINT_REGEX.test(bagImplicitMatch[1])) {
+        isExplicitPerPassenger = true;
       }
-      baggageItems = parseWalletBaggageClause(
-        bagImplicitMatch[1].replace(/^Hành lý(?:\s+mỗi khách)?\s+/i, '')
+      if (BAGGAGE_GROUP_TOTAL_HINT_REGEX.test(bagImplicitMatch[1])) {
+        isExplicitGroupTotal = true;
+      }
+      rawUniformBaggageItems = parseWalletBaggageClause(
+        bagImplicitMatch[1].replace(
+          /^Hành lý(?:\s+(?:mỗi\s*(?:khách|người)|cả\s*đoàn|toàn\s*đoàn|tổng))?\s+/i,
+          ''
+        )
       );
       remaining = remaining.replace(bagImplicitMatch[0], '\n');
     } else if (isFlight) {
@@ -4500,8 +5178,100 @@ function parseWalletNotesData(rawNotes, isFlight) {
         /((?:(?:xách tay|ký gửi|kí gửi|carry[\s-]?on|checked)(?:[^\n.;|]|\.(?=\d))*|\d+(?:[.,]\d+)?\s*kg\s*(?:xách tay|ký gửi|kí gửi)(?:[^\n.;|]|\.(?=\d))*))(?:\.(?=\s|$)|[;|\n]|$)/i;
       const bagStandaloneMatch = remaining.match(bagStandaloneRegex);
       if (bagStandaloneMatch) {
-        baggageItems = parseWalletBaggageClause(bagStandaloneMatch[1]);
+        if (BAGGAGE_PER_PAX_HINT_REGEX.test(bagStandaloneMatch[1])) {
+          isExplicitPerPassenger = true;
+        }
+        if (BAGGAGE_GROUP_TOTAL_HINT_REGEX.test(bagStandaloneMatch[1])) {
+          isExplicitGroupTotal = true;
+        }
+        rawUniformBaggageItems = parseWalletBaggageClause(bagStandaloneMatch[1]);
         remaining = remaining.replace(bagStandaloneMatch[0], '\n');
+      }
+    }
+  }
+
+  const hasPassengerList = passengers.length > 0;
+  const passengerCount = hasPassengerList ? passengers.length : explicitPaxCount;
+  const passengerCountLabel =
+    passengerCount >= 1 && passengerCount <= 50
+      ? `${passengerCount} ${isHotel ? 'khách' : 'hành khách'}`
+      : '';
+
+  // Compute group baggage items (flights only or when explicitly present)
+  const passengersWithOwnBaggage = passengers.filter(
+    (p) => Array.isArray(p.baggageItems) && p.baggageItems.length > 0
+  );
+
+  let baggageHeading = 'Hành lý';
+  let baggageItems = [];
+
+  if (!isHotel) {
+    if (passengersWithOwnBaggage.length > 0) {
+      const allEntries = [];
+      passengers.forEach((pax) => {
+        if (pax.baggageItems && pax.baggageItems.length > 0) {
+          const paxAgg = aggregateWalletBaggageEntries(pax.baggageItems);
+          pax.baggageSummary = paxAgg.map((b) => b.summary).filter(Boolean).join(' · ');
+          pax.baggageItems.forEach((entry) => allEntries.push(entry));
+        } else {
+          pax.baggageSummary = '';
+        }
+      });
+      baggageItems = aggregateWalletBaggageEntries(allEntries);
+      baggageHeading =
+        passengerCount > 1 ? `Hành lý cả đoàn (${passengerCount} khách)` : 'Hành lý';
+    } else if (rawUniformBaggageItems.length > 0) {
+      const safeFallbackGroup =
+        Number.isFinite(Number(fallbackGroupSize)) && Number(fallbackGroupSize) > 1
+          ? Math.round(Number(fallbackGroupSize))
+          : 1;
+      const effectiveGroupSize =
+        passengerCount > 0
+          ? passengerCount
+          : isExplicitPerPassenger
+            ? safeFallbackGroup
+            : 1;
+
+      if (effectiveGroupSize > 1 && !isExplicitGroupTotal) {
+        const scaledEntries = rawUniformBaggageItems.map((entry) => {
+          if (entry.isZero || entry.perEntryGroup) {
+            return entry;
+          }
+          const shouldScale =
+            isExplicitPerPassenger ||
+            entry.perEntryPerPax ||
+            entry.qty === null ||
+            entry.qty <= 1;
+
+          if (!shouldScale) {
+            return entry;
+          }
+
+          const perPaxQty = entry.qty && entry.qty > 0 ? entry.qty : 1;
+          const perPersonNote =
+            entry.weightKg !== null
+              ? `${entry.hasExplicitQty ? `${perPaxQty} × ` : ''}${formatKgValue(entry.weightKg)} kg / khách`
+              : entry.qty !== null
+                ? `${perPaxQty} kiện / khách`
+                : '';
+
+          return {
+            ...entry,
+            qty: perPaxQty * effectiveGroupSize,
+            hasExplicitQty: true,
+            perPersonNote,
+          };
+        });
+
+        baggageItems = aggregateWalletBaggageEntries(scaledEntries);
+        baggageHeading = `Hành lý cả đoàn (${effectiveGroupSize} khách)`;
+      } else {
+        baggageItems = aggregateWalletBaggageEntries(rawUniformBaggageItems);
+        baggageHeading = isExplicitGroupTotal
+          ? effectiveGroupSize > 1
+            ? `Hành lý cả đoàn (${effectiveGroupSize} khách)`
+            : 'Hành lý cả đoàn'
+          : 'Hành lý';
       }
     }
   }
@@ -4513,6 +5283,24 @@ function parseWalletNotesData(rawNotes, isFlight) {
 
   let flightDuration = '';
   let flightType = '';
+  const hotelMeta = isHotel
+    ? {
+        roomLabel: '',
+        roomCountLabel: '',
+        mealLabel: '',
+        mealShort: '',
+        cancellationLabel: '',
+        cancellationShort: '',
+        paymentLabel: '',
+        paymentShort: '',
+        pinCode: '',
+        phone: '',
+        checkInTime: '',
+        checkOutTime: '',
+        nightsLabel: '',
+        detailItems: [],
+      }
+    : null;
   const otherItems = [];
 
   const cleanedRemaining = remaining
@@ -4521,9 +5309,30 @@ function parseWalletNotesData(rawNotes, isFlight) {
     .map((s) => s.replace(/^[\s.,;·\-–—]+|[\s.,;·\-–—]+$/g, '').trim())
     .filter(Boolean);
 
+  const normalizeHotelTimeToken = (raw) => {
+    const t = String(raw || '').trim();
+    const ampm = t.match(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i);
+    if (ampm) {
+      let h = Number(ampm[1]);
+      const m = ampm[2] || '00';
+      const mer = ampm[3].toUpperCase();
+      if (mer === 'PM' && h < 12) h += 12;
+      if (mer === 'AM' && h === 12) h = 0;
+      return `${String(h).padStart(2, '0')}:${m}`;
+    }
+    const hm = t.match(/(\d{1,2})\s*(?:[:hH])\s*(\d{2})?/);
+    if (hm) {
+      return `${String(Number(hm[1])).padStart(2, '0')}:${hm[2] || '00'}`;
+    }
+    return '';
+  };
+
   cleanedRemaining.forEach((segment) => {
     const kvMatch = segment.match(/^([A-Za-zÀ-ỹ0-9\s/&-]{2,34})\s*:\s*(.+)$/);
-    if (kvMatch && !/^\d{1,2}$/.test(kvMatch[1].trim())) {
+    const isClockTimeColon = Boolean(
+      kvMatch && /\b\d{1,2}$/.test(kvMatch[1].trim()) && /^\d{2}(?:\b|$)/.test(kvMatch[2].trim())
+    );
+    if (kvMatch && !isClockTimeColon && !/^\d{1,2}$/.test(kvMatch[1].trim())) {
       const key = kvMatch[1].trim();
       const val = kvMatch[2].trim();
       if (
@@ -4540,6 +5349,71 @@ function parseWalletNotesData(rawNotes, isFlight) {
         }
         return;
       }
+
+      if (isHotel && hotelMeta) {
+        if (/^(?:loại\s*phòng|phòng|room(?:\s*type)?|hạng\s*phòng)$/i.test(key)) {
+          if (!hotelMeta.roomLabel) hotelMeta.roomLabel = val;
+          hotelMeta.detailItems.push({ label: 'Loại phòng', value: val });
+          return;
+        }
+        if (/^(?:bữa\s*(?:ăn|sáng)|ăn\s*sáng|breakfast|meal(?:\s*plan)?)$/i.test(key)) {
+          if (!hotelMeta.mealLabel) hotelMeta.mealLabel = val;
+          hotelMeta.mealShort = /không\s*(?:gồm|bao\s*gồm)|room\s*only/i.test(val)
+            ? 'Không gồm ăn sáng'
+            : /sáng|breakfast|buffet/i.test(val)
+              ? 'Gồm bữa sáng'
+              : val.length <= 22
+                ? val
+                : '';
+          hotelMeta.detailItems.push({ label: 'Bữa ăn', value: val });
+          return;
+        }
+        if (/^(?:chính\s*sách\s*hủy|hủy\s*phòng|hủy|cancellation(?:\s*policy)?)$/i.test(key)) {
+          if (!hotelMeta.cancellationLabel) hotelMeta.cancellationLabel = val;
+          hotelMeta.cancellationShort = /không\s*hoàn|non[\s-]?refund/i.test(val)
+            ? 'Không hoàn hủy'
+            : /miễn\s*phí\s*hủy|hủy\s*miễn\s*phí|free\s*cancel/i.test(val)
+              ? 'Miễn phí hủy'
+              : '';
+          hotelMeta.detailItems.push({ label: 'Chính sách hủy', value: val });
+          return;
+        }
+        if (/^(?:thanh\s*toán|tình\s*trạng\s*thanh\s*toán|payment(?:\s*status)?)$/i.test(key)) {
+          if (!hotelMeta.paymentLabel) hotelMeta.paymentLabel = val;
+          hotelMeta.paymentShort = /đã\s*thanh\s*toán|paid|trả\s*trước/i.test(val)
+            ? 'Đã thanh toán'
+            : /tại\s*(?:khách\s*sạn|nơi\s*nghỉ|chỗ\s*nghỉ)|pay\s*at/i.test(val)
+              ? 'Trả tại nơi nghỉ'
+              : '';
+          hotelMeta.detailItems.push({ label: 'Thanh toán', value: val });
+          return;
+        }
+        if (/^(?:mã\s*pin|pin(?:\s*code)?)$/i.test(key)) {
+          if (!hotelMeta.pinCode) hotelMeta.pinCode = val;
+          hotelMeta.detailItems.push({ label: 'Mã PIN', value: val });
+          return;
+        }
+        if (/^(?:sđt|điện\s*thoại|hotline|tel|phone|liên\s*hệ)$/i.test(key)) {
+          if (!hotelMeta.phone) hotelMeta.phone = val;
+          hotelMeta.detailItems.push({ label: 'Liên hệ', value: val });
+          return;
+        }
+        if (/^(?:nhận\s*phòng|giờ\s*nhận\s*phòng|check[\s-]?in)$/i.test(key)) {
+          const t = normalizeHotelTimeToken(val);
+          if (t && !hotelMeta.checkInTime) {
+            hotelMeta.checkInTime = t;
+            return;
+          }
+        }
+        if (/^(?:trả\s*phòng|giờ\s*trả\s*phòng|check[\s-]?out)$/i.test(key)) {
+          const t = normalizeHotelTimeToken(val);
+          if (t && !hotelMeta.checkOutTime) {
+            hotelMeta.checkOutTime = t;
+            return;
+          }
+        }
+      }
+
       otherItems.push({ label: key, value: val });
       return;
     }
@@ -4555,29 +5429,120 @@ function parseWalletNotesData(rawNotes, isFlight) {
       }
     }
 
+    if (isHotel && hotelMeta) {
+      const pinInline = segment.match(/\b(?:mã\s*)?PIN\s*[:#-]?\s*([A-Z0-9]{3,10})\b/i);
+      if (pinInline && !hotelMeta.pinCode) {
+        hotelMeta.pinCode = pinInline[1];
+        hotelMeta.detailItems.push({ label: 'Mã PIN', value: pinInline[1] });
+        if (segment.length <= 20) return;
+      }
+
+      const nightsInline = segment.match(/^(\d+)\s*(?:đêm|nights?)$/i);
+      if (nightsInline && !hotelMeta.nightsLabel) {
+        hotelMeta.nightsLabel = `${nightsInline[1]} đêm`;
+        return;
+      }
+
+      if (/(?:hủy\s*miễn\s*phí|miễn\s*phí\s*hủy|free\s*cancel|không\s*hoàn\s*hủy|non[\s-]?refund)/i.test(segment)) {
+        if (!hotelMeta.cancellationLabel) hotelMeta.cancellationLabel = segment;
+        hotelMeta.cancellationShort = /không\s*hoàn|non[\s-]?refund/i.test(segment)
+          ? 'Không hoàn hủy'
+          : 'Miễn phí hủy';
+        hotelMeta.detailItems.push({ label: 'Chính sách hủy', value: segment });
+        return;
+      }
+
+      if (/(?:bao\s*gồm\s*bữa\s*sáng|gồm\s*(?:bữa|ăn)\s*sáng|bữa\s*sáng\s*miễn\s*phí|không\s*(?:gồm|bao\s*gồm)\s*(?:bữa|ăn)\s*sáng|breakfast\s*included|room\s*only)/i.test(segment)) {
+        if (!hotelMeta.mealLabel) hotelMeta.mealLabel = segment;
+        hotelMeta.mealShort = /không\s*(?:gồm|bao\s*gồm)|room\s*only/i.test(segment)
+          ? 'Không gồm ăn sáng'
+          : 'Gồm bữa sáng';
+        hotelMeta.detailItems.push({ label: 'Bữa ăn', value: segment });
+        return;
+      }
+
+      if (/(?:đã\s*thanh\s*toán|thanh\s*toán\s*tại|trả\s*tại\s*(?:khách\s*sạn|nơi\s*nghỉ)|pay\s*at\s*property|\bpaid\b)/i.test(segment)) {
+        if (!hotelMeta.paymentLabel) hotelMeta.paymentLabel = segment;
+        hotelMeta.paymentShort = /đã\s*thanh\s*toán|paid/i.test(segment)
+          ? 'Đã thanh toán'
+          : 'Trả tại nơi nghỉ';
+        hotelMeta.detailItems.push({ label: 'Thanh toán', value: segment });
+        return;
+      }
+
+      const ciInline = segment.match(/(?:nhận\s*phòng|check[\s-]?in)\s*(?:từ|sau|from)?\s*(\d{1,2}(?::\d{2}|h\d{0,2}|\s*(?:AM|PM)))/i);
+      if (ciInline && !hotelMeta.checkInTime) {
+        const t = normalizeHotelTimeToken(ciInline[1]);
+        if (t) {
+          hotelMeta.checkInTime = t;
+          return;
+        }
+      }
+
+      const coInline = segment.match(/(?:trả\s*phòng|check[\s-]?out)\s*(?:trước|before|by)?\s*(\d{1,2}(?::\d{2}|h\d{0,2}|\s*(?:AM|PM)))/i);
+      if (coInline && !hotelMeta.checkOutTime) {
+        const t = normalizeHotelTimeToken(coInline[1]);
+        if (t) {
+          hotelMeta.checkOutTime = t;
+          return;
+        }
+      }
+
+      if (
+        !hotelMeta.roomLabel &&
+        !/(?:nhận\s*phòng|trả\s*phòng|check[\s-]?in|check[\s-]?out)/i.test(segment) &&
+        /(?:phòng|room|suite|deluxe|standard|superior|twin|double|king|queen|studio|villa|bungalow)/i.test(
+          segment
+        )
+      ) {
+        hotelMeta.roomLabel = segment;
+        hotelMeta.detailItems.push({ label: 'Loại phòng', value: segment });
+        return;
+      }
+    }
+
     otherItems.push({ label: '', value: segment });
   });
 
+  if (isHotel && hotelMeta) {
+    const roomQtyMatch = `${hotelMeta.roomLabel} ${notes}`.match(/(\d+)\s*(?:[×x]\s*)?(?:phòng|rooms?)\b/i);
+    if (roomQtyMatch) {
+      hotelMeta.roomCountLabel = `${roomQtyMatch[1]} phòng`;
+    }
+  }
+
+  const hasBaggageBreakdown = baggageItems.some((b) => Boolean(b.subValue));
+  const hasHotelDetails = Boolean(
+    isHotel && hotelMeta && (hotelMeta.detailItems.length > 0 || otherItems.length > 0)
+  );
   const hasStructuredOnly =
-    isFlight && (baggageItems.length > 0 || Boolean(flightDuration) || Boolean(flightType));
-  const hasHiddenNotes = hasPassengerList
+    (isFlight && (baggageItems.length > 0 || Boolean(flightDuration) || Boolean(flightType))) ||
+    (isHotel && Boolean(hotelMeta && (hotelMeta.roomLabel || hotelMeta.mealShort || hotelMeta.cancellationShort || hotelMeta.paymentShort)));
+  const hasHiddenNotes = hasPassengerList || hasBaggageBreakdown || hasHotelDetails
     ? true
     : hasStructuredOnly
       ? otherItems.length > 0
       : !(notes.length <= 92 && !notes.includes('\n'));
 
   const inlineNote =
-    !hasPassengerList && !hasStructuredOnly && notes.length <= 92 && !notes.includes('\n')
+    !hasPassengerList && !hasStructuredOnly && !hasHotelDetails && notes.length <= 92 && !notes.includes('\n')
       ? notes
       : '';
 
+  const passengerShortNames = buildPassengerShortNamesList(passengers);
+  const passengerShortNamesLabel = passengerShortNames.join(', ').replace(/, (\+\d+)$/, ' $1');
+
   return {
     passengers,
+    passengerCount,
     passengerCountLabel,
+    passengerShortNames,
+    passengerShortNamesLabel,
     hasPassengerList,
     baggageHeading,
     baggageItems,
     baggageLabel,
+    hotelMeta,
     flightDuration,
     flightType,
     otherItems,
@@ -4700,27 +5665,297 @@ function parseFlightWalletInfo(item, cleanTitle, notesData) {
   };
 }
 
-function renderWalletMoreDetailsHtml(showHiddenNotes, notesData) {
+const HOTEL_MONTH_MAP = {
+  jan: 1, january: 1,
+  feb: 2, february: 2,
+  mar: 3, march: 3,
+  apr: 4, april: 4,
+  may: 5,
+  jun: 6, june: 6,
+  jul: 7, july: 7,
+  aug: 8, august: 8,
+  sep: 9, sept: 9, september: 9,
+  oct: 10, october: 10,
+  nov: 11, november: 11,
+  dec: 12, december: 12,
+};
+
+function parseHotelDateEndpoint(rawSegment, fallbackYear = null) {
+  const seg = String(rawSegment || '').trim();
+  if (!seg) return null;
+
+  let day = null;
+  let month = null;
+  let year = null;
+
+  const isoMatch = seg.match(/\b(20\d{2})[-/](\d{1,2})[-/](\d{1,2})\b/);
+  if (isoMatch) {
+    year = Number(isoMatch[1]);
+    month = Number(isoMatch[2]);
+    day = Number(isoMatch[3]);
+  }
+
+  if (!day) {
+    const dmyMatch = seg.match(/\b(\d{1,2})[/.-](\d{1,2})(?:[/.-](20\d{2}|\d{2}))?\b/);
+    if (dmyMatch) {
+      day = Number(dmyMatch[1]);
+      month = Number(dmyMatch[2]);
+      if (dmyMatch[3]) {
+        year = dmyMatch[3].length === 2 ? 2000 + Number(dmyMatch[3]) : Number(dmyMatch[3]);
+      }
+    }
+  }
+
+  if (!day) {
+    const viMatch = seg.match(
+      /\b(\d{1,2})\s*(?:thg|tháng|th)\s*(\d{1,2})(?:[\s,]*(?:năm\s*)?(20\d{2}))?\b/i
+    );
+    if (viMatch) {
+      day = Number(viMatch[1]);
+      month = Number(viMatch[2]);
+      if (viMatch[3]) year = Number(viMatch[3]);
+    }
+  }
+
+  if (!day) {
+    const enDmy = seg.match(
+      /\b(\d{1,2})\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:[\s,]+(20\d{2}))?\b/i
+    );
+    if (enDmy) {
+      day = Number(enDmy[1]);
+      month = HOTEL_MONTH_MAP[enDmy[2].toLowerCase()] || null;
+      if (enDmy[3]) year = Number(enDmy[3]);
+    }
+  }
+
+  if (!day) {
+    const enMdy = seg.match(
+      /\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})(?:[\s,]+(20\d{2}))?\b/i
+    );
+    if (enMdy) {
+      month = HOTEL_MONTH_MAP[enMdy[1].toLowerCase()] || null;
+      day = Number(enMdy[2]);
+      if (enMdy[3]) year = Number(enMdy[3]);
+    }
+  }
+
+  if (!day || !month || day < 1 || day > 31 || month < 1 || month > 12) {
+    return null;
+  }
+
+  const effectiveYear = year || fallbackYear || null;
+
+  let time = '';
+  const ampmMatch = seg.match(/\b(\d{1,2})(?::(\d{2}))?\s*(AM|PM)\b/i);
+  if (ampmMatch) {
+    let h = Number(ampmMatch[1]);
+    const m = ampmMatch[2] || '00';
+    const mer = ampmMatch[3].toUpperCase();
+    if (mer === 'PM' && h < 12) h += 12;
+    if (mer === 'AM' && h === 12) h = 0;
+    time = `${String(h).padStart(2, '0')}:${m}`;
+  } else {
+    const hmMatch = seg.match(/\b([01]?\d|2[0-3])\s*(?:[:hH])\s*([0-5]\d)\b/);
+    if (hmMatch) {
+      time = `${String(Number(hmMatch[1])).padStart(2, '0')}:${hmMatch[2]}`;
+    } else {
+      const hOnly = seg.match(/\b([01]?\d|2[0-3])h\b/i);
+      if (hOnly) {
+        time = `${String(Number(hOnly[1])).padStart(2, '0')}:00`;
+      }
+    }
+  }
+
+  const dd = String(day).padStart(2, '0');
+  const mm = String(month).padStart(2, '0');
+  const jsDate = effectiveYear ? new Date(Date.UTC(effectiveYear, month - 1, day)) : null;
+  const weekdayLabels = ['CN', 'Th 2', 'Th 3', 'Th 4', 'Th 5', 'Th 6', 'Th 7'];
+  const weekday = jsDate ? weekdayLabels[jsDate.getUTCDay()] : '';
+
+  return {
+    day,
+    month,
+    year: effectiveYear,
+    explicitYear: year,
+    dateShort: `${dd}/${mm}`,
+    weekday,
+    time,
+    jsDate,
+  };
+}
+
+function parseHotelWalletInfo(item, notesData, tripStartDate = '') {
+  const dateRaw = String(item?.dateTime || '').trim();
+  const hotelMeta = notesData?.hotelMeta || {};
+  const tripYearMatch = String(tripStartDate || '').match(/^(20\d{2})/);
+  const tripFallbackYear = tripYearMatch ? Number(tripYearMatch[1]) : null;
+
+  let nightsLabel = hotelMeta.nightsLabel || '';
+  const explicitNights = dateRaw.match(/(\d+)\s*(?:đêm|nights?)/i);
+  if (explicitNights) {
+    nightsLabel = `${explicitNights[1]} đêm`;
+  }
+
+  const cleanedDateRaw = dateRaw.replace(/\([^)]*(?:đêm|nights?)[^)]*\)/gi, '').trim();
+
+  // Split check-in and check-out halves
+  let leftRaw = '';
+  let rightRaw = '';
+  const labeledSplit = cleanedDateRaw.match(
+    /(?:nhận\s*phòng|check[\s-]?in)\s*[:\-]?\s*(.+?)\s*(?:[·|•\n]|–|—|→|->|\s+-\s+|\s+đến\s+|\s+to\s+)\s*(?:trả\s*phòng|check[\s-]?out)\s*[:\-]?\s*(.+)$/i
+  );
+  if (labeledSplit) {
+    leftRaw = labeledSplit[1].trim();
+    rightRaw = labeledSplit[2].trim();
+  } else {
+    const rangeSplit = cleanedDateRaw.split(/\s*(?:→|->|=>|–|—|~|\s-\s|\sđến\s|\sto\s)\s*/i);
+    if (rangeSplit.length >= 2) {
+      leftRaw = rangeSplit[0].trim();
+      rightRaw = rangeSplit.slice(1).join(' ').trim();
+    }
+  }
+
+  let checkIn = null;
+  let checkOut = null;
+
+  if (leftRaw && rightRaw) {
+    const rightFirst = parseHotelDateEndpoint(rightRaw, tripFallbackYear);
+    const inferredYear = rightFirst?.explicitYear || tripFallbackYear;
+    checkIn = parseHotelDateEndpoint(leftRaw, inferredYear);
+    checkOut = parseHotelDateEndpoint(rightRaw, checkIn?.explicitYear || inferredYear);
+  }
+
+  if (checkIn && checkOut) {
+    if (!checkIn.time && hotelMeta.checkInTime) {
+      checkIn.time = hotelMeta.checkInTime;
+    }
+    if (!checkOut.time && hotelMeta.checkOutTime) {
+      checkOut.time = hotelMeta.checkOutTime;
+    }
+    if (!nightsLabel && checkIn.jsDate && checkOut.jsDate) {
+      const diffDays = Math.round((checkOut.jsDate - checkIn.jsDate) / 86400000);
+      if (diffDays > 0 && diffDays <= 90) {
+        nightsLabel = `${diffDays} đêm`;
+      }
+    }
+  }
+
+  const formatDateFull = (ep) => {
+    if (!ep) return '';
+    return ep.year ? `${ep.dateShort}/${ep.year}` : ep.dateShort;
+  };
+
+  const formatFolioMeta = (ep, timePrefix) => {
+    if (!ep) return '';
+    const parts = [];
+    if (ep.time) {
+      parts.push(`${timePrefix} ${ep.time}`);
+    }
+    if (ep.weekday) {
+      parts.push(ep.weekday);
+    }
+    return parts.join(' · ');
+  };
+
+  // Build concise room + meal fact line
+  const roomParts = [];
+  if (hotelMeta.roomLabel) {
+    roomParts.push(hotelMeta.roomLabel);
+  }
+  if (hotelMeta.mealShort && !roomParts.some((p) => /sáng|breakfast/i.test(p))) {
+    roomParts.push(hotelMeta.mealShort);
+  }
+  const roomSummary = roomParts.join(' · ');
+
+  // Concise cancellation / payment status kicker for hotel hero
+  const policyLabel = hotelMeta.cancellationShort || hotelMeta.paymentShort || '';
+
+  // Right-side summary count (used for details if needed)
+  const guestRightParts = [];
+  if (hotelMeta.roomCountLabel && !roomSummary.toLowerCase().includes(hotelMeta.roomCountLabel)) {
+    guestRightParts.push(hotelMeta.roomCountLabel);
+  }
+  if (notesData?.passengerCountLabel) {
+    guestRightParts.push(notesData.passengerCountLabel);
+  }
+  const guestRightLabel = guestRightParts.join(' · ');
+
+  const address = String(item?.locationOrRoute || '').trim();
+  const mapsUrl = address
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
+    : '';
+
+  return {
+    isStructured: Boolean(checkIn && checkOut),
+    checkIn,
+    checkOut,
+    checkInDateFull: formatDateFull(checkIn),
+    checkOutDateFull: formatDateFull(checkOut),
+    checkInMeta: formatFolioMeta(checkIn, 'Từ'),
+    checkOutMeta: formatFolioMeta(checkOut, 'Trước'),
+    nightsLabel,
+    policyLabel,
+    roomSummary,
+    guestRightLabel,
+    pinCode: hotelMeta.pinCode || '',
+    address,
+    mapsUrl,
+  };
+}
+
+function renderWalletMoreDetailsHtml(showHiddenNotes, notesData, isHotel = false) {
   const sections = [];
 
   if (showHiddenNotes && notesData) {
     if (notesData.passengers.length > 0) {
+      const paxHeading = isHotel
+        ? `Khách lưu trú (${notesData.passengers.length})`
+        : `Hành khách (${notesData.passengers.length})`;
       sections.push(`
         <div class="tp-wallet-more-section">
           <div class="tp-wallet-more-section-head">
-            <span class="tp-wallet-more-label">Hành khách (${notesData.passengers.length})</span>
+            <span class="tp-wallet-more-label">${escapeHtml(paxHeading)}</span>
           </div>
           <div class="tp-wallet-more-list">
             ${notesData.passengers
               .map(
                 (pax) => `
                   <div class="tp-wallet-more-kv-row">
-                    <span class="tp-wallet-more-primary">${escapeHtml(pax.name)}</span>
+                    <div class="tp-wallet-more-kv-left">
+                      <span class="tp-wallet-more-primary">${escapeHtml(pax.name)}</span>
+                      ${
+                        pax.baggageSummary
+                          ? `<span class="tp-wallet-more-sub">${escapeHtml(pax.baggageSummary)}</span>`
+                          : ''
+                      }
+                    </div>
                     ${
                       pax.role
                         ? `<span class="tp-wallet-more-meta">${escapeHtml(pax.role)}</span>`
                         : ''
                     }
+                  </div>
+                `
+              )
+              .join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    if (isHotel && notesData.hotelMeta && notesData.hotelMeta.detailItems.length > 0) {
+      sections.push(`
+        <div class="tp-wallet-more-section">
+          <div class="tp-wallet-more-section-head">
+            <span class="tp-wallet-more-label">Thông tin lưu trú</span>
+          </div>
+          <div class="tp-wallet-more-list">
+            ${notesData.hotelMeta.detailItems
+              .map(
+                (entry) => `
+                  <div class="tp-wallet-more-note-kv">
+                    <span class="tp-wallet-more-key">${escapeHtml(entry.label)}</span>
+                    <span class="tp-wallet-more-text">${escapeHtml(entry.value)}</span>
                   </div>
                 `
               )
@@ -4741,7 +5976,14 @@ function renderWalletMoreDetailsHtml(showHiddenNotes, notesData) {
               .map(
                 (bag) => `
                   <div class="tp-wallet-more-kv-row">
-                    <span class="tp-wallet-more-key">${escapeHtml(bag.label)}</span>
+                    <div class="tp-wallet-more-kv-left">
+                      <span class="tp-wallet-more-key">${escapeHtml(bag.label)}</span>
+                      ${
+                        bag.subValue
+                          ? `<span class="tp-wallet-more-sub">${escapeHtml(bag.subValue)}</span>`
+                          : ''
+                      }
+                    </div>
                     ${
                       bag.value
                         ? `<span class="tp-wallet-more-val">${escapeHtml(bag.value)}</span>`
@@ -4757,10 +5999,11 @@ function renderWalletMoreDetailsHtml(showHiddenNotes, notesData) {
     }
 
     if (notesData.otherItems.length > 0) {
-      const otherHeading =
-        notesData.passengers.length > 0 || notesData.baggageItems.length > 0
-          ? 'Ghi chú khác'
-          : 'Ghi chú';
+      const hasPrevSection =
+        notesData.passengers.length > 0 ||
+        notesData.baggageItems.length > 0 ||
+        Boolean(isHotel && notesData.hotelMeta?.detailItems?.length > 0);
+      const otherHeading = hasPrevSection ? 'Ghi chú khác' : 'Ghi chú';
       sections.push(`
         <div class="tp-wallet-more-section">
           <div class="tp-wallet-more-section-head">
@@ -4791,11 +6034,18 @@ function renderWalletMoreDetailsHtml(showHiddenNotes, notesData) {
 function renderWalletCardHtml(item) {
   const meta = getWalletDocMeta(item.docType);
   const isFlight = meta.typeKey === 'flight';
+  const isHotel = meta.typeKey === 'hotel';
   const isCopied = plannerState.copiedCodeId === item.id;
   const { cleanTitle, headerProvider } = deduplicateWalletTitleAndProvider(item.title, item.provider);
-  const notesData = parseWalletNotesData(item.notes, isFlight);
+  const notesData = parseWalletNotesData(
+    item.notes,
+    isFlight,
+    getEffectiveTravelerCount(),
+    isHotel
+  );
   const flight = isFlight ? parseFlightWalletInfo(item, cleanTitle, notesData) : null;
   const isStructuredFlight = Boolean(isFlight && flight?.isStructured);
+  const hotel = isHotel ? parseHotelWalletInfo(item, notesData, plannerState.trip?.startDate) : null;
 
   const headerPrimary = isStructuredFlight
     ? headerProvider || flight.flightNumber || meta.label
@@ -4813,19 +6063,58 @@ function renderWalletCardHtml(item) {
   }
 
   const showHiddenNotes = Boolean(notesData.hasHiddenNotes && item.notes);
-  const moreDetailsHtml = renderWalletMoreDetailsHtml(showHiddenNotes, notesData);
+  const moreDetailsHtml = renderWalletMoreDetailsHtml(showHiddenNotes, notesData, isHotel);
   const hasMoreDetails = Boolean(moreDetailsHtml);
 
   let moreSummaryLabel = 'Xem chi tiết';
-  if (notesData.hasPassengerList && notesData.baggageItems.length > 0) {
+  if (isHotel) {
+    if (notesData.hasPassengerList && (notesData.hotelMeta?.detailItems?.length > 0 || notesData.otherItems.length > 0)) {
+      moreSummaryLabel = 'Chi tiết phòng & khách lưu trú';
+    } else if (notesData.hasPassengerList) {
+      moreSummaryLabel = 'Chi tiết khách lưu trú';
+    } else if (notesData.hotelMeta?.detailItems?.length > 0) {
+      moreSummaryLabel = 'Chi tiết phòng & lưu ý';
+    } else if (showHiddenNotes) {
+      moreSummaryLabel = 'Xem ghi chú chi tiết';
+    }
+  } else if (notesData.hasPassengerList && notesData.baggageItems.length > 0) {
     moreSummaryLabel = 'Chi tiết hành khách & hành lý';
   } else if (notesData.hasPassengerList) {
     moreSummaryLabel = 'Chi tiết hành khách';
+  } else if (notesData.baggageItems.length > 0) {
+    moreSummaryLabel = 'Chi tiết hành lý';
   } else if (showHiddenNotes) {
     moreSummaryLabel = 'Xem ghi chú chi tiết';
   }
 
-  const hasFlightFacts = Boolean(notesData.baggageLabel || notesData.passengerCountLabel);
+  const renderPassengerNamesRowHtml = (rightLabel) => `
+    <div class="tp-wallet-fact-line">
+      <span class="tp-wallet-fact-main tp-wallet-fact-names">
+        <span class="tp-wallet-mini-icon">${WALLET_ICON_SVGS.user}</span>
+        <span class="tp-wallet-fact-names-list">${notesData.passengerShortNames
+          .map((name, idx, arr) => {
+            const isLast = idx === arr.length - 1;
+            const isNextOverflow = !isLast && arr[idx + 1].startsWith('+');
+            const sep = isLast || isNextOverflow ? '' : ',';
+            return `<span class="tp-wallet-pax-name">${escapeHtml(name)}${sep}</span>`;
+          })
+          .join('')}</span>
+      </span>
+      ${
+        rightLabel
+          ? `<span class="tp-wallet-fact-pax">${escapeHtml(rightLabel)}</span>`
+          : ''
+      }
+    </div>
+  `;
+
+  const hasFlightFacts = Boolean(
+    notesData.passengerShortNamesLabel ||
+      notesData.baggageLabel ||
+      notesData.passengerCountLabel
+  );
+
+  const hasHotelFacts = Boolean(isHotel && hotel && hotel.address);
 
   const bodyHtml = isStructuredFlight
     ? `
@@ -4894,20 +6183,33 @@ function renderWalletCardHtml(item) {
       ${
         hasFlightFacts
           ? `
-            <div class="tp-wallet-fact-line">
+            <div class="tp-wallet-facts">
               ${
-                notesData.baggageLabel
-                  ? `
-                    <span class="tp-wallet-fact-main">
-                      <span class="tp-wallet-mini-icon">${WALLET_ICON_SVGS.luggage}</span>
-                      <span>${escapeHtml(notesData.baggageLabel)}</span>
-                    </span>
-                  `
-                  : '<span></span>'
+                notesData.passengerShortNames.length > 0
+                  ? renderPassengerNamesRowHtml(notesData.passengerCountLabel)
+                  : ''
               }
               ${
-                notesData.passengerCountLabel
-                  ? `<span class="tp-wallet-fact-pax">${escapeHtml(notesData.passengerCountLabel)}</span>`
+                notesData.baggageLabel || (!notesData.passengerShortNamesLabel && notesData.passengerCountLabel)
+                  ? `
+                    <div class="tp-wallet-fact-line">
+                      ${
+                        notesData.baggageLabel
+                          ? `
+                            <span class="tp-wallet-fact-main">
+                              <span class="tp-wallet-mini-icon">${WALLET_ICON_SVGS.luggage}</span>
+                              <span>${escapeHtml(notesData.baggageLabel)}</span>
+                            </span>
+                          `
+                          : '<span></span>'
+                      }
+                      ${
+                        !notesData.passengerShortNamesLabel && notesData.passengerCountLabel
+                          ? `<span class="tp-wallet-fact-pax">${escapeHtml(notesData.passengerCountLabel)}</span>`
+                          : ''
+                      }
+                    </div>
+                  `
                   : ''
               }
             </div>
@@ -4917,25 +6219,71 @@ function renderWalletCardHtml(item) {
             : ''
       }
     `
-    : `
-      <h4 class="tp-wallet-doc-title">${escapeHtml(cleanTitle || item.title || 'Giấy tờ chuyến đi')}</h4>
-      <div class="tp-wallet-kv">
+    : isHotel && hotel
+      ? `
+        <div class="tp-wallet-hotel-hero">
+          <div class="tp-wallet-hotel-top">
+            <h4 class="tp-wallet-hotel-title">${escapeHtml(cleanTitle || item.title || 'Đặt phòng khách sạn')}</h4>
+            ${
+              hotel.nightsLabel
+                ? `<span class="tp-wallet-hotel-nights">${escapeHtml(hotel.nightsLabel)}</span>`
+                : ''
+            }
+          </div>
+          ${
+            hotel.policyLabel
+              ? `<div class="tp-wallet-hotel-policy">${escapeHtml(hotel.policyLabel)}</div>`
+              : ''
+          }
+        </div>
         ${
-          item.dateTime
+          hotel.isStructured
             ? `
-              <div class="tp-wallet-kv-row is-primary">
-                <span class="tp-wallet-mini-icon">${WALLET_ICON_SVGS.calendar}</span>
-                <span>${escapeHtml(item.dateTime)}</span>
+              <div class="tp-wallet-folio-grid">
+                <div class="tp-wallet-folio-col">
+                  <span class="tp-wallet-folio-kicker">Nhận phòng</span>
+                  <span class="tp-wallet-folio-date">${escapeHtml(hotel.checkInDateFull)}</span>
+                  ${
+                    hotel.checkInMeta
+                      ? `<span class="tp-wallet-folio-meta">${escapeHtml(hotel.checkInMeta)}</span>`
+                      : ''
+                  }
+                </div>
+                <div class="tp-wallet-folio-col is-checkout">
+                  <span class="tp-wallet-folio-kicker">Trả phòng</span>
+                  <span class="tp-wallet-folio-date">${escapeHtml(hotel.checkOutDateFull)}</span>
+                  ${
+                    hotel.checkOutMeta
+                      ? `<span class="tp-wallet-folio-meta">${escapeHtml(hotel.checkOutMeta)}</span>`
+                      : ''
+                  }
+                </div>
               </div>
             `
-            : ''
+            : item.dateTime
+              ? `
+                <div class="tp-wallet-kv-row is-primary">
+                  <span class="tp-wallet-mini-icon">${WALLET_ICON_SVGS.calendar}</span>
+                  <span>${escapeHtml(item.dateTime)}</span>
+                </div>
+              `
+              : ''
         }
         ${
-          item.locationOrRoute
+          hasHotelFacts
             ? `
-              <div class="tp-wallet-kv-row">
-                <span class="tp-wallet-mini-icon">${WALLET_ICON_SVGS.pin}</span>
-                <span>${escapeHtml(item.locationOrRoute)}</span>
+              <div class="tp-wallet-facts">
+                <div class="tp-wallet-fact-line">
+                  <span class="tp-wallet-fact-main tp-wallet-fact-address">
+                    <span class="tp-wallet-mini-icon">${WALLET_ICON_SVGS.pin}</span>
+                    <span>${escapeHtml(hotel.address)}</span>
+                  </span>
+                  ${
+                    hotel.mapsUrl
+                      ? `<a href="${escapeHtml(hotel.mapsUrl)}" target="_blank" rel="noopener noreferrer" class="tp-wallet-map-link">Maps ↗</a>`
+                      : ''
+                  }
+                </div>
               </div>
             `
             : ''
@@ -4945,8 +6293,37 @@ function renderWalletCardHtml(item) {
             ? `<p class="tp-wallet-inline-note">${escapeHtml(notesData.inlineNote)}</p>`
             : ''
         }
-      </div>
-    `;
+      `
+      : `
+        <h4 class="tp-wallet-doc-title">${escapeHtml(cleanTitle || item.title || 'Giấy tờ chuyến đi')}</h4>
+        <div class="tp-wallet-kv">
+          ${
+            item.dateTime
+              ? `
+                <div class="tp-wallet-kv-row is-primary">
+                  <span class="tp-wallet-mini-icon">${WALLET_ICON_SVGS.calendar}</span>
+                  <span>${escapeHtml(item.dateTime)}</span>
+                </div>
+              `
+              : ''
+          }
+          ${
+            item.locationOrRoute
+              ? `
+                <div class="tp-wallet-kv-row">
+                  <span class="tp-wallet-mini-icon">${WALLET_ICON_SVGS.pin}</span>
+                  <span>${escapeHtml(item.locationOrRoute)}</span>
+                </div>
+              `
+              : ''
+          }
+          ${
+            notesData.inlineNote
+              ? `<p class="tp-wallet-inline-note">${escapeHtml(notesData.inlineNote)}</p>`
+              : ''
+          }
+        </div>
+      `;
 
   return `
     <article class="tp-wallet-card is-${meta.typeKey}">
@@ -4975,7 +6352,9 @@ function renderWalletCardHtml(item) {
           ? `
             <div class="tp-wallet-code-bar">
               <div class="tp-wallet-code-meta">
-                <span class="tp-wallet-code-label">${escapeHtml(meta.codeLabel)}</span>
+                <span class="tp-wallet-code-label">${escapeHtml(meta.codeLabel)}${
+                  hotel?.pinCode ? ` · PIN ${escapeHtml(hotel.pinCode)}` : ''
+                }</span>
                 <span class="tp-wallet-code-val">${escapeHtml(item.bookingCode)}</span>
               </div>
               <button

@@ -3534,36 +3534,250 @@
       height: 15px;
     }
 
-    .tp-wallet-fact-line {
+    .tp-wallet-facts {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.3rem 0.75rem;
+      flex-direction: column;
+      gap: 0.36rem;
       padding-top: 0.66rem;
       border-top: 1px solid #edf1e6;
+    }
+
+    .tp-wallet-fact-line {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: nowrap;
+      gap: 0.65rem;
       font-size: 0.77rem;
       font-variant-numeric: tabular-nums;
       line-height: 1.4;
     }
 
     .tp-wallet-fact-main {
-      display: inline-flex;
-      align-items: center;
+      display: flex;
+      align-items: flex-start;
       gap: 0.4rem;
+      flex: 1 1 auto;
+      min-width: 0;
       color: #282f22;
       font-weight: 650;
+      text-align: left;
+      overflow-wrap: break-word;
+    }
+
+    .tp-wallet-fact-names {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .tp-wallet-fact-names-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.08rem 0.3rem;
+      min-width: 0;
+    }
+
+    .tp-wallet-pax-name {
+      white-space: nowrap;
     }
 
     .tp-wallet-fact-pax {
+      flex: 0 0 auto;
       color: #57604c;
       font-size: 0.74rem;
       font-weight: 600;
       white-space: nowrap;
+      text-align: right;
+      margin-left: auto;
     }
 
     .tp-wallet-fact-line .tp-wallet-mini-icon {
-      margin-top: 0;
+      margin-top: 0.1rem;
+    }
+
+    /* Hotel Reservation Folio layout (distinct from flight boarding pass) */
+    .tp-wallet-hotel-hero {
+      display: flex;
+      flex-direction: column;
+      gap: 0.24rem;
+    }
+
+    .tp-wallet-hotel-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .tp-wallet-hotel-title {
+      color: var(--ink);
+      font-size: 1.06rem;
+      font-weight: 800;
+      line-height: 1.28;
+      letter-spacing: -0.015em;
+      text-wrap: balance;
+      min-width: 0;
+    }
+
+    .tp-wallet-hotel-nights {
+      flex: 0 0 auto;
+      color: #b45309;
+      font-size: 0.84rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .tp-wallet-hotel-policy {
+      color: #7c5838;
+      font-size: 0.74rem;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .tp-wallet-folio-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0;
+      padding-top: 0.72rem;
+      border-top: 1px solid #f3e7d8;
+    }
+
+    .tp-wallet-folio-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.2rem;
+      min-width: 0;
+      padding-right: 0.75rem;
+    }
+
+    .tp-wallet-folio-col.is-checkout {
+      padding-right: 0;
+      padding-left: 0.85rem;
+      border-left: 1px solid #efdfc9;
+    }
+
+    .tp-wallet-folio-kicker {
+      color: #8c5e35;
+      font-size: 0.65rem;
+      font-weight: 750;
+      letter-spacing: 0.055em;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+
+    .tp-wallet-folio-date {
+      color: var(--ink);
+      font-size: 1.04rem;
+      font-weight: 850;
+      letter-spacing: -0.015em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .tp-wallet-folio-meta {
+      color: #5b4027;
+      font-size: 0.76rem;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+    }
+
+    .tp-wallet-fact-address {
+      color: #3a4232;
+      font-weight: 550;
+    }
+
+    .tp-wallet-map-link {
+      flex: 0 0 auto;
+      color: #465d18;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+      margin-left: auto;
+      padding: 0.05rem 0;
+      transition: color 140ms ease;
+    }
+
+    .tp-wallet-map-link:hover {
+      color: var(--ink);
+      text-decoration: underline;
+    }
+
+    /* Distinct warm amber-orange color theme for hotel booking cards */
+    .tp-wallet-card.is-hotel {
+      border-color: #e7cfb2;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-head {
+      background: #fdf5ec;
+      border-bottom-color: #f1e1ce;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-type-icon,
+    .tp-wallet-card.is-hotel .tp-wallet-type-sub,
+    .tp-wallet-card.is-hotel .tp-wallet-mini-icon,
+    .tp-wallet-card.is-hotel .tp-wallet-map-link {
+      color: #b45309;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-code-label {
+      color: #7c5838;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-facts {
+      border-top-color: #f3e7d8;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-fact-address {
+      color: #49331f;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-code-bar {
+      background: #fdf5ec;
+      border-top: 1px solid #e9d0b1;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-copy-btn {
+      background: #9a4208;
+      border-color: #9a4208;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-copy-btn:hover {
+      background: #7f3505;
+      border-color: #7f3505;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-copy-btn.is-copied {
+      background: #fde1b8;
+      border-color: #e8b878;
+      color: #381b04;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-more {
+      border-top-color: #f1e1ce;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-more-summary {
+      color: #3b2511;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-more-summary:hover {
+      background: #fdf8f2;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-more-label {
+      color: #9a4c10;
+    }
+
+    .tp-wallet-card.is-hotel .tp-wallet-more-section + .tp-wallet-more-section,
+    .tp-wallet-card.is-hotel .tp-wallet-more-kv-row + .tp-wallet-more-kv-row,
+    .tp-wallet-card.is-hotel .tp-wallet-more-note-kv + .tp-wallet-more-note-kv {
+      border-top-color: #f4eadc;
     }
 
     .tp-wallet-doc-title {
@@ -3855,10 +4069,18 @@
 
     .tp-wallet-more-kv-row {
       display: flex;
-      align-items: baseline;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 0.65rem;
       padding: 0.42rem 0;
+    }
+
+    .tp-wallet-more-kv-left {
+      display: flex;
+      flex-direction: column;
+      gap: 0.12rem;
+      min-width: 0;
+      flex: 1 1 auto;
     }
 
     .tp-wallet-more-kv-row:first-child {
